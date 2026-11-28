@@ -1266,8 +1266,8 @@ def build_overall_row(voters, label):
     voter_cell = f'<div class="voter-cell" ><span class="voter-name">{label}</span></div>'
     return f'<tr class="voter-row"><td>{voter_cell}</td>{ballot_logo_cells}</tr>\n'
 
-# One Functions menu per page, in a <template>: script.js clones it next to a
-# table's Functions toggle the first time that toggle is clicked, so the ~60
+# One Menu per page, in a <template>: script.js clones it next to a
+# table's Menu toggle the first time that toggle is clicked, so the ~60
 # tables in each fragment carry only the toggle instead of a full menu copy.
 PICKER_HTML = (
     f"<span class='sort-picker'>"
@@ -1293,7 +1293,7 @@ PICKER_HTML = (
 RANK_HEADERS = "".join(f"<th><span class='rank-header-num'>{i+1}</span></th>" for i in range(25))
 THEAD_HTML = (
     f"<thead><tr>"
-    f"<th><span class='voters-toggle'>Functions</span></th>"
+    f"<th><span class='voters-toggle'>Menu</span></th>"
     f"{RANK_HEADERS}</tr></thead>"
 )
 

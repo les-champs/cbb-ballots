@@ -1472,7 +1472,7 @@ body.dark .pin-btn.pinned {
 /* P. Rk: same gray as the totals, at the cell size. */
 #season-stats-table.season-mmp12 .mm-dim { opacity: 0.55; }
 
-/* Reports menu (Shift+R) and Settings window (Functions › Settings) share one look;
+/* Reports menu (Shift+R) and Settings window (Menu › Settings) share one look;
    the voter menu and the Sort / Values / Rankings popovers (.menu-popover) reuse its box */
 #settings-modal,
 #reports-modal {
@@ -1538,7 +1538,7 @@ body.dark .pin-btn.pinned {
 /* Dev stays dimmed until the PIN is entered (still clickable unless locked out) */
 .settings-item.dimmed, .settings-item.dimmed:hover { opacity: 0.35; }
 
-/* Voter menu (⋯ beside a voter's name) and the Functions popovers (Table › Sort,
+/* Voter menu (⋯ beside a voter's name) and the Menu popovers (Table › Sort,
    Show › Rankings / Values): no backdrop, positioned under what was clicked by
    toggleVoterMenu() / openMenuPopover() */
 #voter-menu, .menu-popover {
@@ -1707,7 +1707,7 @@ body.dark {
 .bt-type-dot.bt-official { background: var(--color-bt-official); }
 .bt-type-dot.bt-provisional { background: var(--color-bt-provisional); }
 
-/* Functions › Table › Filter (markOutlierBallots() in script.js): hide outlier ballots,
+/* Menu › Table › Filter (markOutlierBallots() in script.js): hide outlier ballots,
    or every checked ballot that isn't one, or every checked non-veteran ballot. Unchecked rows (ranking rows, Data Ballots) stay. */
 body.filter-exclude-outliers .voter-row.ballot-outlier,
 body.filter-only-outliers .voter-row.ballot-checked:not(.ballot-outlier),

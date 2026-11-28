@@ -52,7 +52,7 @@ function svgColors() {
     };
 }
 
-// Settings items live in the Settings window (#settings-modal, opened from Functions › Settings).
+// Settings items live in the Settings window (#settings-modal, opened from Menu › Settings).
 // Labels name what clicking does (e.g. "Nav Arrows ON" turns them on), so refresh them whenever it changes.
 function refreshSettingsLabels(root = document) {
     root.querySelectorAll('.settings-item[data-action="darkMode"]').forEach(o => {
@@ -647,7 +647,7 @@ function pinRow(row, tbody) {
     applyTableSort(currentSort);
 }
 // ── Changes (deltas) ─────────────────────────────────────────────────────────
-// One label under each logo, chosen in the Values popover (#values-menu, Functions › Show › Values):
+// One label under each logo, chosen in the Values popover (#values-menu, Menu › Show › Values):
 //   off  — no labels, except rows opened one at a time by clicking a voter's name
 //   move — places moved since the comparison poll (deltaWeeksBack polls back); a team
 //          unranked in that poll counts as coming from #26
@@ -753,7 +753,7 @@ function deltaSinceOptions() {
     return opts;
 }
 
-// Values popover (Functions › Show › Values; markup in build_full_html(); see openMenuPopover()).
+// Values popover (Menu › Show › Values; markup in build_full_html(); see openMenuPopover()).
 // Mode items and the Compare With dropdown act in place and keep it open. Compare With
 // shows only in Movement (Off and vs Consensus have no lookback) and lists earlier polls of this season.
 function showChangesModal() {
@@ -800,7 +800,7 @@ function syncDeltaControls() {
     syncDeltasMenu();
 }
 
-// Underline Functions › Show › Values while a mode is on.
+// Underline Menu › Show › Values while a mode is on.
 function syncDeltasMenu(root = document) {
     root.querySelectorAll("[data-action='expandDeltas']").forEach(el => el.classList.toggle("active", deltaMode !== "off"));
 }
@@ -1035,7 +1035,7 @@ function applyOutliers(weekBlock) {
     });
 }
 
-// ── Outlier ballot filter (Functions › Table › Filter) ────────────────────────
+// ── Outlier ballot filter (Menu › Table › Filter) ────────────────────────
 // Marks every real ballot row in a block's voter sections (Official / Provisional, or
 // the single AP section) with .ballot-checked, and outlier ballots with .ballot-outlier
 // too (OUTLIER_BALLOT_MIN_FLAGS). CSS hides rows per body class filter-exclude-outliers /
@@ -1265,7 +1265,7 @@ window.addEventListener("resize", () => {
     document.querySelectorAll(".sort-picker.open.credits-mode").forEach(fitCreditsText);
 });
 
-// Tables carry only the Functions toggle; the menu itself is cloned from the
+// Tables carry only the Menu toggle; the menu itself is cloned from the
 // page's single <template id="picker-template"> on first use, then synced to
 // the current sort and Table states (later changes reach it via the page-wide
 // querySelectorAll updates in setGlobalSort, toggleOutliers and syncRankingsMenu).
@@ -1425,7 +1425,7 @@ function handlePickerAction(action) {
     }
 }
 
-// Settings window (Functions › Settings): display toggles act in place and keep it open;
+// Settings window (Menu › Settings): display toggles act in place and keep it open;
 // the Other items close it first, then open their own window or run.
 function showSettingsModal() {
     const modal = document.getElementById("settings-modal");
@@ -1455,7 +1455,7 @@ document.getElementById("settings-modal").addEventListener("click", e => {
 });
 
 // Plain ↑/↓ move between items while the window is open (Enter/Space click the focused one).
-// (The Functions popovers have their own handler, see openMenuPopover().)
+// (The Menu popovers have their own handler, see openMenuPopover().)
 ["settings-modal"].forEach(id => document.getElementById(id).addEventListener("keydown", e => {
     if (e.shiftKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
     const items = [...e.currentTarget.querySelectorAll(".settings-item:not(:disabled)")].filter(el => el.offsetParent);
@@ -1475,7 +1475,7 @@ try { _weightedConsensus = localStorage.getItem("weightedConsensus") === "1"; } 
 let similarTo = null;
 let sortBeforeSimilar = "alphabetic";
 
-const SORT_LABELS = { alphabetic: "Functions", zetabetique: "Zétabétique", consensus: "Consensus" };
+const SORT_LABELS = { alphabetic: "Menu", zetabetique: "Zétabétique", consensus: "Consensus" };
 
 function setGlobalSort(sort) {
     currentSort = sort;
@@ -1494,7 +1494,7 @@ function setGlobalSort(sort) {
 }
 
 
-// Sort popover (Functions › Table › Sort; markup in build_full_html(); see openMenuPopover()).
+// Sort popover (Menu › Table › Sort; markup in build_full_html(); see openMenuPopover()).
 // Picking a sort applies it and closes the popover. Zétabétique (Shift+Z) and Similar
 // (voter menu) have no item here; the Table › Sort entry is underlined whenever the
 // sort isn't the default alphabetic one.
@@ -1521,7 +1521,7 @@ function syncSortMenu(root = document) {
     });
 }
 
-// keepPicker: leave the Functions menus open (a pick from the Sort popover).
+// keepPicker: leave the Menus open (a pick from the Sort popover).
 function applyTableSort(sort, keepPicker = false) {
     setGlobalSort(sort);
     // Close all sort pickers
@@ -1539,7 +1539,7 @@ function applyTableSort(sort, keepPicker = false) {
     if (!block) return;
     if (_ballotFilter !== "all") markOutlierBallots(block);
 
-    // Show/hide rank number headers based on sort. A block whose Functions picker is
+    // Show/hide rank number headers based on sort. A block whose Menu picker is
     // still open (keepPicker) keeps them hidden; they return when the picker closes.
     const pickerBlocks = new Set([...document.querySelectorAll(".sort-picker.open")]
         .map(p => p._sourceBlock || p.closest(".week-block")));
@@ -1843,7 +1843,7 @@ function toggleSimilarTo(row) {
 
 // ── Voter menu (⋯ beside a voter's name) ─────────────────────────────────────
 // One #voter-menu popover (markup in build_full_html()), anchored under the clicked name or ⋯ and
-// styled like the Functions popovers. Items are rebuilt on every open from VOTER_MENU_ITEMS;
+// styled like the Menu popovers. Items are rebuilt on every open from VOTER_MENU_ITEMS;
 // each closes the menu and runs. ↑/↓ move focus, Esc / outside click / scroll close it.
 const TOUCH_UI = window.matchMedia?.("(hover: none)").matches;
 let _voterMenuAnchor = null;
@@ -1954,11 +1954,11 @@ document.getElementById("voter-menu")?.addEventListener("keydown", e => {
     items[next].focus();
 });
 
-// ── Functions popovers (Table › Sort / Filter, Show › Rankings / Values) ───────
+// ── Menu popovers (Table › Sort / Filter, Show › Rankings / Values) ───────
 // Built like the voter menu: no backdrop, so the table stays visible while toggles act in
-// place. openMenuPopover() places one under the Functions menu item that was clicked
+// place. openMenuPopover() places one under the Menu item that was clicked
 // (_popoverAnchorRect, recorded by the picker's mousedown handler before the menu closes),
-// else under the visible Functions toggle; flipped above / pulled left to stay on screen.
+// else under the visible Menu toggle; flipped above / pulled left to stay on screen.
 // ↑/↓ move focus; Esc, an outside click, resize, or a page scroll close it. Scrolls within
 // SCROLL_GRACE_MS of a click inside it are ignored: adding a Rankings row can make the
 // browser's scroll anchoring scroll the page.
@@ -2312,7 +2312,7 @@ const _pfDistFmt = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
 function renderVoterProfile(table, data, snaps, activeTab) {
     const esc = _pfEsc;
     const year = data.season;
-    // The voter's season ballots (same grid as Functions › Results), then the active week team by team.
+    // The voter's season ballots (same grid as Menu › Results), then the active week team by team.
     // The measure strips, compass and distance-by-week charts are hidden here (still on Year › Voters).
     let html = "";
     if (!data.voters.some(v => v.name.toLowerCase() === _profile.name.toLowerCase()))
@@ -4168,7 +4168,7 @@ function rebuildWeekPicker() {
     }
 }
 
-// ── Rankings rows (Functions › Show › Rankings) ─────────────────────────────
+// ── Rankings rows (Menu › Show › Rankings) ─────────────────────────────
 // Ranking rows the viewer picks to show at the top of the Official and
 // Provisional tables, above pinned voters, in RANKING_ROWS order. They have no
 // .voter-row class so voter scans (stats, sorting, caches) ignore them.
@@ -4196,7 +4196,7 @@ try {
     localStorage.removeItem("showOverallRow");
 } catch (e) {}
 
-// Rankings popover (Functions › Show › Rankings; markup in build_full_html(); see
+// Rankings popover (Menu › Show › Rankings; markup in build_full_html(); see
 // openMenuPopover()). Each item toggles one row in place and keeps the popover open.
 function showRankingsModal() {
     syncRankingsMenu();
@@ -5975,7 +5975,7 @@ function splitPngTable(doc, table, plan) {
         panel.style.minWidth = "0";
         const head = table.tHead.cloneNode(true);
         head.querySelectorAll("th").forEach(th => { th.style.position = "static"; });
-        // Only the first panel keeps the Functions/sort label.
+        // Only the first panel keeps the Menu/sort label.
         if (p > 0) head.querySelectorAll(".voters-toggle").forEach(el => { el.style.visibility = "hidden"; });
         const tbody = doc.createElement("tbody");
         if (split[p].repeat) plan.repeat.forEach(i => tbody.appendChild(rows[i].cloneNode(true)));
@@ -6017,7 +6017,7 @@ function saveTableAsPng() {
         // which leaves dark-mode text unreadable. Use the page background instead.
         backgroundColor: getComputedStyle(document.body).backgroundColor,
         // Edit only the clone: hide veteran tags, blank the header's default
-        // "Functions" label (other sort labels stay, so the image says how it's sorted),
+        // "Menu" label (other sort labels stay, so the image says how it's sorted),
         // and drop the hover state so the row under the cursor doesn't show its
         // pin/history buttons.
         onclone: doc => {
@@ -6483,7 +6483,7 @@ function showSeasonStatsModal(mode = "records") {
 }
 
 // Year window title: "YEAR Season — Records", tab styled like the Week window's Stats / Conference.
-// Voters is its own page in the same window (Functions › Stats › Voters (beta), Shift+W): plain
+// Voters is its own page in the same window (Menu › Stats › Voters (beta), Shift+W): plain
 // "YEAR Voters" title, no tabs, so it never links to or from Records.
 function seasonModalTitleHtml(currentYear, isApMode, mode) {
     if (mode === "voters") return `${currentYear}${isApMode ? " AP" : ""} Voters`;
@@ -8955,7 +8955,7 @@ try {
     _keybindsUnlockedDate = localStorage.getItem("keybindsUnlockedDate");
     localStorage.removeItem("keybindsUnlocked");  // old never-expiring unlock flag
 } catch (e) {}
-// Keybind legend (Shift+? or Functions › Legend). The Locked section only shows while
+// Keybind legend (Shift+? or Menu › Legend). The Locked section only shows while
 // Dev is unlocked today; checked on every open so it follows unlocks and midnight re-locks.
 function toggleKeybindLegend() {
     const modal = document.getElementById("keybind-legend-modal");
@@ -9133,7 +9133,7 @@ document.addEventListener("keydown", e => {
         return;
     }
 
-    // Voters page (same as Functions › Stats › Voters (beta))
+    // Voters page (same as Menu › Stats › Voters (beta))
     if (e.key === "W" || e.key === "w") {
         e.preventDefault();
         showSeasonStatsModal("voters");
