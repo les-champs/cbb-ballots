@@ -5136,7 +5136,7 @@ return r[c.k]==null?`<td class="pf-na">—</td>`:`<td>${c.fmt(r[c.k])}</td>`;
 };
 const tableHtml=`<div class="pf-sub">All profiled voters</div><div class="pf-table-wrap"><table class="pf-table vp-table"><thead><tr>${cols.map(c=>
 `<th${c.team?` class="vp-team"`:""}><button type="button" data-vp-sort="${c.k}"${c.k===sk?` data-dir="${_votersPage.dir}"`:""}${c.title?` title="${esc(c.title)}"`:""}>${esc(c.label)}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r=>
-`<tr data-vp-open="${esc(r.name)}"${focus&&r.name===focus.name?` class="pf-on"`:""} title="Open ${esc(r.name)}'s profile">${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table></div>`;
+`<tr data-pf-compare="${esc(r.name)}"${focus&&r.name===focus.name?` class="pf-on"`:""} title="${focus&&r.name===focus.name?"Untag":"Tag"} ${esc(r.name)}">${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table></div>`;
 html +=`<div class="pf-charts">${hasLean?`<div class="pf-chart"><div class="pf-sub" title="Across: which ESPN ranking the ballots sit closer to. Up: distance from the rest of the poll.">Lean - Consensus</div><div class="vp-map vp-map-compass"></div></div>`:""}${VP_PAIRS.map((p,i)=>
 `<div class="pf-chart"><div class="pf-sub" title="${esc(p.tip)}">${esc(p.title)}</div><div class="vp-map vp-pair" data-i="${i}"></div></div>`).join("")}</div>`;
 html +=`<div class="pf-charts vp-charts"><div class="pf-chart"><div class="pf-sub">Consensus Distance by Week</div>

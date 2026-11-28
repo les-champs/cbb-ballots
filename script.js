@@ -2611,8 +2611,8 @@ function _pfRenderBreakdown(view, activeTab, snaps) {
 // The voter profile's measures for every profiled voter at once: the Compass (lean × distance, 2027+ only) and the
 // VP_PAIRS compasses (_vpPairSvg()) side by side, the field's distance from
 // consensus by week (median line + 25–75% / 10–90% bands, below the Compass), and a sortable table (profile measures + Favorite / Least Fav. from seasonVoterExtras()).
-// Clicking a dot (compasses) tags that voter on every chart (_votersPage.focus); a table
-// row opens their profile on top
+// Clicking a dot (compasses) or a table row tags that voter on every chart (_votersPage.focus;
+// clicking again untags); a name button opens their profile on top
 // (#voter-history-modal sits above the Year window while chartType is "profile").
 // Userpoll 2025+ with profiles-YEAR.json; elsewhere Shift+W keeps the old table.
 const _votersPage = { ctx: null, token: 0, focus: null, sort: "dist", dir: "asc" };
@@ -2818,7 +2818,7 @@ function renderVotersPage() {
     };
     const tableHtml = `<div class="pf-sub">All profiled voters</div><div class="pf-table-wrap"><table class="pf-table vp-table"><thead><tr>${cols.map(c =>
         `<th${c.team ? ` class="vp-team"` : ""}><button type="button" data-vp-sort="${c.k}"${c.k === sk ? ` data-dir="${_votersPage.dir}"` : ""}${c.title ? ` title="${esc(c.title)}"` : ""}>${esc(c.label)}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r =>
-        `<tr data-vp-open="${esc(r.name)}"${focus && r.name === focus.name ? ` class="pf-on"` : ""} title="Open ${esc(r.name)}'s profile">${cols.map(c => cell(r, c)).join("")}</tr>`).join("")}</tbody></table></div>`;
+        `<tr data-pf-compare="${esc(r.name)}"${focus && r.name === focus.name ? ` class="pf-on"` : ""} title="${focus && r.name === focus.name ? "Untag" : "Tag"} ${esc(r.name)}">${cols.map(c => cell(r, c)).join("")}</tr>`).join("")}</tbody></table></div>`;
 
     // Compasses side by side: lean × dist (lean weeks only, so 2027+) and the VP_PAIRS compass
     // (VP_PAIRS, every season), then the field chart, then the table
