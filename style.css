@@ -894,6 +894,7 @@ kbd {
 .records-note { font-size: 11px; opacity: 0.6; }
 #season-stats-title:has(.records-title-note) { display: flex; align-items: baseline; gap: 16px; }
 .records-title-note { margin-left: auto; font-weight: normal; white-space: nowrap; }
+.vp-title-controls { display: flex; align-items: baseline; gap: 16px; font-size: 12px; color: var(--color-avg-label); }
 #season-stats-table.season-records td { font-variant-numeric: tabular-nums; }
 #season-stats-table.season-records > thead > tr > th, #season-stats-table.season-records > tbody > tr > td { border-right: none; }
 #season-stats-table.season-records > thead > tr > th:nth-child(6):not(:last-child), #season-stats-table.season-records > tbody > tr > td:nth-child(6):not(:last-child) { border-right: 1px solid var(--color-border-nth); }
@@ -1772,6 +1773,7 @@ body.dark {
 .pf-sw-dash { width: 18px; border-top: 2px dashed var(--color-section-title); vertical-align: 3px; }
 
 .pf-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 24px; }
+.vp-charts { grid-template-columns: 1fr; }
 .pf-chart { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .pf-view svg { display: block; overflow: visible; font-family: inherit; }
 .pf-view svg text { fill: var(--color-avg-label); font-size: 11px; }
@@ -1783,9 +1785,18 @@ body.dark {
 .pf-view .pf-ref { fill: var(--color-bg-modal); stroke: var(--color-avg-label); stroke-width: 1.5; }
 .pf-view .pf-refline { stroke: var(--color-section-title); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .pf-view .pf-medline { stroke: var(--color-section-title); stroke-width: 1; stroke-dasharray: 2 4; }
+.pf-view .vp-quad { font-size: 10px; opacity: 0.8; pointer-events: none; }
 .pf-view .pf-dot { fill: var(--color-pf-field); cursor: pointer; }
 .pf-view .pf-dot-lg { stroke: var(--color-bg-modal); stroke-width: 1.5; }
 .pf-view .pf-dot:hover { fill: var(--color-avg-label); }
+/* Voters page compasses: each voter is a three-letter code of their name */
+.pf-view svg .pf-voter-code { font-size: 7px; font-weight: 700; fill: var(--color-avg-label); cursor: pointer; }
+.pf-view svg .pf-voter-code:hover { fill: var(--color-heading); }
+.pf-view svg .pf-voter-focus { font-size: 9px; fill: var(--color-heading); }
+.pf-view svg .pf-voter-off text:not(.pf-voter-code-halo) { font-style: italic; }
+.pf-view svg .pf-voter-dot text { font-size: 6.5px; }
+.pf-view svg .pf-voter-dot circle { stroke: var(--color-bg-modal); stroke-width: 0.75px; }
+.pf-view svg .pf-voter-code-halo { fill: none; stroke: var(--color-bg-modal); stroke-width: 1.5px; stroke-linejoin: round; }
 .pf-view .pf-tag { cursor: pointer; }
 .pf-view .pf-tag-box { fill: var(--color-heading); }
 .pf-view svg .pf-tag-text { fill: var(--color-bg-modal); font-weight: 600; font-size: 8px; }
@@ -1847,35 +1858,15 @@ body.dark {
 #season-stats-table.season-vp { display: block; white-space: normal; width: 100%; }
 .vp-view { width: min(1080px, 90vw); }
 /* A profile opened from the Voters page sits above the Year window */
-#voter-history-modal[data-chart-type="profile"] { z-index: 1001; }
+#voter-history-modal[data-chart-type="profile"] { z-index: 1002; }
 .vp-name { text-decoration: none; text-align: left; }
 .vp-name:hover { text-decoration: underline; }
-.vp-boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-.vp-board { border: 1px solid var(--color-pf-grid); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.vp-board-title { font-weight: 600; cursor: help; }
-.vp-board-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.vp-board-col { min-width: 0; }
-.vp-board-trait { font-size: 11px; color: var(--color-avg-label); margin-bottom: 2px; }
-.vp-board ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
-.vp-board li { display: flex; justify-content: space-between; gap: 6px; min-width: 0; }
-.vp-board li .vp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.vp-board li span { color: var(--color-avg-label); font-variant-numeric: tabular-nums; flex: none; }
-.vp-board li.pf-on .vp-name { font-weight: 600; }
-.pf-view .vp-map-bg { fill: none; stroke: var(--color-pf-grid); }
 .pf-view .vp-band-outer { fill: var(--color-pf-field); fill-opacity: 0.18; }
 .pf-view .vp-band-inner { fill: var(--color-pf-field); fill-opacity: 0.38; }
 .pf-view .vp-med-line { fill: none; stroke: var(--color-avg-label); stroke-width: 2; stroke-dasharray: 5 4; }
 .vp-sw-med { width: 18px; border-top: 2px dashed var(--color-avg-label); vertical-align: 3px; }
 .vp-sw-band { width: 14px; height: 9px; border-radius: 2px; background: color-mix(in srgb, var(--color-pf-field) 38%, transparent); }
 .vp-sw-band.vp-sw-outer { background: color-mix(in srgb, var(--color-pf-field) 18%, transparent); }
-.vp-corr-wrap { overflow-x: auto; }
-#season-stats-table .vp-corr { width: auto; min-width: 0; table-layout: auto; border-collapse: separate; border-spacing: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }
-#season-stats-table .vp-corr tr { background: transparent; }
-#season-stats-table .vp-corr th, #season-stats-table .vp-corr td { border: 0; padding: 5px 8px; font-size: 12px; white-space: nowrap; }
-#season-stats-table .vp-corr th { font-weight: 600; color: var(--color-avg-label); font-size: 11px; }
-#season-stats-table .vp-corr tbody th { text-align: right; }
-#season-stats-table .vp-corr td { text-align: center; border-radius: 4px; min-width: 52px; cursor: help; color: var(--color-heading); }
-#season-stats-table .vp-corr td.vp-corr-blank { cursor: default; }
 #season-stats-table .pf-table td.vp-voter, #season-stats-table .pf-table td.vp-team { text-align: left; }
 #season-stats-table .pf-table th.vp-team { text-align: left; }
 .vp-table .records-logo { width: 18px; height: 18px; object-fit: contain; vertical-align: middle; margin-right: 6px; }
@@ -1883,7 +1874,6 @@ body.dark {
 .vp-table .fan-dev { font-size: 11px; opacity: 0.6; }
 
 @media (max-width: 700px) {
-    .vp-boards { grid-template-columns: minmax(0, 1fr); }
     .pf-strip { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
     .pf-plot { grid-column: 1 / -1; grid-row: 2; }
     .pf-bd-row { grid-template-columns: 112px minmax(0, 1fr); gap: 5px; }
