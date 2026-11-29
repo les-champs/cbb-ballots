@@ -1010,7 +1010,7 @@ function applyOutliers(weekBlock) {
             // Unranked-by-consensus teams count as #26, so the number is the gap to unranked.
             tag.textContent = (high ? "+" : "−") + Math.abs(deviation);
             cell.appendChild(tag);
-            cell.title = `${team}: #${voterRank} on this ballot · consensus ${cRank === 26 ? "unranked" : "#" + cRank} · avg ${stat.avg.toFixed(1)} · ${z.toFixed(1)}σ`;
+            cell.title = `${team} · consensus ${cRank === 26 ? "NR" : "#" + cRank} · ${z.toFixed(1)}σ`;
         });
 
         const omittedTeams = [];
@@ -1101,10 +1101,10 @@ function setBallotFilter(mode) {
 // Shown seasons only (2025+). The row is .overall-row.ranking-row.filter-ranking-row;
 // syncRankingRows() leaves it alone and places the Rankings rows below it.
 const FILTER_RANKING = {
-    exclude: { label: "Normpoll",  tip: n => `Consensus of the ${n} official ballots that aren't outliers` },
-    only:    { label: "Unusupoll", tip: n => `Consensus of the ${n} official outlier ballots`,
+    exclude: { label: "Normpoll",  tip: n => `${n} non-outlier ballots` },
+    only:    { label: "Unusupoll", tip: n => `${n} outlier ballots`,
                keep: r => r.classList.contains("ballot-outlier") },
-    veterans: { label: "Vetpoll",  tip: n => `Consensus of the ${n} official ballots from veterans (100+ career ballots)`,
+    veterans: { label: "Vetpoll",  tip: n => `${n} veteran ballots`,
                keep: r => r.classList.contains("ballot-veteran") },
 };
 FILTER_RANKING.exclude.keep = r => !r.classList.contains("ballot-outlier");
@@ -1735,7 +1735,7 @@ function bindVoterCells(root) {
             const sim = document.createElement("span");
             sim.className = "similar-btn";
             sim.textContent = "≈";
-            sim.title = "Stop sorting by similarity";
+            sim.title = "Stop similarity sort";
             sim.addEventListener("click", e => {
                 e.stopPropagation();
                 toggleSimilarTo(cell.closest("tr"));
@@ -1748,7 +1748,6 @@ function bindVoterCells(root) {
             const more = document.createElement("span");
             more.className = "voter-menu-btn";
             more.textContent = "⋯";
-            more.title = "Voter options";
             more.addEventListener("click", e => {
                 e.stopPropagation();
                 toggleVoterMenu(more);
@@ -2198,22 +2197,22 @@ const _pfSigned = (v, d) => (Math.abs(v) < 0.5 * 10 ** -d ? "" : v > 0 ? "+" : "
 
 const PROFILE_METRICS = [
     { k: "lean", label: "Résumé vs predictive", short: "Lean", lo: "Closer to BPI", hi: "Closer to SOR",
-      desc: "Ballot is closer to BPI (−1) or to SOR (+1).",
+      desc: "BPI (−1) ↔ SOR (+1)",
       fmt: v => _pfSigned(v, 2) },
     { k: "dist", label: "Distance from consensus", short: "Cons. dist", lo: "With the crowd", hi: "Contrarian",
-      desc: "The Consensus sort's distance, averaged over the voter's ballots.",
+      desc: "Avg spots from consensus",
       fmt: v => _pfFixed(v, 1), unit: "spots" },
     { k: "lead", label: "Ahead of the poll", short: "Ahead", lo: "Follows", hi: "Leads",
-      desc: "How well this week's disagreements predict next week's poll movement.",
+      desc: "Predicts next week's poll",
       fmt: v => _pfFixed(v, 2), unit: "correlation", zero: "0 = no signal" },
     { k: "loss", label: "Loss penalty", short: "Loss pen.", lo: "Patient", hi: "Punishing",
-      desc: "Extra spots a team drops after a loss, compared with teams that didn't lose.",
+      desc: "Extra spots dropped after a loss",
       fmt: v => _pfFixed(v, 1), unit: "spots" },
     { k: "vol", label: "Weekly movement", short: "Movement", lo: "Steady", hi: "Restless",
-      desc: "Average spots each ballot slot moves from the previous ballot.",
+      desc: "Avg weekly spots moved per slot",
       fmt: v => _pfFixed(v, 1), unit: "spots per slot" },
     { k: "mid", label: "Mid-major lean", short: "Mid-major", lo: "Fewer", hi: "More",
-      desc: "Mid-major teams per ballot compared with the consensus top 25.",
+      desc: "Mid-majors vs consensus top 25",
       fmt: v => _pfSigned(v, 1), unit: "teams" },
 ];
 
@@ -2366,13 +2365,13 @@ function _pfStripSvg(m, voters, me, ref, W, other) {
     const span = hi - lo || 1;
     const x0 = _pfScale(lo - span * 0.04, hi + span * 0.04, pad, W - pad);
     const x = v => Math.min(W - pad, Math.max(pad, x0(v)));   // a hidden outlier (the selected voter) sits at the edge
-    const offTxt = v => keep(v) ? "" : " (outlier, off the scale)";
+    const offTxt = v => keep(v) ? "" : " (off scale)";
     let s = `<svg class="pf-strip-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
     s += `<line class="pf-grid" x1="${pad}" x2="${W - pad}" y1="${mid}" y2="${mid}"/>`;
     s += `<line class="pf-median" x1="${x(med)}" x2="${x(med)}" y1="${mid - 14}" y2="${mid + 14}"><title>Field median: ${m.fmt(med)}</title></line>`;
     for (const v of pts) {
         if (v === me || v === other) continue;
-        s += `<circle class="pf-dot" data-pf-compare="${esc(v.name)}" cx="${x(v[m.k]).toFixed(1)}" cy="${(mid + _pfJitter(v.name + m.k) * 20).toFixed(1)}" r="3.5"><title>${esc(v.name)}: ${m.fmt(v[m.k])} (click to compare)</title></circle>`;
+        s += `<circle class="pf-dot" data-pf-compare="${esc(v.name)}" cx="${x(v[m.k]).toFixed(1)}" cy="${(mid + _pfJitter(v.name + m.k) * 20).toFixed(1)}" r="3.5"><title>${esc(v.name)}: ${m.fmt(v[m.k])}</title></circle>`;
     }
     if (ref != null) {
         const cx = x(ref);
@@ -2384,7 +2383,7 @@ function _pfStripSvg(m, voters, me, ref, W, other) {
     }
     if (other && other[m.k] != null)
         s += _pfTagSvg(x(other[m.k]), mid, W, `${other.name} ${m.fmt(other[m.k])}`,
-            `${esc(other.name)}: ${m.fmt(other[m.k])}${offTxt(other[m.k])} (click to clear)`, !keep(other[m.k]));
+            `${esc(other.name)}: ${m.fmt(other[m.k])}${offTxt(other[m.k])}`, !keep(other[m.k]));
     return s + `</svg>`;
 }
 
@@ -2476,12 +2475,12 @@ function _pfCompassSvg(data, me, W, other) {
     const place = v => {
         const off = !keepX(v.lean) || !keepY(v.dist);
         return { v, off, x: Math.min(W - mg.r, Math.max(mg.l, X(v.lean))), y: Math.min(H - mg.b, Math.max(mg.t, Y(v.dist))),
-            title: `${v.name}: lean ${_pfSigned(v.lean, 2)}, ${_pfDistFmt(v.dist)} spots from consensus${off ? " (outlier, off the scale)" : ""}` };
+            title: `${v.name}: lean ${_pfSigned(v.lean, 2)}, ${_pfDistFmt(v.dist)} spots from consensus${off ? " (off scale)" : ""}` };
     };
     const tagged = other && other.lean != null && other.dist != null ? place(other) : null;
-    if (tagged) { tagged.title += " (click to clear)"; tagged.text = `${other.name}: ${_pfSigned(other.lean, 2)}, +${_pfDistFmt(other.dist)}`; }
+    if (tagged) { tagged.text = `${other.name}: ${_pfSigned(other.lean, 2)}, +${_pfDistFmt(other.dist)}`; }
     s += _vpVoterCodes(pts.filter(v => v !== me && v !== other).map(v => ({ v, x: X(v.lean), y: Y(v.dist),
-        title: `${v.name}: lean ${_pfSigned(v.lean, 2)}, ${_pfDistFmt(v.dist)} spots from consensus (click to compare)` })), tagged, W);
+        title: `${v.name}: lean ${_pfSigned(v.lean, 2)}, ${_pfDistFmt(v.dist)} spots from consensus` })), tagged, W);
     if (me && me.lean != null && me.dist != null) {
         const p = place(me);
         s += _pfHaloSvg(p.x, p.y, esc(p.title), p.off);
@@ -2695,11 +2694,11 @@ function _vpPairSvg(voters, mx, my, quads, W, focus) {
     if (focus && focus[mx.k] != null && focus[my.k] != null) {
         const off = !keepX(focus[mx.k]) || !keepY(focus[my.k]);
         tagged = { v: focus, off, x: Math.min(W - mg.r, Math.max(mg.l, X(focus[mx.k]))), y: Math.min(H - mg.b, Math.max(mg.t, Y(focus[my.k]))),
-            title: `${focus.name}: ${val(mx, focus)}, ${val(my, focus)}${off ? " (outlier, off the scale)" : ""} (click to clear)`,
+            title: `${focus.name}: ${val(mx, focus)}, ${val(my, focus)}${off ? " (off scale)" : ""}`,
             text: `${focus.name}: ${mx.fmt(focus[mx.k])}, ${my.fmt(focus[my.k])}` };
     }
     s += _vpVoterCodes(pts.filter(v => v !== focus).map(v => ({ v, x: X(v[mx.k]), y: Y(v[my.k]),
-        title: `${v.name}: ${val(mx, v)}, ${val(my, v)} (click to compare)` })), tagged, W);
+        title: `${v.name}: ${val(mx, v)}, ${val(my, v)}` })), tagged, W);
     return s + `</svg>`;
 }
 
@@ -2750,7 +2749,7 @@ function _vpFieldSvg(data, focus, W) {
     const half = (W - mg.l - mg.r) / (slots - 1) / 2;
     weeks.forEach((w, i) => {
         const r = q[i], f = v => v == null ? "—" : _pfDistFmt(+v.toFixed(1));
-        const label = `Week ${_pfWeekLabel(data.season, w)}: median ${f(data.fieldDist[w])}, middle half ${f(r.p25)}–${f(r.p75)}, 10th–90th ${f(r.p10)}–${f(r.p90)} (${r.n} profiled voters)`
+        const label = `Week ${_pfWeekLabel(data.season, w)}: median ${f(data.fieldDist[w])}, middle 50% ${f(r.p25)}–${f(r.p75)}, 10th–90th ${f(r.p10)}–${f(r.p90)}`
             + (focus ? `; ${esc(focus.name)} ${mine[w] != null ? _pfDistFmt(mine[w]) : "no ballot"}` : "");
         if (mine[w] != null) s += `<circle class="pf-me-pt" cx="${X(i).toFixed(1)}" cy="${Y(mine[w]).toFixed(1)}" r="4"/>`;
         s += `<rect class="pf-hit pf-hit-quiet" x="${(X(i) - half).toFixed(1)}" y="${mg.t}" width="${(2 * half).toFixed(1)}" height="${H - mg.t - mg.b}"><title>${label}</title></rect>`;
@@ -2762,7 +2761,7 @@ function _vpFieldSvg(data, focus, W) {
 // [top left, top right, bottom left, bottom right], split at the field medians.
 const VP_PAIRS = [
     { x: "dist", y: "lead", title: "Consensus - Predictive",
-      tip: "Across: distance from consensus. Up: how well this week's disagreements predict next week's poll. Top right = disagrees, and the poll follows.",
+      tip: "Across: distance from consensus · Up: predicts next week's poll",
       quads: ["Crowd, ahead", "Contrarian, early", "Crowd, following", "Contrarian, not followed"] },
 ];
 
@@ -2777,17 +2776,15 @@ function renderVotersPage() {
     const focus = _votersPage.focus ? voters.find(v => v.name === _votersPage.focus) || null : null;
     const extra = name => ctx.extras[name] || ctx.extras[Object.keys(ctx.extras).find(k => k.toLowerCase() === name.toLowerCase())] || {};
     const logo = team => team ? `<img class="records-logo" data-team="${esc(team)}" alt="">` : "";
-    const nameBtn = (v, txt) => `<button type="button" class="pf-link vp-name" data-vp-open="${esc(v.name)}" title="Open ${esc(v.name)}'s profile">${esc(txt ?? v.name)}</button>`;
+    const nameBtn = (v, txt) => `<button type="button" class="pf-link vp-name" data-vp-open="${esc(v.name)}" title="Profile">${esc(txt ?? v.name)}</button>`;
 
-    const outlierToggle = `<button type="button" class="pf-link" data-pf-outliers aria-pressed="${_profile.hideOutliers}" title="${_profile.hideOutliers
-        ? "Put voters back on the charts"
-        : `Leave values ${OUTLIER_SD_THRESHOLD}+ standard deviations from the field average off the charts`}">${_profile.hideOutliers ? "Show Outliers" : "Hide Outliers"}</button>`;
+    const outlierToggle = `<button type="button" class="pf-link" data-pf-outliers aria-pressed="${_profile.hideOutliers}" ${_profile.hideOutliers ? "" : ` title="${OUTLIER_SD_THRESHOLD}+ SD from the field average"`}>${_profile.hideOutliers ? "Show Outliers" : "Hide Outliers"}</button>`;
     // Tagged voter + Hide/Show Outliers sit at the right end of the window title (outside the view, so they get the click handler too)
     const title = document.getElementById("season-stats-title");
     title.querySelector(".vp-title-controls")?.remove();
     const controls = document.createElement("span");
     controls.className = "records-title-note vp-title-controls";
-    controls.innerHTML = `${focus ? `<span>Tagged: ${nameBtn(focus)} <button type="button" class="pf-link" data-pf-compare="" title="Clear the tag">✕</button></span>` : ""}${outlierToggle}`;
+    controls.innerHTML = `${focus ? `<span>Tagged: ${nameBtn(focus)} <button type="button" class="pf-link" data-pf-compare="">✕</button></span>` : ""}${outlierToggle}`;
     title.appendChild(controls);
     let html = "";
 
@@ -2798,8 +2795,8 @@ function renderVotersPage() {
     });
     const cols = [{ k: "name", label: "Voter" }, { k: "ballots", label: "Ballots", fmt: v => v },
         ...metrics.map(m => ({ k: m.k, label: m.short, fmt: m.fmt, title: m.desc })),
-        { k: "fav", label: "Favorite", team: true, title: "Team the voter ranked furthest above consensus, on average (spots)" },
-        { k: "hate", label: "Least Fav.", team: true, title: "Team the voter ranked furthest below consensus, on average (spots)" }];
+        { k: "fav", label: "Favorite", team: true, title: "Furthest above consensus (avg spots)" },
+        { k: "hate", label: "Least Fav.", team: true, title: "Furthest below consensus (avg spots)" }];
     const sortVal = (r, k) => k === "fav" ? r.fav?.d ?? null : k === "hate" ? (r.hate ? -r.hate.d : null) : r[k];
     if (!cols.some(c => c.k === _votersPage.sort)) { _votersPage.sort = "dist"; _votersPage.dir = "asc"; }
     const sk = _votersPage.sort;
@@ -2818,11 +2815,11 @@ function renderVotersPage() {
     };
     const tableHtml = `<div class="pf-sub">All profiled voters</div><div class="pf-table-wrap"><table class="pf-table vp-table"><thead><tr>${cols.map(c =>
         `<th${c.team ? ` class="vp-team"` : ""}><button type="button" data-vp-sort="${c.k}"${c.k === sk ? ` data-dir="${_votersPage.dir}"` : ""}${c.title ? ` title="${esc(c.title)}"` : ""}>${esc(c.label)}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r =>
-        `<tr data-pf-compare="${esc(r.name)}"${focus && r.name === focus.name ? ` class="pf-on"` : ""} title="${focus && r.name === focus.name ? "Untag" : "Tag"} ${esc(r.name)}">${cols.map(c => cell(r, c)).join("")}</tr>`).join("")}</tbody></table></div>`;
+        `<tr data-pf-compare="${esc(r.name)}"${focus && r.name === focus.name ? ` class="pf-on"` : ""} title="${focus && r.name === focus.name ? "Untag" : "Tag"}">${cols.map(c => cell(r, c)).join("")}</tr>`).join("")}</tbody></table></div>`;
 
     // Compasses side by side: lean × dist (lean weeks only, so 2027+) and the VP_PAIRS compass
     // (VP_PAIRS, every season), then the field chart, then the table
-    html += `<div class="pf-charts">${hasLean ? `<div class="pf-chart"><div class="pf-sub" title="Across: which ESPN ranking the ballots sit closer to. Up: distance from the rest of the poll.">Lean - Consensus</div><div class="vp-map vp-map-compass"></div></div>` : ""}${VP_PAIRS.map((p, i) =>
+    html += `<div class="pf-charts">${hasLean ? `<div class="pf-chart"><div class="pf-sub" title="Across: BPI ↔ SOR · Up: distance from consensus">Lean - Consensus</div><div class="vp-map vp-map-compass"></div></div>` : ""}${VP_PAIRS.map((p, i) =>
         `<div class="pf-chart"><div class="pf-sub" title="${esc(p.tip)}">${esc(p.title)}</div><div class="vp-map vp-pair" data-i="${i}"></div></div>`).join("")}</div>`;
     html += `<div class="pf-charts vp-charts"><div class="pf-chart"><div class="pf-sub">Consensus Distance by Week</div>
         <div class="pf-legend"><span><i class="vp-sw-med"></i>Field median</span><span><i class="vp-sw-band"></i>Middle 50%</span><span><i class="vp-sw-band vp-sw-outer"></i>10th–90th</span>${focus ? `<span><i class="pf-sw-line"></i>${esc(focus.name)}</span>` : ""}</div><div class="vp-field"></div></div></div>`;
@@ -4180,8 +4177,8 @@ function rebuildWeekPicker() {
 const RANKING_ROWS = ["Overall", "AP 25", "BPI", "SOR", ">20 Ballots", "Veterans"];
 const RANKINGS_KEY = "shownRankings";
 const RANKING_TENURE = {
-    ">20 Ballots": { key: ">20 Ballots", label: ">20 Ballots", test: n => n > 20,   tip: "Voters with more than 20 career ballots" },
-    "Veterans":    { key: "Veterans",    label: "Veterans",    test: n => n >= 100, tip: "Voters with 100+ career ballots" },
+    ">20 Ballots": { key: ">20 Ballots", label: ">20 Ballots", test: n => n > 20 },
+    "Veterans":    { key: "Veterans",    label: "Veterans",    test: n => n >= 100, tip: "100+ career ballots" },
 };
 let _shownRankings = new Set();
 try {
@@ -4308,7 +4305,7 @@ function _rankingTemplate(block, key) {
     p = p.then(tr => {
         if (!tr) { delete cache[key]; return null; } // retry on the next show
         const name = tr.querySelector(".voter-name");
-        if (RANKING_TENURE[key]) name.title = RANKING_TENURE[key].tip; // label is already "key (N)"
+        if (RANKING_TENURE[key]?.tip) name.title = RANKING_TENURE[key].tip; // label is already "key (N)"
         else name.textContent = key;
         return tr;
     }, () => { delete cache[key]; return null; });
@@ -4657,7 +4654,7 @@ function _buildPointsRankingRow(label, ranked, pts, prevRankOf, hasPrev, key = l
             const ptsLabel = document.createElement("span");
             ptsLabel.className = "avg-label";
             ptsLabel.textContent = pts[team];
-            ptsLabel.title = "Overall points";
+            ptsLabel.title = "Points";
             td.appendChild(ptsLabel);
         }
         tr.appendChild(td);
@@ -4803,11 +4800,11 @@ async function buildEspnApRow(weekId) {
     const tr = _buildPointsRankingRow(ESPN_AP_LABEL, ranked, pts, prevRankOf, hasPrev);
     tr.classList.add("row-espn-ap");
     const nameCell = tr.querySelector(".voter-name");
-    nameCell.title = `AP poll via ESPN, ${new Date(poll.date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+    nameCell.title = `ESPN, ${new Date(poll.date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
     tr.querySelectorAll("img.team-logo").forEach((img, i) => {
         const e = poll.ranks[i];
         const ptsLabel = img.parentElement.querySelector(".avg-label");
-        if (ptsLabel) ptsLabel.title = e.fpv ? `AP points (${e.fpv} first-place)` : "AP points";
+        if (ptsLabel && e.fpv) ptsLabel.title = `${e.fpv} first-place`;
         if (img.dataset.team.startsWith("espn:")) {
             img.classList.remove("team-logo");
             delete img.dataset.team;
@@ -4869,12 +4866,12 @@ const SNAPSHOT_ROWS = {
     BPI: {
         cls: "row-bpi", tokenKey: "_bpiToken", list: s => s.teams,
         title: "ESPN Basketball Power Index",
-        label: t => t[2].toFixed(1), tip: t => `BPI rating (rank #${t[1]})`,
+        label: t => t[2].toFixed(1), tip: t => `#${t[1]}`,
     },
     SOR: {
         cls: "row-sor", tokenKey: "_sorToken", list: s => s.sor,
         title: "ESPN Strength of Record",
-        label: t => `${t[2]}-${t[3]}`, tip: t => `SOR rank #${t[1]}; record ${t[2]}-${t[3]}`,
+        label: t => `${t[2]}-${t[3]}`, tip: t => `#${t[1]}`,
     },
 };
 
@@ -4919,7 +4916,7 @@ async function buildSnapshotRow(weekId, kind) {
     const tr = _buildPointsRankingRow(kind, ranked, pts, prevRankOf, !!prevList?.length);
     tr.classList.add(cfg.cls);
     const when = new Date(snap.at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-    tr.querySelector(".voter-name").title = `${cfg.title}${snap.final ? ", final" : ""}, as of ${when}`;
+    tr.querySelector(".voter-name").title = `${cfg.title}${snap.final ? " (final)" : ""}, ${when}`;
     tr.querySelectorAll("img.team-logo").forEach((img, j) => {
         const t = top[j];
         const label = img.parentElement.querySelector(".avg-label");
@@ -5222,13 +5219,13 @@ function buildWeekStatsTableHtml(weekId) {
         <th>Voters</th>
         <th>Pts</th>
         <th title="First-place votes">#1</th>
-        <th title="Points change, % of max (25 × voters)">Δ Pts</th>
+        <th title="Points change (% of max)">Δ Pts</th>
         <th title="10th percentile rank">P<sub>90+</sub></th>
         <th>Avg</th>
         <th title="90th percentile rank">P<sub>10−</sub></th>
-        <th title="Rank standard deviation">Dev</th>
-        <th title="Likely rank range (~50%), next few polls">50%</th>
-        <th title="Outlook rank range (~77.5%), next few polls">77%</th>
+        <th title="Rank std. dev.">Dev</th>
+        <th title="Likely range, next few polls">50%</th>
+        <th title="Outlook range, next few polls">77%</th>
         <th class="ws-res">Games</th>
     </tr></thead><tbody>`;
     top25.forEach((team, i) => { html += buildRow(team, i + 1); });
@@ -5266,7 +5263,7 @@ function fillWeekRecords(statsTable, weekId) {
         fetchSeasonRecords(season).then(({ byId }) => {
             rows.forEach(r => {
                 const t = byId[r.id];
-                if (t) show(r.span, t.wins, t.losses, "Current record (ESPN)");
+                if (t) show(r.span, t.wins, t.losses, "Current record");
             });
         }, () => {});
         return;
@@ -5275,7 +5272,7 @@ function fillWeekRecords(statsTable, weekId) {
     rows.forEach(r => {
         fetchTeamSchedule(r.id, season).then(({ games }) => {
             const { wins, losses } = recordAsOf(games, deadline);
-            show(r.span, wins, losses, `Record at the poll deadline (${asOf}), ESPN`);
+            show(r.span, wins, losses, `Record as of ${asOf}`);
         }, () => {});
     });
 }
@@ -5319,13 +5316,13 @@ function fillWeekResults(statsTable, weekId) {
             const id = td.dataset.espn;
             const games = id ? trimWeekGames((byTeam[id] || []).filter(g => g.result === "W" || g.result === "L"), q?.teams) : null;
             td.innerHTML = games === null
-                ? `<span class="ws-res-msg" title="No ESPN id for this team">?</span>`
+                ? `<span class="ws-res-msg" title="No ESPN id">?</span>`
                 : games.length ? `<div class="ws-res-list">${games.map(oppHtml).join("")}</div>` : "—";
         });
         initRecordsLogos(statsTable);
     }, err => {
         if (!statsTable.isConnected) return;
-        const msg = esc(`Couldn't load results from ESPN (${err.message})`);
+        const msg = esc(`ESPN error: ${err.message}`);
         cells().forEach(td => { td.innerHTML = `<span class="ws-res-msg" title="${msg}">!</span>`; });
     });
 }
@@ -5447,10 +5444,10 @@ function buildConferenceView(weekId) {
     tbl.innerHTML = `<colgroup><col style="width:130px"><col style="width:44px"><col style="width:64px"><col style="width:60px"><col style="width:48px"><col></colgroup><thead><tr>
         <th class="team-col">Conference</th>
         <th title="Teams in the Top 25">T25</th>
-        <th title="Ballot points (#1 = 25 … #25 = 1)">Pts</th>
+        <th title="Ballot points">Pts</th>
         <th title="Share of all points">Share</th>
         <th title="Share change (pp)">Δ</th>
-        <th class="conf-teams" title="Teams with votes, by points (number = rank)">Teams</th>
+        <th class="conf-teams" title="Teams with votes">Teams</th>
     </tr></thead><tbody>
         ${stats.voted.map(row).join("")}
     </tbody>`;
@@ -6235,7 +6232,7 @@ function applyDeltaToRow(row, weekId, deltaData, allTabsSorted) {
         avgLabel.className = "avg-label";
         if (overallPts) {
             avgLabel.textContent = String(overallPts[team] || 0);
-            avgLabel.title = "Overall points";
+            avgLabel.title = "Points";
         } else if (isAggSection) {
             return;
         } else {
@@ -6249,7 +6246,7 @@ function applyDeltaToRow(row, weekId, deltaData, allTabsSorted) {
             else if (diff < 0) avgLabel.classList.add("cons-lo");
             if (diff !== 0 && Math.abs(diff) <= 3) avgLabel.classList.add("delta-small");  // vs Consensus grays 1–3 (Movement: 1–4)
             else if (teamStats && outlierKind(idx + 1, consensusIdx + 1, teamStats[team])) avgLabel.classList.add("cons-outlier");
-            if (foundIdx === -1) avgLabel.title = "Unranked by consensus (counted as #26)";
+            if (foundIdx === -1) avgLabel.title = "Unranked by consensus";
         }
         wrapper.appendChild(avgLabel);
     });
@@ -6961,15 +6958,9 @@ function markOfGame(season, key, game) {
 const sevText = v => { const r = Math.round(v); return (r < 0 ? "−" : "") + Math.abs(r); };
 const sevClass = v => v >= SEV_BAD ? " sev-bad" : Math.round(v) < 0 ? " sev-fine" : "";
 const winClass = v => v >= WIN_GREAT ? " win-great" : Math.round(v) < 0 ? " sev-fine" : "";
-const STAR_TIP = "Star wins: wins over Quad 1A opponents (top 15 at home, top 25 neutral, top 40 away)";
-const SEV_DEF = "BPI points the team played below a typical #25 team in the loss "
-    + "(opponent's BPI, home/away, half the margin up to 10). Below 0 is forgivable, 10+ is a bad loss";
-const SEV_TIP = "L: severity of the worst loss, then one bar per loss, worst first "
-    + "(red = 10+, faded red = 5–9, gray = 0–4, faint = forgivable). Severity = " + SEV_DEF;
-const WIN_DEF = "BPI points the team played above a typical #25 team in the win "
-    + "(opponent's BPI, home/away, half the margin up to 10). 0+ is a good win, 10+ is a great win";
-const WIN_TIP = "W: quality of the best win, then one bar per win rated 0+, best first "
-    + "(green = 10+, faded green = 5–9, gray = 0–4). Quality = " + WIN_DEF;
+const STAR_TIP = "Quad 1A win";
+const SEV_TIP = "Worst loss: BPI pts below a typical #25 team";
+const WIN_TIP = "Best win: BPI pts above a typical #25 team";
 // L pips: one full-height bar per loss (losses are sorted worst first), at most SEV_PIPS_MAX,
 // then "+N". Only the shading differs: .sev-pip-bad (SEV_BAD+), -mid (SEV_PIP_MID+), -low (0+),
 // -fine (below 0, forgivable).
@@ -6999,27 +6990,28 @@ function resumeMarkCells(t, qd, blank) {
     const rankLabel = qd?.source === "net" ? "NET" : "BPI";
     let sev = blank, sevTip = "", best = blank, bestTip = "";
     if (t?.losses) {
-        if (!t.losses.length) { sev = "—"; sevTip = "\nNo losses"; }
+        if (!t.losses.length) sev = "—";
         else {
             sev = `<span class="sev-num${sevClass(t.losses[0].sev)}">${sevText(t.losses[0].sev)}</span>${sevPipsHtml(t.losses)}`;
             const total = t.losses.reduce((s, x) => s + Math.max(0, x.sev), 0);
-            sevTip = "\n" + t.losses.map(x => `${sevText(x.sev)}: ${resumeGameText(x, rankLabel, "L")}`).join("\n")
-                + (t.losses.length > 1 ? `\nTotal (forgivable losses count 0): ${sevText(total)}` : "");
+            sevTip = t.losses.map(x => `${sevText(x.sev)}: ${resumeGameText(x, rankLabel, "L")}`).join("\n")
+                + (t.losses.length > 1 ? `\nTotal: ${sevText(total)}` : "");
         }
     }
     if (t?.bestWins) {
-        if (!t.bestWins.length) { best = "—"; bestTip = "\nNo wins"; }
+        if (!t.bestWins.length) best = "—";
         else {
             const w = t.bestWins, good = w.filter(x => Math.round(x.qual) >= 0);
             best = `<span class="sev-num${winClass(w[0].qual)}">${sevText(w[0].qual)}</span>${winPipsHtml(w)}`;
             // Tooltip: every win rated 0+ (at least the best one), then a count of the rest.
             const listed = good.length ? good : w.slice(0, 1), rest = w.length - listed.length;
-            bestTip = "\n" + listed.map(x => `${sevText(x.qual)}: ${resumeGameText(x, rankLabel, "W")}`).join("\n")
-                + (rest ? `\n+ ${rest} other win${rest === 1 ? "" : "s"} rated below 0` : "");
+            bestTip = listed.map(x => `${sevText(x.qual)}: ${resumeGameText(x, rankLabel, "W")}`).join("\n")
+                + (rest ? `\n+${rest} more` : "");
         }
     }
-    return `<td class="records-bestw" title="${esc(WIN_TIP + bestTip)}">${best}</td>`
-        + `<td class="records-sev" title="${esc(SEV_TIP + sevTip)}">${sev}</td>`;
+    const tip = s => s ? ` title="${esc(s)}"` : "";
+    return `<td class="records-bestw"${tip(bestTip)}>${best}</td>`
+        + `<td class="records-sev"${tip(sevTip)}>${sev}</td>`;
 }
 const resumeMarkHeads = () => `<th class="records-bestw-col" title="${WIN_TIP}">W</th>`
     + `<th class="records-sev-col" title="${SEV_TIP}">L</th>`;
@@ -7080,7 +7072,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         const noteEl = title.querySelector(".records-title-note");
         if (noteEl) {
             noteEl.innerHTML = (isPicker && pickerSavedOrder(currentYear)
-                ? `<span class="records-retry tp-reset" title="Restore eligibility order">Reset order</span> · ` : "")
+                ? `<span class="records-retry tp-reset">Reset order</span> · ` : "")
                 + recordsNoteHtml(currentYear, data);
             noteEl.querySelector(".tp-reset")?.addEventListener("click", () => {
                 pickerSaveOrder(currentYear, null);
@@ -7233,7 +7225,7 @@ function buildTeamGamesHtml(sched, teamId, records, season) {
     const split = (label, x, title = "") => x.wins + x.losses
         ? `<span class="records-split"${title ? ` title="${title}"` : ""}>${label} <b>${wl(x)}</b></span>` : "";
     const summary = [
-        split("Conf", s.conf, "Regular-season games vs. the same ESPN conference"),
+        split("Conf", s.conf),
     ].filter(Boolean).join("");
     const fmtDate = iso => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
     // Quadrant tag per game (only when per-game quads exist for this season; see fetchQuads()).
@@ -7241,7 +7233,7 @@ function buildTeamGamesHtml(sched, teamId, records, season) {
     const qd = _quadsData[season];
     const showQuads = !!(teamKey && qd?.games?.[teamKey]);
     const showMarks = !!(teamKey && qd?.marks?.[teamKey]);
-    const quadTip = qd ? (qd.source === "net" ? "NET quadrant" : "Unofficial BPI quadrant") : "";
+    const quadTip = qd ? (qd.source === "net" ? "NET quadrant" : "BPI quadrant (unofficial)") : "";
     const lines = games.map(g => {
         const site = g.site === "H" ? "vs" : g.site === "A" ? "@" : "N";
         const quad = showQuads ? quadOfGame(season, teamKey, g) : null;
@@ -7250,17 +7242,17 @@ function buildTeamGamesHtml(sched, teamId, records, season) {
         // Wins: ★ on star wins + the win quality; losses: the severity (resumeMarks()); same always-present cell.
         const mark = showMarks && g.result ? markOfGame(season, teamKey, g) : null;
         const markCell = `<td class="rg-mark">${mark?.qual != null
-            ? `${mark.star ? `<span class="rg-star" title="${esc(STAR_TIP)}">★</span>` : ""}<span class="rg-win${winClass(mark.qual)}" title="${esc(`Win quality ${sevText(mark.qual)}: ${WIN_DEF}`)}">${sevText(mark.qual)}</span>`
+            ? `${mark.star ? `<span class="rg-star" title="${esc(STAR_TIP)}">★</span>` : ""}<span class="rg-win${winClass(mark.qual)}" title="Win quality">${sevText(mark.qual)}</span>`
             : mark?.star ? `<span class="rg-star" title="${esc(STAR_TIP)}">★</span>`
-            : mark?.sev != null ? `<span class="rg-sev${sevClass(mark.sev)}" title="${esc(`Loss severity ${sevText(mark.sev)}: ${SEV_DEF}`)}">${sevText(mark.sev)}</span>` : ""}</td>`;
+            : mark?.sev != null ? `<span class="rg-sev${sevClass(mark.sev)}" title="Loss severity">${sevText(mark.sev)}</span>` : ""}</td>`;
         const logo = g.opp.key
             ? `<img class="records-games-logo records-logo" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
             : oppLogoSrc(g.opp) ? `<img class="records-games-logo" src="${esc(oppLogoSrc(g.opp))}" data-filler="${esc(g.opp.name)}" alt="">`
             : logoFillerHtml("records-games-logo", g.opp.name);
         const name = g.opp.key ? conferenceDisplayName(g.opp.key) : g.opp.name;
         const oppRec = records.byId[g.opp.id];
-        const nonD1 = oppRec ? "" : `<span class="records-tag" title="Not a Division I team">non-D1</span>`;
-        const recTag = oppRec ? `<span class="rg-opp-rec" title="${esc(name)}'s record">(${oppRec.wins}-${oppRec.losses})</span>` : "";
+        const nonD1 = oppRec ? "" : `<span class="records-tag">non-D1</span>`;
+        const recTag = oppRec ? `<span class="rg-opp-rec">(${oppRec.wins}-${oppRec.losses})</span>` : "";
         let res;
         if (g.result) res = `<span class="${g.result === "W" ? "delta-up" : "delta-down"}">${g.result}</span> ${g.us}-${g.them}`;
         else if (g.state === "in") res = `<span class="records-live">Live</span> ${g.us ?? ""}-${g.them ?? ""}`;
@@ -7324,17 +7316,15 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error) {
     // W (best win) + L (worst loss) after Q1–Q4 (resumeMarks(); needs quads-YEAR.json's games).
     const showMarks = showBpi;
     const COLS = 6 + (quadSrc ? 4 : 0) + (showNet ? 1 : 0) + (showBpi ? 3 : 0) + (showResume ? 2 : 0) + (showMarks ? 2 : 0);
-    const quadTip = quadSrc === "net"
-        ? "NCAA quadrant record (D1 only)"
-        : "Unofficial quadrant record, BPI for NET (D1 only)";
+    const quadTip = quadSrc === "net" ? "Quadrant record" : "Quadrant record (BPI, unofficial)";
     const bpiCols = [
-        ["bpi", "BPI", "ESPN BPI: points above an average D1 team per 70 possessions"],
-        ["off", "Off", "BPI offense (points per 70 poss. above avg)"],
-        ["def", "Def", "BPI defense (points per 70 poss. above avg)"],
+        ["bpi", "BPI", "Pts above avg D1 team per 70 poss."],
+        ["off", "Off", "BPI offense"],
+        ["def", "Def", "BPI defense"],
     ];
     const resumeCols = [
-        ["sor", "SOR", "ESPN Strength of Record rank (lower is better)"],
-        ["sos", "SOS", "ESPN Strength of Schedule rank (1 = hardest)"],
+        ["sor", "SOR", "Strength of Record rank"],
+        ["sos", "SOS", "Strength of Schedule rank"],
     ];
     const quadHead = quadSrc
         ? (showResume ? resumeCols.map(([k, l, tip]) =>
@@ -7582,19 +7572,17 @@ function buildPickerTableHtml(season, data, error) {
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const qd = _quadsData[season];
     const COLS = 13;
-    const quadTip = qd?.source === "net"
-        ? "NCAA quadrant record (D1 only)"
-        : "Unofficial quadrant record, BPI for NET (D1 only)";
+    const quadTip = qd?.source === "net" ? "Quadrant record" : "Quadrant record (BPI, unofficial)";
     const head = `<colgroup>
         <col style="width:28px"><col style="width:26px"><col>
         <col style="width:44px"><col style="width:40px"><col style="width:46px">
         ${"<col style=\"width:34px\">".repeat(4)}<col style="width:30px"><col style="width:76px"><col>
     </colgroup><thead><tr>
         <th>#</th><th></th><th class="team-col">Team</th><th>W-L</th>
-        <th title="ESPN Strength of Record rank (lower is better)">SOR</th>
-        <th title="ESPN BPI: points above an average D1 team per 70 possessions">BPI</th>
+        <th title="Strength of Record rank">SOR</th>
+        <th title="Pts above avg D1 team per 70 poss.">BPI</th>
         ${[1, 2, 3, 4].map(q => `<th class="records-quad-col${q === 1 ? " records-q1-col" : ""}${q === 4 ? " records-q4-col" : ""}" title="${quadTip}">Q${q}</th>`).join("")}${resumeMarkHeads()}
-        <th class="records-opps-col tp-wins-col" title="Last ${PICKER_GAMES} games; non-D1, Q4, then Q3 wins drop out first">Last ${PICKER_GAMES} Games</th>
+        <th class="records-opps-col tp-wins-col">Last ${PICKER_GAMES} Games</th>
     </tr></thead>`;
     const msg = text => `${head}<tbody><tr><td colspan="${COLS}" class="records-msg">${text}</td></tr></tbody>`;
     if (!data) return msg(error ? `Couldn't load records from ESPN (${esc(error)}). <span class="records-retry">Retry</span>` : "Loading");
@@ -7642,7 +7630,7 @@ function buildPickerTableHtml(season, data, error) {
         const c = byKey.get(k);
         const fullName = conferenceDisplayName(c.key);
         const name = fullName.length > RECORDS_NAME_MAX && c.r.name && c.r.name.length < fullName.length ? c.r.name : fullName;
-        const tip = `Eligibility ${c.score.toFixed(1)} (#${cands.indexOf(c) + 1}): avg of SOR #${c.sorRank}, BPI #${c.bpiRank}, W-L #${c.wlRank}`;
+        const tip = `Eligibility #${cands.indexOf(c) + 1}: SOR #${c.sorRank}, BPI #${c.bpiRank}, W-L #${c.wlRank}`;
         const games = pickerGames(season, c.key, c.id);
         return `<tr class="tp-row records-team-row${i === 24 ? " records-t25-end" : ""}" data-team="${esc(c.key)}" data-espn="${c.id}">
             <td class="tp-num tp-handle">${i + 1}</td>
@@ -7921,7 +7909,7 @@ function buildSeasonVotersTableHtml(weekBallots, voterWeeksVoted, minWeeksVoted,
         <th>#</th><th></th>
         <th class="team-col">Voter</th>
         <th>Weeks</th>
-        <th title="Avg places off weekly consensus per ballot (lower = closer)">Cons Δ</th>
+        <th title="Avg spots from consensus">Cons Δ</th>
         <th class="fan-col">#1 Pick</th>
         <th class="fan-col">Favorite</th>
         <th class="fan-col">Least Fav.</th>
@@ -8154,7 +8142,7 @@ function showTenureModal() {
     </colgroup><thead><tr>
         <th>#</th>
         <th class="name-col">Voter</th>
-        <th title="All-time ballots">Ballots</th>
+        <th title="Career ballots">Ballots</th>
     </tr></thead><tbody>`;
 
     voters.forEach((username, i) => {
@@ -8365,7 +8353,7 @@ function buildBallotTimesWeek(weekId) {
     const tbl = document.createElement("table");
     tbl.className = "ballot-times-table bt-week-table";
     tbl.innerHTML = `<thead><tr><th>#</th><th class="name-col">Voter</th><th class="name-col">Type</th>`
-        + `<th title="Ballot creation time">Submitted (ET)</th><th title="Before est. deadline">Before deadline</th></tr></thead><tbody></tbody>`;
+        + `<th>Submitted (ET)</th><th>Before deadline</th></tr></thead><tbody></tbody>`;
     const tbody = tbl.querySelector("tbody");
     ballots.forEach((b, i) => {
         const tr = document.createElement("tr");
@@ -8450,7 +8438,7 @@ function buildBallotTimesSeason(year, activeWeekId) {
     });
     const tbl = document.createElement("table");
     tbl.className = "ballot-times-table";
-    tbl.innerHTML = `<thead><tr><th class="name-col">Week</th><th>Ballots</th><th>Official</th><th title="Last ballot rounded up to the hour (ET)">Deadline ≈</th>`
+    tbl.innerHTML = `<thead><tr><th class="name-col">Week</th><th>Ballots</th><th>Official</th><th title="Last ballot, rounded up (ET)">Deadline ≈</th>`
         + `<th title="Median time before deadline">Median</th><th title="Share in final 24 h">≤24h</th><th>≤12h</th><th>≤3h</th><th>≤1h</th></tr></thead><tbody>${rows}</tbody>`;
 
     const wrap = document.createElement("div");
@@ -8502,7 +8490,7 @@ function showConferenceModal(year) {
             conferenceDisplayName(a).localeCompare(conferenceDisplayName(b)));
         const cells = teams.map(t => {
             const name = conferenceDisplayName(t);
-            return `<div class="conference-team" title="${t}">
+            return `<div class="conference-team">
                 <img class="conference-logo" data-team="${t}" alt="">
                 <span class="conference-team-name">${name}</span>
             </div>`;
@@ -8523,7 +8511,6 @@ function showConferenceModal(year) {
                 // No logo file for this school: show a dashed placeholder instead.
                 const ph = document.createElement("span");
                 ph.className = "conference-logo missing";
-                ph.title = "No logo file";
                 img.replaceWith(ph);
                 return;
             }
@@ -8782,7 +8769,7 @@ function buildMmP12TableHtml(season, weekId, prevWeekId, showAp, data, error) {
         ["dRank", "ΔRk", "Rank change", -1, false, !!prevWeekId,
             x => x.dRank ? `<span class="${x.dRank > 0 ? "delta-up" : "delta-down"}">${x.dRank > 0 ? "+" : "−"}${Math.abs(x.dRank)}</span>` : x.dRank === 0 ? "0" : "—"],
         ["hi", "Hi", "Highest ballot rank", 1, false, true, x => x.hi ?? "—"],
-        ["lo", "Lo", "Lowest ballot rank (NR = unranked)", 1, false, true, x => x.lo === 26 ? "NR" : x.lo ?? "—"],
+        ["lo", "Lo", "Lowest ballot rank", 1, false, true, x => x.lo === 26 ? "NR" : x.lo ?? "—"],
         ["avg", "Avg", "Average ballot rank", 1, false, true, x => x.avg == null ? "—" : x.avg.toFixed(1)],
         ["ap", "AP", "AP rank", 1, false, showAp, x => apRanks === undefined ? "…" : x.ap ?? "—"],
         ["firsts", "#1", "First-place votes", -1, true, true, x => x.firsts || "—"],
@@ -8795,7 +8782,7 @@ function buildMmP12TableHtml(season, weekId, prevWeekId, showAp, data, error) {
         ["prevVotes", "P. Voters", "Previous poll voters", -1, false, !!prevWeekId, x => `${x.prevVotes}<span class="mm-of">/${prevBallots.length}</span>`],
         ["dVotes", "ΔVoters", "Voter change", -1, true, !!prevWeekId,
             x => x.dVotes ? `${x.dVotes > 0 ? "+" : "−"}${Math.abs(x.dVotes)}` : "0"],
-        ["wl", "W-L", "Record", -1, false, true, x => espnBlank(x) ?? `<b>${x.r.wins}-${x.r.losses}</b>`],
+        ["wl", "W-L", "", -1, false, true, x => espnBlank(x) ?? `<b>${x.r.wins}-${x.r.losses}</b>`],
         ["conf", "Conf", "Conference record", -1, !hasQuadsFile, true, x => espnBlank(x) ?? esc(x.r.confRecord || "—")],
         ["vsBig5", "vs P5", "Record vs ACC, Big Ten, Big 12, SEC, Big East", -1, true, hasQuadsFile,
             x => x.vsBig5 ? (x.vsBig5.w + x.vsBig5.l ? wl(x.vsBig5) : "0-0") : blank],
@@ -8808,8 +8795,8 @@ function buildMmP12TableHtml(season, weekId, prevWeekId, showAp, data, error) {
     const COLS = 3 + cols.length;
     const arrow = key => _mmSort?.key === key ? (_mmSort.dir === 1 ? " ▲" : " ▼") : "";
     const th = (key, label, tip, dir, end, cls = "") =>
-        `<th data-sort="${key}" data-dir="${dir}" class="mm-sortable${end ? " mm-sep" : ""}${_mmSort?.key === key ? " mm-sorted" : ""}${cls ? ` ${cls}` : ""}" title="${esc(tip)}">${label}${arrow(key)}</th>`;
-    const head = `<thead><tr><th>#</th><th></th>${th("team", "Team", "Team", 1, false, "team-col")}`
+        `<th data-sort="${key}" data-dir="${dir}" class="mm-sortable${end ? " mm-sep" : ""}${_mmSort?.key === key ? " mm-sorted" : ""}${cls ? ` ${cls}` : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${label}${arrow(key)}</th>`;
+    const head = `<thead><tr><th>#</th><th></th>${th("team", "Team", "", 1, false, "team-col")}`
         + cols.map(([k, l, tip, dir, end]) => th(k, l, tip, dir, end)).join("")
         + `</tr></thead>`;
 
@@ -8890,8 +8877,8 @@ document.getElementById("reports-list").addEventListener("keydown", e => {
 function modalWeekArrowsHtml() {
     const chev = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
     return `<span class="modal-week-arrows">`
-        + `<button type="button" class="week-arrow" aria-label="Previous week" title="Previous week" onclick="navigateWeek(-1)">${chev("M15 5l-7 7 7 7")}</button>`
-        + `<button type="button" class="week-arrow" aria-label="Next week" title="Next week" onclick="navigateWeek(1)">${chev("M9 5l7 7-7 7")}</button>`
+        + `<button type="button" class="week-arrow" aria-label="Previous week" onclick="navigateWeek(-1)">${chev("M15 5l-7 7 7 7")}</button>`
+        + `<button type="button" class="week-arrow" aria-label="Next week" onclick="navigateWeek(1)">${chev("M9 5l7 7-7 7")}</button>`
         + `</span>`;
 }
 
