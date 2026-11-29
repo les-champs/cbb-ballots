@@ -6820,9 +6820,11 @@ function pollResultsWindow(weekId) {
 //
 //   quadsAvailable(season)  → "net" | "bpi" | null (the ranking the columns will show)
 //   fetchQuads(season)      → Promise<{source, official, asOf, teams: {key: {rank, q1..q4,
-//                              bpi, off, def, sor, sos}},  (ESPN BPI scores + SOR / SOS ranks
+//                              bpi, off, def, sor, sos, losses, bestWins}},  (ESPN BPI scores +
+//                              SOR / SOS ranks + star wins / loss severity (resumeMarks())
 //                              from quads-YEAR.json when present)
-//                              games: {key: {"YYYY-MM-DD:oppEspnId": 1-4}}}>; result also
+//                              games: {key: {"YYYY-MM-DD:oppEspnId": 1-4}},
+//                              marks: {key: {"YYYY-MM-DD:oppEspnId": {star} | {sev}}}}>; result also
 //                              kept in _quadsData[season] (or {error}) for synchronous renders
 //   quadOfGame(season, key, game)  → 1-4 | null, for a fetchTeamSchedule() game
 const _quadsPromise = {};
@@ -6854,7 +6856,7 @@ function fetchQuads(season) {
             const m = teams[k] || (teams[k] = {});
             m.bpi = t.bpi; m.off = t.off; m.def = t.def; m.sor = t.sor; m.sos = t.sos;
         });
-        // Unplayed games per team (any rank source), for the Records Next column.
+        // Unplayed games per team (any rank source), for the Picker's game times.
         const upcoming = {};
         if (q) Object.entries(q.teams).forEach(([k, t]) => {
             upcoming[k] = t.games.filter(g => !g.result).map(g => ({
@@ -6879,8 +6881,11 @@ function fetchQuads(season) {
                 t.games.forEach(g => { if (g.quad) m[`${g.date}:${g.oppId}`] = g.quad; });
             });
         }
+        // Star wins + loss severity per team and per game (resumeMarks()).
+        const marks = {};
+        if (q) resumeMarks(q, source, teams, marks);
         return (_quadsData[season] = { source, official: !!net, asOf: net ? net.through : q.ranksAsOf, teams, games, upcoming, played,
-            fetched: q ? Date.parse(q.fetched) : null, cutoffs: q?.cutoffs || null });
+            marks, fetched: q ? Date.parse(q.fetched) : null, cutoffs: q?.cutoffs || null });
     });
     p.catch(err => { _quadsData[season] = { error: err.message }; delete _quadsPromise[season]; });
     return (_quadsPromise[season] = p);
@@ -6890,43 +6895,134 @@ function quadOfGame(season, key, game) {
     return (m && m[`${game.date.slice(0, 10)}:${game.opp.id}`]) || null;
 }
 
-// A team's next RECORDS_NEXT_COUNT games for the Records Next column. Prefers the
-// live ESPN schedule when it's already cached (opened game list, Voted view), else the unplayed
-// games in quads-YEAR.json (daily snapshot). Snapshot games that started more than
-// NEXT_GAME_GRACE_MS ago are assumed played since; date-only entries (older files) count until
-// the end of their UTC day. Returns null when there's no data for the team yet.
-const RECORDS_NEXT_COUNT = 2;
-const NEXT_GAME_GRACE_MS = 3 * 3600 * 1000;
-function nextGamesFor(season, key, espnId) {
-    const live = espnId ? espnCachedData(`schedule:${season}:${espnId}`) : null;
-    if (live) return live.games.filter(g => !g.result && g.state !== "post").slice(0, RECORDS_NEXT_COUNT);
-    const list = _quadsData[season]?.upcoming?.[key];
-    if (!list) return null;
-    const now = Date.now();
-    return list.filter(g => g.dateOnly
-        ? new Date(`${g.date}T23:59:59Z`).getTime() >= now
-        : new Date(g.date).getTime() >= now - NEXT_GAME_GRACE_MS).slice(0, RECORDS_NEXT_COUNT);
+// Star wins and Severity of Loss (Records / Tool columns, game-list tags), computed from the
+// completed games in quads-YEAR.json:
+//   Star win: a win over a Quad 1A opponent (the NCAA's top Q1 tier: rank ≤ 15 at home, 25 on a
+//     neutral court, 40 away), by the same NET or BPI ranking as the Q1–Q4 totals, so only when
+//     q.rankSource matches it (like per-game quads).
+//   Loss severity: how far the team's performance in the loss fell short of a typical #25 team,
+//     in BPI points. Performance = the opponent's BPI, −SEV_HOME if we were home / +SEV_HOME if
+//     away, + SEV_MARGIN_WEIGHT × the margin capped at −SEV_MARGIN_CAP (10, so worth at most 5:
+//     past that the game was decided and blowouts would swamp who you played), so who beat you counts
+//     more than by how much. Below 0 is forgivable, SEV_BAD (10) or more is a bad loss. Non-D1
+//     opponents count as NON_D1_BPI (below every D1 team; worst D1 BPI ≈ −20).
+//   Win quality: the inverse, how far the team's performance in the win rose above a typical #25
+//     team, same formula (margin capped at +SEV_MARGIN_CAP). 0+ is a win a #25 team would be
+//     happy with, WIN_GREAT (10) or more is a great win; cupcake wins land well below 0.
+// Adds to teams[key]: losses [{date, site, oppKey, oppName, oppRank, us, them, sev}] worst first,
+// bestWins [{…, qual}] best first; marks[key]["YYYY-MM-DD:oppEspnId"] = {qual, star?} | {sev}.
+const STAR_CUTOFFS = { H: 15, N: 25, A: 40 };
+const SEV_HOME = 3.5, SEV_MARGIN_WEIGHT = 0.5, SEV_MARGIN_CAP = 10, SEV_REF_RANK = 25, SEV_BAD = 10, NON_D1_BPI = -25;
+const WIN_GREAT = 10;
+// Performance in one game, in BPI points (opponent's BPI, home/away, half the capped margin).
+function gamePerformance(oppBpi, site, margin) {
+    const siteAdj = site === "H" ? -SEV_HOME : site === "A" ? SEV_HOME : 0;
+    return oppBpi + siteAdj + SEV_MARGIN_WEIGHT * Math.max(-SEV_MARGIN_CAP, Math.min(SEV_MARGIN_CAP, margin));
 }
-function nextGamesHtml(games, records, season, key) {
+const lossSeverity = (oppBpi, site, margin, ref) => ref - gamePerformance(oppBpi, site, margin);
+const winQuality = (oppBpi, site, margin, ref) => gamePerformance(oppBpi, site, margin) - ref;
+function resumeMarks(q, source, teams, marks) {
+    const bpis = Object.values(q.teams).map(t => t.bpi).filter(b => b != null).sort((a, b) => b - a);
+    if (bpis.length < SEV_REF_RANK) return;
+    const ref = bpis[SEV_REF_RANK - 1];
+    const starOk = q.rankSource === source;
+    Object.entries(q.teams).forEach(([k, t]) => {
+        const m = teams[k] || (teams[k] = {});
+        const gm = marks[k] = {};
+        const losses = [], bestWins = [];
+        t.games.forEach(g => {
+            if (!g.result || g.us == null || g.them == null) return;
+            const tag = `${g.date}:${g.oppId}`;
+            const base = { date: g.date, site: g.site, oppKey: g.opp, oppName: g.oppName || (g.opp ? null : "non-D1"),
+                oppRank: g.oppRank, us: Math.round(g.us), them: Math.round(g.them) };
+            const oppBpi = g.opp ? (q.teams[g.opp]?.bpi ?? bpis[bpis.length - 1]) : NON_D1_BPI;
+            if (g.result === "W") {
+                const qual = winQuality(oppBpi, g.site, g.us - g.them, ref);
+                gm[tag] = { qual };
+                bestWins.push({ ...base, qual });
+                if (starOk && g.opp && g.oppRank && g.oppRank <= STAR_CUTOFFS[g.site]) {
+                    gm[tag].star = true;
+                }
+            } else {
+                const sev = lossSeverity(oppBpi, g.site, g.us - g.them, ref);
+                gm[tag] = { sev };
+                losses.push({ ...base, sev });
+            }
+        });
+        m.losses = losses.sort((a, b) => b.sev - a.sev);
+        m.bestWins = bestWins.sort((a, b) => b.qual - a.qual);
+    });
+}
+function markOfGame(season, key, game) {
+    const m = _quadsData[season]?.marks?.[key];
+    return (m && m[`${game.date.slice(0, 10)}:${game.opp.id}`]) || null;
+}
+// "12", "−3" (rounded), plus a class: sev-bad at SEV_BAD+, sev-fine below 0.
+const sevText = v => { const r = Math.round(v); return (r < 0 ? "−" : "") + Math.abs(r); };
+const sevClass = v => v >= SEV_BAD ? " sev-bad" : Math.round(v) < 0 ? " sev-fine" : "";
+const winClass = v => v >= WIN_GREAT ? " win-great" : Math.round(v) < 0 ? " sev-fine" : "";
+const STAR_TIP = "Star wins: wins over Quad 1A opponents (top 15 at home, top 25 neutral, top 40 away)";
+const SEV_DEF = "BPI points the team played below a typical #25 team in the loss "
+    + "(opponent's BPI, home/away, half the margin up to 10). Below 0 is forgivable, 10+ is a bad loss";
+const SEV_TIP = "L: severity of the worst loss, then one bar per loss, worst first "
+    + "(red = 10+, faded red = 5–9, gray = 0–4, faint = forgivable). Severity = " + SEV_DEF;
+const WIN_DEF = "BPI points the team played above a typical #25 team in the win "
+    + "(opponent's BPI, home/away, half the margin up to 10). 0+ is a good win, 10+ is a great win";
+const WIN_TIP = "W: quality of the best win, then one bar per win rated 0+, best first "
+    + "(green = 10+, faded green = 5–9, gray = 0–4). Quality = " + WIN_DEF;
+// L pips: one full-height bar per loss (losses are sorted worst first), at most SEV_PIPS_MAX,
+// then "+N". Only the shading differs: .sev-pip-bad (SEV_BAD+), -mid (SEV_PIP_MID+), -low (0+),
+// -fine (below 0, forgivable).
+// W pips (winPipsHtml) are the same bars for wins rated 0+ only (most wins are cupcakes far
+// below 0): .win-pip-great (WIN_GREAT+), .win-pip-mid (SEV_PIP_MID+), .sev-pip-low (0+).
+const SEV_PIPS_MAX = 8, SEV_PIP_MID = 5;
+function pipsHtml(values, tierClass) {
+    const more = values.length - SEV_PIPS_MAX;
+    return `<span class="sev-pips">${values.slice(0, SEV_PIPS_MAX).map(x => `<span class="sev-pip ${tierClass(Math.round(x))}"></span>`).join("")}`
+        + `${more > 0 ? `<span class="sev-pips-more">+${more}</span>` : ""}</span>`;
+}
+const sevPipsHtml = losses => pipsHtml(losses.map(x => x.sev),
+    v => v >= SEV_BAD ? "sev-pip-bad" : v >= SEV_PIP_MID ? "sev-pip-mid" : v >= 0 ? "sev-pip-low" : "sev-pip-fine");
+const winPipsHtml = wins => pipsHtml(wins.map(x => x.qual).filter(v => Math.round(v) >= 0),
+    v => v >= WIN_GREAT ? "win-pip-great" : v >= SEV_PIP_MID ? "win-pip-mid" : "sev-pip-low");
+// One game for a tooltip line: "@ Memphis (BPI #61) L 61-81 · Nov 26".
+function resumeGameText(x, rankLabel, result) {
+    const site = x.site === "H" ? "vs" : x.site === "A" ? "@" : "N";
+    const name = x.oppKey ? conferenceDisplayName(x.oppKey) : x.oppName;
+    const day = new Date(`${x.date}T12:00:00Z`).toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" });
+    return `${site} ${name}${x.oppRank ? ` (${rankLabel} #${x.oppRank})` : ""} ${result} ${x.us}-${x.them} · ${day}`;
+}
+// Records / Tool cells: best-win quality (W) and worst-loss severity (L), with every star win / loss in the tooltip.
+// t = _quadsData[season].teams[key]; blank = placeholder while loading / without data.
+function resumeMarkCells(t, qd, blank) {
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    if (!games.length) return `<span class="records-opps-msg">—</span>`;
-    return `<div class="records-next-list">${games.map(g => {
-        const d = new Date(g.dateOnly ? `${g.date}T12:00:00Z` : g.date);
-        const day = d.toLocaleDateString([], { month: "short", day: "numeric", ...(g.dateOnly ? { timeZone: "UTC" } : {}) });
-        const time = g.dateOnly ? "" : ` ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-        const site = g.site === "H" ? "vs" : g.site === "A" ? "@" : "N";
-        const name = g.opp.key ? conferenceDisplayName(g.opp.key) : g.opp.name || "?";
-        const quad = g.quad ?? (key ? quadOfGame(season, key, g) : null);
-        const rank = g.oppRank ? `#${g.oppRank} ` : g.oppSeed ? `(${g.oppSeed}) ` : "";
-        const tip = esc(`${site === "N" ? "Neutral site vs" : site} ${rank}${name} · ${day}${time}${quad ? ` · Q${quad}` : ""}${records.byId[g.opp.id] ? "" : " · non-D1"}`);
-        const src = g.opp.key ? null : oppLogoSrc(g.opp) || (g.opp.id ? espnLogoUrl(g.opp.id) : null);
-        const logo = g.opp.key
-            ? `<img class="records-opp-logo records-logo team-logo" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
-            : src ? `<img class="records-opp-logo" src="${esc(src)}" data-filler="${esc(name)}" alt="">`
-            : logoFillerHtml("records-opp-logo", name, "");
-        return `<span class="records-next-game" title="${tip}"><span class="records-next-site">${site}</span>${logo}<span class="records-next-date">${esc(day)}</span></span>`;
-    }).join("")}</div>`;
+    const rankLabel = qd?.source === "net" ? "NET" : "BPI";
+    let sev = blank, sevTip = "", best = blank, bestTip = "";
+    if (t?.losses) {
+        if (!t.losses.length) { sev = "—"; sevTip = "\nNo losses"; }
+        else {
+            sev = `<span class="sev-num${sevClass(t.losses[0].sev)}">${sevText(t.losses[0].sev)}</span>${sevPipsHtml(t.losses)}`;
+            const total = t.losses.reduce((s, x) => s + Math.max(0, x.sev), 0);
+            sevTip = "\n" + t.losses.map(x => `${sevText(x.sev)}: ${resumeGameText(x, rankLabel, "L")}`).join("\n")
+                + (t.losses.length > 1 ? `\nTotal (forgivable losses count 0): ${sevText(total)}` : "");
+        }
+    }
+    if (t?.bestWins) {
+        if (!t.bestWins.length) { best = "—"; bestTip = "\nNo wins"; }
+        else {
+            const w = t.bestWins, good = w.filter(x => Math.round(x.qual) >= 0);
+            best = `<span class="sev-num${winClass(w[0].qual)}">${sevText(w[0].qual)}</span>${winPipsHtml(w)}`;
+            // Tooltip: every win rated 0+ (at least the best one), then a count of the rest.
+            const listed = good.length ? good : w.slice(0, 1), rest = w.length - listed.length;
+            bestTip = "\n" + listed.map(x => `${sevText(x.qual)}: ${resumeGameText(x, rankLabel, "W")}`).join("\n")
+                + (rest ? `\n+ ${rest} other win${rest === 1 ? "" : "s"} rated below 0` : "");
+        }
+    }
+    return `<td class="records-bestw" title="${esc(WIN_TIP + bestTip)}">${best}</td>`
+        + `<td class="records-sev" title="${esc(SEV_TIP + sevTip)}">${sev}</td>`;
 }
+const resumeMarkHeads = () => `<th class="records-bestw-col" title="${WIN_TIP}">W</th>`
+    + `<th class="records-sev-col" title="${SEV_TIP}">L</th>`;
 
 // ── Records tab (Year window) ───────────────────────────────────────────────
 // Uses the ESPN data layer above. Sub-views: "week" = teams receiving votes in the
@@ -7001,7 +7097,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
             if (noteEl && !noteEl.querySelector(".tp-reset")) render(...last);
         });
         tbody.addEventListener("click", e => {
-            // Next-game opponent logos highlight the team everywhere instead of opening the game list.
+            // Opponent logos (Picker's Last games) highlight the team everywhere instead of opening the game list.
             const opp = e.target.closest("img.records-opp-logo[data-team]");
             if (opp) { toggleTeamHighlight(opp.dataset.team); return; }
             const tr = e.target.closest("tr.records-team-row");
@@ -7144,12 +7240,19 @@ function buildTeamGamesHtml(sched, teamId, records, season) {
     const teamKey = espnTeamKey(teamId);
     const qd = _quadsData[season];
     const showQuads = !!(teamKey && qd?.games?.[teamKey]);
+    const showMarks = !!(teamKey && qd?.marks?.[teamKey]);
     const quadTip = qd ? (qd.source === "net" ? "NET quadrant" : "Unofficial BPI quadrant") : "";
     const lines = games.map(g => {
         const site = g.site === "H" ? "vs" : g.site === "A" ? "@" : "N";
         const quad = showQuads ? quadOfGame(season, teamKey, g) : null;
         // Always emit the quad cell (empty when there's no data) so every team's list has the same columns.
         const quadCell = `<td class="rg-quad">${quad ? `<span class="rg-quad-tag rg-q${quad}" title="${quadTip}">Q${quad}</span>` : ""}</td>`;
+        // Wins: ★ on star wins + the win quality; losses: the severity (resumeMarks()); same always-present cell.
+        const mark = showMarks && g.result ? markOfGame(season, teamKey, g) : null;
+        const markCell = `<td class="rg-mark">${mark?.qual != null
+            ? `${mark.star ? `<span class="rg-star" title="${esc(STAR_TIP)}">★</span>` : ""}<span class="rg-win${winClass(mark.qual)}" title="${esc(`Win quality ${sevText(mark.qual)}: ${WIN_DEF}`)}">${sevText(mark.qual)}</span>`
+            : mark?.star ? `<span class="rg-star" title="${esc(STAR_TIP)}">★</span>`
+            : mark?.sev != null ? `<span class="rg-sev${sevClass(mark.sev)}" title="${esc(`Loss severity ${sevText(mark.sev)}: ${SEV_DEF}`)}">${sevText(mark.sev)}</span>` : ""}</td>`;
         const logo = g.opp.key
             ? `<img class="records-games-logo records-logo" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
             : oppLogoSrc(g.opp) ? `<img class="records-games-logo" src="${esc(oppLogoSrc(g.opp))}" data-filler="${esc(g.opp.name)}" alt="">`
@@ -7165,7 +7268,7 @@ function buildTeamGamesHtml(sched, teamId, records, season) {
         return `<tr class="${g.result ? "" : "records-game-pending"}">
             <td class="rg-date">${fmtDate(g.date)}</td>
             <td class="rg-site" title="${g.site === "N" ? "Neutral site" : g.site === "H" ? "Home" : "Away"}">${site}</td>
-            <td class="rg-opp" title="${esc(name)}">${logo}${g.oppRank ? `<span class="rg-rank" title="AP rank at game time">${g.oppRank}</span>` : ""}${g.oppSeed ? `<span class="rg-rank" title="Seed">(${g.oppSeed})</span>` : ""}${esc(name)}${recTag}${nonD1}</td>${quadCell}
+            <td class="rg-opp" title="${esc(name)}">${logo}${g.oppRank ? `<span class="rg-rank" title="AP rank at game time">${g.oppRank}</span>` : ""}${g.oppSeed ? `<span class="rg-rank" title="Seed">(${g.oppSeed})</span>` : ""}${esc(name)}${recTag}${nonD1}</td>${quadCell}${markCell}
             <td class="rg-res">${res}</td>
             <td class="rg-note">${esc(g.note)}${g.postseason && !g.note ? "Postseason" : ""}</td>
         </tr>`;
@@ -7173,7 +7276,7 @@ function buildTeamGamesHtml(sched, teamId, records, season) {
     const stale = sched.stale ? `<span class="records-note"> · couldn't refresh (${esc(sched.stale)})</span>` : "";
     return `<div class="records-games">
         <div class="records-splits">${summary}${stale}</div>
-        <table class="records-games-table"><colgroup><col class="rg-c-date"><col class="rg-c-site"><col class="rg-c-opp"><col class="rg-c-quad"><col class="rg-c-res"><col class="rg-c-note"></colgroup><tbody>${lines}</tbody></table>
+        <table class="records-games-table"><colgroup><col class="rg-c-date"><col class="rg-c-site"><col class="rg-c-opp"><col class="rg-c-quad"><col class="rg-c-mark"><col class="rg-c-res"><col class="rg-c-note"></colgroup><tbody>${lines}</tbody></table>
     </div>`;
 }
 
@@ -7218,10 +7321,9 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error) {
     const showNet = quadSrc === "net";
     const showBpi = !!quadSrc && !!QUAD_FILES[currentYear]?.quads;
     const showResume = showBpi && Number(currentYear) >= RESUME_FROM_SEASON;
-    // Current season: each team's next two games (nextGamesFor(); needs quads-YEAR.json).
-    const isCurrentSeason = Number(currentYear) >= Math.max(...getSortedTabs().map(t => Number(t.dataset.year)));
-    const showNext = showBpi && isCurrentSeason;
-    const COLS = 6 + (quadSrc ? 4 : 0) + (showNet ? 1 : 0) + (showBpi ? 3 : 0) + (showResume ? 2 : 0) + (showNext ? 1 : 0);
+    // W (best win) + L (worst loss) after Q1–Q4 (resumeMarks(); needs quads-YEAR.json's games).
+    const showMarks = showBpi;
+    const COLS = 6 + (quadSrc ? 4 : 0) + (showNet ? 1 : 0) + (showBpi ? 3 : 0) + (showResume ? 2 : 0) + (showMarks ? 2 : 0);
     const quadTip = quadSrc === "net"
         ? "NCAA quadrant record (D1 only)"
         : "Unofficial quadrant record, BPI for NET (D1 only)";
@@ -7240,17 +7342,17 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error) {
             + (showNet ? `<th title="NET rank">NET</th>` : "")
             + (showBpi ? bpiCols.map(([, l, tip]) => `<th class="records-bpi-col" title="${tip}">${l}</th>`).join("") : "")
             + [1, 2, 3, 4].map(q =>
-                `<th class="records-quad-col${q === 1 ? " records-q1-col" : ""}${q === 4 ? " records-q4-col" : ""}" title="${quadTip}">Q${q}</th>`).join("") : "";
+                `<th class="records-quad-col${q === 1 ? " records-q1-col" : ""}${q === 4 ? " records-q4-col" : ""}" title="${quadTip}">Q${q}</th>`).join("")
+            + (showMarks ? resumeMarkHeads() : "") : "";
 
     const head = `<colgroup>
         <col style="width:28px"><col style="width:26px"><col>
         <col style="width:52px"><col style="width:44px"><col style="width:52px">
         ${showResume ? "<col style=\"width:40px\">".repeat(2) : ""}${showNet ? `<col style="width:38px">` : ""}${showBpi ? "<col style=\"width:42px\">".repeat(3) : ""}
-        ${quadSrc ? "<col style=\"width:40px\">".repeat(4) : ""}
-        ${showNext ? "<col>" : ""}
+        ${quadSrc ? "<col style=\"width:40px\">".repeat(4) : ""}${showMarks ? `<col style="width:32px"><col style="width:76px">` : ""}
     </colgroup><thead><tr>
         <th>#</th><th></th><th class="team-col">Team</th>
-        <th>W-L</th><th>Pct</th><th>Conf</th>${quadHead}${showNext ? `<th class="records-opps-col records-next-col" title="Next ${RECORDS_NEXT_COUNT} games">Next</th>` : ""}
+        <th>W-L</th><th>Pct</th><th>Conf</th>${quadHead}
     </tr></thead>`;
     const quadCells = key => {
         if (!quadSrc) return "";
@@ -7263,7 +7365,8 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error) {
             + (showBpi ? bpiCols.map(([k]) =>
                 `<td class="records-bpi${k === "bpi" ? " records-bpi-main" : ""}">${num(t?.[k])}</td>`).join("") : "")
             + `${[1, 2, 3, 4].map(q =>
-            `<td class="records-quad${q === 1 ? " records-q1" : ""}${q === 4 ? " records-q4" : ""}">${t ? esc(t[`q${q}`]) : blank}</td>`).join("")}`;
+            `<td class="records-quad${q === 1 ? " records-q1" : ""}${q === 4 ? " records-q4" : ""}">${t ? esc(t[`q${q}`]) : blank}</td>`).join("")}`
+            + (showMarks ? resumeMarkCells(t, qd, blank) : "");
     };
 
     if (!data) {
@@ -7289,15 +7392,9 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error) {
             ? `<td class="records-wl">${r.wins}-${r.losses}</td><td>${pct(r)}</td><td>${esc(r.confRecord || "—")}</td>`
             : `<td colspan="3" class="records-missing">${id ? "Not in ESPN's standings" : "No ESPN ID"}</td>`)
             + quadCells(key);
-        let nextCell = "";
-        if (showNext) {
-            const ng = r && key ? nextGamesFor(currentYear, (CONFERENCE_DATA.aliases || {})[key] || key, id) : null;
-            nextCell = `<td class="records-next">${ng ? nextGamesHtml(ng, data, currentYear, key)
-                : `<span class="records-opps-msg">${r && !qd ? "…" : "—"}</span>`}</td>`;
-        }
         const cls = [extraCls, r ? "records-team-row" : ""].filter(Boolean).join(" ");
         return `<tr${cls ? ` class="${cls}"` : ""}${r ? ` data-espn="${id}"` : ""}><td>${num}</td><td>${logo}</td>
-            <td class="team-col"${name !== fullName ? ` title="${esc(fullName)}"` : ""}>${esc(name)}</td>${cells}${nextCell}</tr>`;
+            <td class="team-col"${name !== fullName ? ` title="${esc(fullName)}"` : ""}>${esc(name)}</td>${cells}</tr>`;
     };
 
     // Poll points in the active week (official ballots) set the Week view's order.
@@ -7484,19 +7581,19 @@ function trimPickerGames(games) {
 function buildPickerTableHtml(season, data, error) {
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const qd = _quadsData[season];
-    const COLS = 11;
+    const COLS = 13;
     const quadTip = qd?.source === "net"
         ? "NCAA quadrant record (D1 only)"
         : "Unofficial quadrant record, BPI for NET (D1 only)";
     const head = `<colgroup>
         <col style="width:28px"><col style="width:26px"><col>
         <col style="width:44px"><col style="width:40px"><col style="width:46px">
-        ${"<col style=\"width:34px\">".repeat(4)}<col>
+        ${"<col style=\"width:34px\">".repeat(4)}<col style="width:30px"><col style="width:76px"><col>
     </colgroup><thead><tr>
         <th>#</th><th></th><th class="team-col">Team</th><th>W-L</th>
         <th title="ESPN Strength of Record rank (lower is better)">SOR</th>
         <th title="ESPN BPI: points above an average D1 team per 70 possessions">BPI</th>
-        ${[1, 2, 3, 4].map(q => `<th class="records-quad-col${q === 1 ? " records-q1-col" : ""}${q === 4 ? " records-q4-col" : ""}" title="${quadTip}">Q${q}</th>`).join("")}
+        ${[1, 2, 3, 4].map(q => `<th class="records-quad-col${q === 1 ? " records-q1-col" : ""}${q === 4 ? " records-q4-col" : ""}" title="${quadTip}">Q${q}</th>`).join("")}${resumeMarkHeads()}
         <th class="records-opps-col tp-wins-col" title="Last ${PICKER_GAMES} games; non-D1, Q4, then Q3 wins drop out first">Last ${PICKER_GAMES} Games</th>
     </tr></thead>`;
     const msg = text => `${head}<tbody><tr><td colspan="${COLS}" class="records-msg">${text}</td></tr></tbody>`;
@@ -7554,7 +7651,7 @@ function buildPickerTableHtml(season, data, error) {
             <td class="records-wl">${c.r.wins}-${c.r.losses}</td>
             <td class="records-resume">${c.sorRank}</td>
             <td class="records-bpi records-bpi-main" title="BPI #${c.bpiRank}">${num(c.t.bpi)}</td>
-            ${[1, 2, 3, 4].map(q => `<td class="records-quad${q === 1 ? " records-q1" : ""}${q === 4 ? " records-q4" : ""}">${esc(c.t[`q${q}`] ?? "—")}</td>`).join("")}
+            ${[1, 2, 3, 4].map(q => `<td class="records-quad${q === 1 ? " records-q1" : ""}${q === 4 ? " records-q4" : ""}">${esc(c.t[`q${q}`] ?? "—")}</td>`).join("")}${resumeMarkCells(c.t, qd, "—")}
             <td class="ws-res tp-wins">${games.length ? `<div class="ws-res-list">${games.map(chip).join("")}</div>` : `<span class="records-opps-msg">—</span>`}</td>
         </tr>`;
     }).join("");
