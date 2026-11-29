@@ -16,6 +16,7 @@ Scraper + static site generator for college basketball poll ballots. `userpoll.p
 3. **Never read generated or data files whole.** They are huge (`index.html` ≈ 0.8 MB, each `data-*.html` 3–5 MB, `cbbpoll-*.json`/`ap25-*.json` ~1–2 MB, `ballots.json` 2 MB). Use `grep -n`/`grep -c`, `head`, or `python3 -c` with `json` to inspect specific pieces. Do not open `ballots.json` at all.
 4. **`script.js` is ~4,700 lines and `userpoll.py` ~2,000.** Locate code with `grep -n "function name"` and read targeted ranges rather than the whole file.
 5. Features automatically appear on both `index.html` and `ap-ballots.html` (same inlined CSS/JS). Always consider both pages, and AP mode on `index.html`, when changing JS.
+6. **Keep tooltips bare-bones, and skip them when they aren't needed.** Don't add a tooltip that repeats visible text, labels an obvious icon or button (arrows, ✕, ⋯, lock), or explains a click. Use short data (`#12`, `Nov 24, 2026`, a game line) or a definition of a few words (`Avg spots from consensus`). Leave out color legends, formulas, "lower is better" and similar asides. Icon-only buttons keep their `aria-label`. When an optional tooltip is empty, emit no `title` at all.
 
 ## Files
 
