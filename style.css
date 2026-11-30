@@ -1877,7 +1877,7 @@ body.dark {
 
 /* Voters page (Year window › Voters) */
 #season-stats-table.season-vp { display: block; white-space: normal; width: 100%; }
-.vp-view { width: min(1080px, 90vw); }
+.vp-view { width: min(920px, 77vw); }
 /* A profile opened from the Voters page sits above the Year window */
 #voter-history-modal[data-chart-type="profile"] { z-index: 1002; }
 .vp-name { text-decoration: none; text-align: left; }

@@ -1897,7 +1897,7 @@ body.dark {
 
 /* Voters page (Year window › Voters) */
 #season-stats-table.season-vp { display: block; white-space: normal; width: 100%; }
-.vp-view { width: min(1080px, 90vw); }
+.vp-view { width: min(920px, 77vw); }
 /* A profile opened from the Voters page sits above the Year window */
 #voter-history-modal[data-chart-type="profile"] { z-index: 1002; }
 .vp-name { text-decoration: none; text-align: left; }
@@ -5159,7 +5159,7 @@ return s + `</svg>`;
 }
 const VP_FIELD_WEEKS=21;
 function _vpFieldSvg(data,focus,W){
-const esc=_pfEsc,H=240,mg={l:32,r:12,t:12,b:28};
+const esc=_pfEsc,H=204,mg={l:32,r:12,t:12,b:28};
 const weeks=data.weeks;
 const q=weeks.map(w=>{
 const xs=data.voters.map(v=>v.weekly.find(r=>r[0]===w)?.[1]).filter(x=>x!=null).sort((a,b)=>a - b);
@@ -5207,7 +5207,7 @@ s +=`<rect class="pf-hit pf-hit-quiet" x="${(X(i)- half).toFixed(1)}" y="${mg.t}
 return s + `</svg>`;
 }
 const VP_PAIRS=[
-{x:"dist",y:"lead",title:"Consensus - Predictive",
+{x:"dist",y:"lead",title:"Predictive",
 tip:"Across: distance from consensus · Up: predicts next week's poll",
 quads:["Crowd, ahead","Contrarian, early","Crowd, following","Contrarian, not followed"]},
 ];
@@ -5258,7 +5258,7 @@ return r[c.k]==null?`<td class="pf-na">—</td>`:`<td>${c.fmt(r[c.k])}</td>`;
 const tableHtml=`<div class="pf-sub">All profiled voters</div><div class="pf-table-wrap"><table class="pf-table vp-table"><thead><tr>${cols.map(c=>
 `<th${c.team?` class="vp-team"`:""}><button type="button" data-vp-sort="${c.k}"${c.k===sk?` data-dir="${_votersPage.dir}"`:""}${c.title?` title="${esc(c.title)}"`:""}>${esc(c.label)}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r=>
 `<tr data-pf-compare="${esc(r.name)}"${focus&&r.name===focus.name?` class="pf-on"`:""} title="${focus&&r.name===focus.name?"Untag":"Tag"}">${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table></div>`;
-html +=`<div class="pf-charts">${hasLean?`<div class="pf-chart"><div class="pf-sub" title="Across: BPI ↔ SOR · Up: distance from consensus">Lean - Consensus</div><div class="vp-map vp-map-compass"></div></div>`:""}${VP_PAIRS.map((p,i)=>
+html +=`<div class="pf-charts">${hasLean?`<div class="pf-chart"><div class="pf-sub" title="Across: BPI ↔ SOR · Up: distance from consensus">Voter Lean</div><div class="vp-map vp-map-compass"></div></div>`:""}${VP_PAIRS.map((p,i)=>
 `<div class="pf-chart"><div class="pf-sub" title="${esc(p.tip)}">${esc(p.title)}</div><div class="vp-map vp-pair" data-i="${i}"></div></div>`).join("")}</div>`;
 html +=`<div class="pf-charts vp-charts"><div class="pf-chart"><div class="pf-sub">Consensus Distance by Week</div>
         <div class="pf-legend"><span><i class="vp-sw-med"></i>Field median</span><span><i class="vp-sw-band"></i>Middle 50%</span><span><i class="vp-sw-band vp-sw-outer"></i>10th–90th</span>${focus?`<span><i class="pf-sw-line"></i>${esc(focus.name)}</span>`:""}</div><div class="vp-field"></div></div></div>`;

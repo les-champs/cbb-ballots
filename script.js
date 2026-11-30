@@ -2718,7 +2718,7 @@ function _vpPairSvg(voters, mx, my, quads, W, focus) {
 const VP_FIELD_WEEKS = 21;
 
 function _vpFieldSvg(data, focus, W) {
-    const esc = _pfEsc, H = 240, mg = { l: 32, r: 12, t: 12, b: 28 };
+    const esc = _pfEsc, H = 204, mg = { l: 32, r: 12, t: 12, b: 28 };
     const weeks = data.weeks;
     const q = weeks.map(w => {
         const xs = data.voters.map(v => v.weekly.find(r => r[0] === w)?.[1]).filter(x => x != null).sort((a, b) => a - b);
@@ -2772,7 +2772,7 @@ function _vpFieldSvg(data, focus, W) {
 // Pair compasses on the Voters page: x / y are PROFILE_METRICS keys; quads name the corners
 // [top left, top right, bottom left, bottom right], split at the field medians.
 const VP_PAIRS = [
-    { x: "dist", y: "lead", title: "Consensus - Predictive",
+    { x: "dist", y: "lead", title: "Predictive",
       tip: "Across: distance from consensus · Up: predicts next week's poll",
       quads: ["Crowd, ahead", "Contrarian, early", "Crowd, following", "Contrarian, not followed"] },
 ];
@@ -2831,7 +2831,7 @@ function renderVotersPage() {
 
     // Compasses side by side: lean × dist (lean weeks only, so 2027+) and the VP_PAIRS compass
     // (VP_PAIRS, every season), then the field chart, then the table
-    html += `<div class="pf-charts">${hasLean ? `<div class="pf-chart"><div class="pf-sub" title="Across: BPI ↔ SOR · Up: distance from consensus">Lean - Consensus</div><div class="vp-map vp-map-compass"></div></div>` : ""}${VP_PAIRS.map((p, i) =>
+    html += `<div class="pf-charts">${hasLean ? `<div class="pf-chart"><div class="pf-sub" title="Across: BPI ↔ SOR · Up: distance from consensus">Voter Lean</div><div class="vp-map vp-map-compass"></div></div>` : ""}${VP_PAIRS.map((p, i) =>
         `<div class="pf-chart"><div class="pf-sub" title="${esc(p.tip)}">${esc(p.title)}</div><div class="vp-map vp-pair" data-i="${i}"></div></div>`).join("")}</div>`;
     html += `<div class="pf-charts vp-charts"><div class="pf-chart"><div class="pf-sub">Consensus Distance by Week</div>
         <div class="pf-legend"><span><i class="vp-sw-med"></i>Field median</span><span><i class="vp-sw-band"></i>Middle 50%</span><span><i class="vp-sw-band vp-sw-outer"></i>10th–90th</span>${focus ? `<span><i class="pf-sw-line"></i>${esc(focus.name)}</span>` : ""}</div><div class="vp-field"></div></div></div>`;
