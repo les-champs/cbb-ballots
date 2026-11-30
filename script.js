@@ -6077,8 +6077,8 @@ function loadHtml2canvas() {
 // Userpoll seasons ≥ SHARE_FIRST_YEAR only; not in AP mode or on ap-ballots.html.
 // Source: a published ballot (any voter / week of the season) or the Tool draft (pickerTop25(),
 // current season only). Drawn with Canvas 2D, not html2canvas (fixed layouts, same in every
-// browser, no CDN script): layouts List / Grid, sizes 4:5 / 1:1 / 9:16 / 16:9, themes Light
-// (8% tint of the flair team's ESPN colour, white Grid tiles), Dark, Team colour (that colour,
+// browser, no CDN script): layouts Grid (default) / List, sizes 4:5 / 1:1 (+ 9:16 / 16:9 for List),
+// themes Light (8% tint of the flair team's ESPN colour, white Grid tiles), Dark, Team (that colour,
 // darkened for white text; white Grid tiles). Look options are saved in localStorage shareImage;
 // the viewer's own voter name (the Tool draft's flair + previous ballot) in shareMe.
 // Movement follows the site's rule: a team missing from the compared ballot counts from #26 (NEW).
@@ -6086,8 +6086,9 @@ function loadHtml2canvas() {
 // (#share&y=…); shareOpenFromHash() opens it on load.
 const SHARE_FIRST_YEAR = 2025;
 const SHARE_SIZES = { portrait: [1080, 1350, "4:5"], square: [1080, 1080, "1:1"], story: [1080, 1920, "9:16"], wide: [1600, 900, "16:9"] };
-const SHARE_LAYOUTS = [["list", "List"], ["grid", "Grid"]];
-const SHARE_THEMES = [["light", "Light"], ["dark", "Dark"], ["team", "Team colour"]];
+const SHARE_LIST_ONLY_SIZES = ["story", "wide"];   // 9:16 and 16:9 are List layout only
+const SHARE_LAYOUTS = [["grid", "Grid"], ["list", "List"]];
+const SHARE_THEMES = [["light", "Light"], ["dark", "Dark"], ["team", "Team"]];
 const SHARE_SHOW = [["rec", "Record"], ["conf", "Conference"], ["move", "Movement"], ["out", "Dropped teams"], ["tally", "Conference count"], ["brand", "Site name"]];
 const SHARE_EXPORT_SCALE = 2;
 const SHARE_RADIUS = 56;
@@ -6095,7 +6096,7 @@ const SHARE_SITE = "userpoll-landscape.com";
 const SHARE_FONT_URL = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600;700&display=swap";
 const SHARE_COND = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const SHARE_TEXT = 'Barlow, "Helvetica Neue", Arial, sans-serif';
-const SHARE_LOOK_DEFAULTS = { layout: "list", theme: "light", size: "portrait", sub: true, flair: true,
+const SHARE_LOOK_DEFAULTS = { layout: "grid", theme: "light", size: "portrait", sub: true, flair: true,
     show: { rec: true, conf: false, move: true, out: true, tally: false, brand: true } };
 let _share = null;                 // the open window's state
 let _shareLast = null;             // {weekId, voter} last shared, for Shift+I
@@ -6345,12 +6346,12 @@ function shareModel() {
     const tally = {};
     items.forEach(x => { if (x.conf) tally[x.conf] = (tally[x.conf] || 0) + 1; });
     const name = s.nameMode === "custom" && s.custom.trim() ? s.custom.trim() : (voter || "My Top 25");
-    // Subheading: "Week #04 · 2026-27" (the title part is editable).
+    // Subheading: "Week #04 · 2026-27" by default; the textbox replaces all of it.
     const weekLabel = `Week #${String(weekNum).padStart(2, "0")}`;
-    const title = s.title.trim() || weekLabel;
+    const defaultSub = `${weekLabel} · ${Number(season) - 1}-${String(season).slice(-2)}`;
     return {
-        season, voter, flair, items, cmp, name, title, weekLabel,
-        sub: `${title} · ${Number(season) - 1}-${String(season).slice(-2)}`,
+        season, voter, flair, items, cmp, name, weekLabel, defaultSub,
+        sub: s.title.trim() || defaultSub,
         dropped: cmp && !cmp.cons ? cmp.teams.filter(t => !teams.includes(t)) : [],
         tally: Object.entries(tally).sort((a, b) => b[1] - a[1] || shareByName(a[0], b[0])),
     };
@@ -6574,7 +6575,7 @@ async function shareImages(m) {
 }
 
 function shareTextBallot(m) {
-    const lines = [`**${m.name}: ${m.title}**`, ""];
+    const lines = [`**${m.name}: ${m.sub}**`, ""];
     m.items.forEach(x => {
         let mv = "";
         if (m.cmp && _share.show.move && x.d != null) {
@@ -6598,12 +6599,12 @@ function shareOptionsHtml() {
     const seg = (k, list) => `<div class="share-seg" data-k="${k}">${list.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join("")}</div>`;
     return `
     <div class="share-group"><h3 class="settings-group">Ballot</h3>
-      ${seg("src", [["ballot", "Published ballot"], ["tool", "Tool draft"]])}
+      ${seg("src", [["ballot", "Ballot"], ["tool", "Draft"]])}
       <div class="share-row"><select id="share-voter" class="settings-select" aria-label="Voter"></select><select id="share-week" class="settings-select" aria-label="Week"></select></div>
       <div class="share-hint" id="share-tool-hint">Your Records › Tool order. Pick your voter name for the flair and previous ballot.</div>
     </div>
     <div class="share-group"><h3 class="settings-group">Name</h3>
-      ${seg("nameMode", [["voter", "Voter's name"], ["custom", "Other name"]])}
+      ${seg("nameMode", [["voter", "Voter Name"], ["custom", "Other"]])}
       <input type="text" id="share-custom" class="share-input" maxlength="28" placeholder="Name to show" aria-label="Name to show">
       <label class="share-ck"><input type="checkbox" data-o="sub"> Subheading</label>
       <input type="text" id="share-title-input" class="share-input" maxlength="40" aria-label="Subheading title">
@@ -6638,6 +6639,8 @@ function shareSyncOptions() {
     opts.querySelectorAll(".share-seg").forEach(g => g.querySelectorAll("button").forEach(b =>
         b.classList.toggle("active", s[g.dataset.k] === b.dataset.v)));
     opts.querySelector('.share-seg[data-k="src"]').hidden = !s.toolAvailable;
+    opts.querySelectorAll('.share-seg[data-k="size"] button').forEach(b => {
+        b.hidden = s.layout !== "list" && SHARE_LIST_ONLY_SIZES.includes(b.dataset.v); });
     opts.querySelectorAll("[data-s]").forEach(c => { c.checked = !!s.show[c.dataset.s]; });
     opts.querySelector('[data-o="sub"]').checked = s.sub;
     opts.querySelector('[data-o="flair"]').checked = s.flair;
@@ -6666,7 +6669,7 @@ function shareSyncOptions() {
         if (!voters.includes(s.cmpVoter)) s.cmpVoter = voters[0] || "";
         $("share-cmp-voter").innerHTML = options(voters.map(v => [v, v]), s.cmpVoter);
     }
-    if (m) $("share-title-input").placeholder = m.weekLabel;
+    if (m) $("share-title-input").placeholder = m.defaultSub;
 }
 
 async function shareRender() {
@@ -6676,6 +6679,7 @@ async function shareRender() {
         const tab = shareSeasonTabs(s.season).reverse().find(t => shareWeekBallots(t.dataset.week)[s.voter]);
         if (tab) s.weekId = tab.dataset.week;
     }
+    if (s.layout !== "list" && SHARE_LIST_ONLY_SIZES.includes(s.size)) s.size = "portrait";
     const m = shareModel();
     s.model = m;
     shareSyncOptions();

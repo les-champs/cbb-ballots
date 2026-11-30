@@ -1901,7 +1901,9 @@ body.dark {
 }
 
 /* Share image window (voter menu › Share image, Records › Tool › Share, Shift+I).
-   Options column styled like the Settings window; the preview is the canvas itself. */
+   Options column styled like the Settings window; the preview is the canvas itself.
+   The window has a fixed size (--share-h) so it doesn't resize between 4:5 / 1:1 / 9:16 / 16:9:
+   the canvas box is fixed and object-fit letterboxes each ratio inside it. */
 #share-modal {
     display: none;
     position: fixed;
@@ -1913,12 +1915,13 @@ body.dark {
 }
 #share-modal.open { display: flex; }
 #share-box {
+    --share-h: min(90vh, 760px);
     background: var(--color-bg-modal);
     border-radius: 8px;
     box-shadow: 0 8px 32px rgba(0,0,0,0.25);
-    width: calc(100vw - 32px);
-    max-width: 780px;
-    max-height: 90vh;
+    width: min(780px, calc(100vw - 32px));
+    height: var(--share-h);
+    box-sizing: border-box;
     overflow: auto;
     padding: 14px 16px 12px;
 }
@@ -1926,7 +1929,7 @@ body.dark {
 #share-main { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
 #share-opts [hidden] { display: none !important; }
 #share-preview { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-#share-canvas { display: block; max-width: 100%; max-height: calc(90vh - 90px); width: auto; height: auto; }
+#share-canvas { display: block; width: 100%; height: calc(var(--share-h) - 80px); object-fit: contain; }
 #share-caption { font-size: 11px; color: var(--color-section-title); text-align: center; overflow-wrap: anywhere; }
 .share-group .settings-group { margin-top: 10px; }
 .share-group:first-child .settings-group { margin-top: 0; }
@@ -1937,13 +1940,12 @@ body.dark {
     font-size: 12px;
     padding: 5px 6px;
     border: 0;
-    border-right: 1px solid var(--color-border-tab);
     background: var(--color-bg-tab);
     color: var(--color-heading);
     cursor: pointer;
     white-space: nowrap;
 }
-.share-seg button:last-child { border-right: 0; }
+.share-seg button + button { border-left: 1px solid var(--color-border-tab); }
 .share-seg button:hover { background: var(--color-bg-tab-hover); }
 .share-seg button.active { background: var(--color-bg-tab-active); color: var(--color-tab-active); }
 .share-row { display: flex; gap: 4px; margin-bottom: 4px; }
@@ -1973,5 +1975,6 @@ body.dark {
 @media (max-width: 640px) {
     #share-main { grid-template-columns: minmax(0, 1fr); }
     #share-preview { position: static; order: -1; }
-    #share-canvas { max-height: 55vh; }
+    #share-box { --share-h: 90vh; }
+    #share-canvas { height: 55vh; }
 }
