@@ -1866,8 +1866,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
   </div>
 </div>
 
-<div id="values-menu" class="menu-popover" role="menu" tabindex="-1">
-    <h2 class="menu-popover-title">Values</h2>
+<div id="values-menu" class="menu-popover" role="menu" aria-label="Values" tabindex="-1">
     <h3 class="settings-group">Mode</h3>
     <ul class="settings-list">
       <li><button type="button" class="settings-item" data-delta-mode="off">Off</button></li>
@@ -1883,16 +1882,14 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
   <ul class="settings-list"></ul>
 </div>
 
-<div id="sort-menu" class="menu-popover" role="menu" tabindex="-1">
-    <h2 class="menu-popover-title">Sort</h2>
+<div id="sort-menu" class="menu-popover" role="menu" aria-label="Sort" tabindex="-1">
     <ul class="settings-list">
       <li><button type="button" class="settings-item" data-sort="alphabetic">Alphabetically</button></li>
       <li><button type="button" class="settings-item" data-sort="consensus">Consensus</button></li>
     </ul>
 </div>
 
-<div id="filter-menu" class="menu-popover" role="menu" tabindex="-1">
-    <h2 class="menu-popover-title">Filter</h2>
+<div id="filter-menu" class="menu-popover" role="menu" aria-label="Filter" tabindex="-1">
     <ul class="settings-list">
       <li><button type="button" class="settings-item" data-ballot-filter="exclude">Exclude Outliers</button></li>
       <li><button type="button" class="settings-item" data-ballot-filter="only">Only Outliers</button></li>
@@ -1900,8 +1897,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
     </ul>
 </div>
 
-<div id="rankings-menu" class="menu-popover" role="menu" tabindex="-1">
-    <h2 class="menu-popover-title">Rankings</h2>
+<div id="rankings-menu" class="menu-popover" role="menu" aria-label="Rankings" tabindex="-1">
     <h3 class="settings-group">Show</h3>
     <ul class="settings-list">
       <li><button type="button" class="settings-item" data-ranking="Overall">Official RCBB</button></li>
