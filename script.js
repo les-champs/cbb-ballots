@@ -3992,7 +3992,9 @@ function updateFavicon(n) {
     canvas.height = size;
     const ctx = canvas.getContext('2d');
 
-    const dark = isDarkMode();
+    // Match the browser chrome (OS scheme), not the site's theme toggle: a dark
+    // number on Safari's dark tab bar makes Safari add a white tile behind it.
+    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
     const label = String(n);
     let fontSize = size;
