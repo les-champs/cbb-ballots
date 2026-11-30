@@ -1920,7 +1920,7 @@ body.dark {
     .pf-bd-row { grid-template-columns: 112px minmax(0, 1fr); gap: 5px; }
 }
 
-/* Share image window (voter menu › Share image, Records › Tool › Share, Shift+I).
+/* Share image window (voter menu › Share Ballot, Records › Tool › Share, Shift+I).
    Options column styled like the Settings window; the preview is the canvas itself.
    The window has a fixed size (--share-h) so it doesn't resize between 4:5 / 1:1 / 9:16 / 16:9:
    the canvas box is fixed and object-fit letterboxes each ratio inside it. */
@@ -2147,7 +2147,7 @@ body.dark {
       <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>1</kbd> – <kbd>9</kbd></span><span>Values: Compare With 1–9 Polls Back</span></div>
       <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>R</kbd></span><span>Reports Menu</span></div>
       <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>W</kbd></span><span>Voters (beta)</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>I</kbd></span><span>Share Image</span></div>
+      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>I</kbd></span><span>Share Ballot</span></div>
     </div>
     <div class="keybind-section">
       <div class="keybind-section-title">Sorting</div>
@@ -2227,7 +2227,7 @@ body.dark {
 
 <div id="share-modal">
   <div id="share-box">
-    <h2 id="share-title">Share Image</h2>
+    <h2 id="share-title">Share Ballot</h2>
     <div id="share-main">
       <div id="share-opts"></div>
       <div id="share-preview">
@@ -4178,7 +4178,7 @@ active:row=>currentSort==="similar"&&similarTo===getVoterName(row),
 run:toggleSimilarTo,
 },
 {
-id:"share",show:voterMenuCanShare,label:()=>"Share image",
+id:"share",show:voterMenuCanShare,label:()=>"Share Ballot",
 run:row=>showShareImage({weekId:row.closest(".week-block")?.id,voter:getVoterName(row)}),
 },
 {
@@ -8326,7 +8326,7 @@ const box=document.getElementById("share-opts");
 box.innerHTML=shareOptionsHtml();
 document.getElementById("share-custom").value=_share.custom;
 document.getElementById("share-title-input").value=_share.title;
-document.getElementById("share-title").textContent=`${shareSeasonLabel(season)} Share Image`;
+document.getElementById("share-title").textContent=`${shareSeasonLabel(season)} Share Ballot`;
 modal.classList.add("open");
 if(_share.src==="tool")shareLoadTool();
 shareRender();

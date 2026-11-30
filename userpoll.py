@@ -1775,7 +1775,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
       <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>1</kbd> – <kbd>9</kbd></span><span>Values: Compare With 1–9 Polls Back</span></div>
       <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>R</kbd></span><span>Reports Menu</span></div>
       <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>W</kbd></span><span>Voters (beta)</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>I</kbd></span><span>Share Image</span></div>
+      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>I</kbd></span><span>Share Ballot</span></div>
     </div>
     <div class="keybind-section">
       <div class="keybind-section-title">Sorting</div>
@@ -1855,7 +1855,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
 
 <div id="share-modal">
   <div id="share-box">
-    <h2 id="share-title">Share Image</h2>
+    <h2 id="share-title">Share Ballot</h2>
     <div id="share-main">
       <div id="share-opts"></div>
       <div id="share-preview">

@@ -1885,7 +1885,7 @@ const VOTER_MENU_ITEMS = [
         run: toggleSimilarTo,
     },
     {
-        id: "share", show: voterMenuCanShare, label: () => "Share image",
+        id: "share", show: voterMenuCanShare, label: () => "Share Ballot",
         run: row => showShareImage({ weekId: row.closest(".week-block")?.id, voter: getVoterName(row) }),
     },
     {
@@ -6810,7 +6810,7 @@ async function showShareImage(opts = {}) {
     box.innerHTML = shareOptionsHtml();
     document.getElementById("share-custom").value = _share.custom;
     document.getElementById("share-title-input").value = _share.title;
-    document.getElementById("share-title").textContent = `${shareSeasonLabel(season)} Share Image`;
+    document.getElementById("share-title").textContent = `${shareSeasonLabel(season)} Share Ballot`;
     modal.classList.add("open");
     if (_share.src === "tool") shareLoadTool();
     shareRender();
