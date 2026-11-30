@@ -1899,3 +1899,79 @@ body.dark {
     .pf-plot { grid-column: 1 / -1; grid-row: 2; }
     .pf-bd-row { grid-template-columns: 112px minmax(0, 1fr); gap: 5px; }
 }
+
+/* Share image window (voter menu › Share image, Records › Tool › Share, Shift+I).
+   Options column styled like the Settings window; the preview is the canvas itself. */
+#share-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+}
+#share-modal.open { display: flex; }
+#share-box {
+    background: var(--color-bg-modal);
+    border-radius: 8px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    width: calc(100vw - 32px);
+    max-width: 780px;
+    max-height: 90vh;
+    overflow: auto;
+    padding: 14px 16px 12px;
+}
+#share-title { margin: 0 0 8px; font-size: 0.9rem; color: var(--color-modal-h2); }
+#share-main { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+#share-opts [hidden] { display: none !important; }
+#share-preview { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+#share-canvas { display: block; max-width: 100%; max-height: calc(90vh - 90px); width: auto; height: auto; }
+#share-caption { font-size: 11px; color: var(--color-section-title); text-align: center; overflow-wrap: anywhere; }
+.share-group .settings-group { margin-top: 10px; }
+.share-group:first-child .settings-group { margin-top: 0; }
+.share-seg { display: flex; border: 1px solid var(--color-border-tab); border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
+.share-seg button {
+    flex: 1 1 auto;
+    font: inherit;
+    font-size: 12px;
+    padding: 5px 6px;
+    border: 0;
+    border-right: 1px solid var(--color-border-tab);
+    background: var(--color-bg-tab);
+    color: var(--color-heading);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.share-seg button:last-child { border-right: 0; }
+.share-seg button:hover { background: var(--color-bg-tab-hover); }
+.share-seg button.active { background: var(--color-bg-tab-active); color: var(--color-tab-active); }
+.share-row { display: flex; gap: 4px; margin-bottom: 4px; }
+.share-row .settings-select { flex: 1 1 0; min-width: 0; }
+.share-group > .settings-select { margin-bottom: 4px; }
+.share-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 12px;
+    padding: 5px 6px;
+    margin-bottom: 4px;
+    border: 1px solid var(--color-border-tab);
+    border-radius: 4px;
+    background: var(--color-bg-tab);
+    color: var(--color-heading);
+}
+.share-ck { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-heading); padding: 2px 0; cursor: pointer; }
+.share-ck input { margin: 0; }
+.share-hint { font-size: 11px; color: var(--color-section-title); margin-bottom: 4px; }
+.share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 10px; }
+.share-actions .settings-item { text-align: center; }
+.share-actions .share-primary, .share-actions .share-primary:hover { background: var(--color-bg-tab-active); color: var(--color-tab-active); border-color: var(--color-border-tab-act); }
+#share-status { font-size: 11px; color: var(--color-section-title); min-height: 15px; margin-top: 6px; }
+@media (hover: none) { .share-input, #share-opts .settings-select { font-size: 16px; } }
+@media (max-width: 640px) {
+    #share-main { grid-template-columns: minmax(0, 1fr); }
+    #share-preview { position: static; order: -1; }
+    #share-canvas { max-height: 55vh; }
+}

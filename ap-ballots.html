@@ -1920,6 +1920,82 @@ body.dark {
     .pf-bd-row { grid-template-columns: 112px minmax(0, 1fr); gap: 5px; }
 }
 
+/* Share image window (voter menu › Share image, Records › Tool › Share, Shift+I).
+   Options column styled like the Settings window; the preview is the canvas itself. */
+#share-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+}
+#share-modal.open { display: flex; }
+#share-box {
+    background: var(--color-bg-modal);
+    border-radius: 8px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    width: calc(100vw - 32px);
+    max-width: 780px;
+    max-height: 90vh;
+    overflow: auto;
+    padding: 14px 16px 12px;
+}
+#share-title { margin: 0 0 8px; font-size: 0.9rem; color: var(--color-modal-h2); }
+#share-main { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+#share-opts [hidden] { display: none !important; }
+#share-preview { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+#share-canvas { display: block; max-width: 100%; max-height: calc(90vh - 90px); width: auto; height: auto; }
+#share-caption { font-size: 11px; color: var(--color-section-title); text-align: center; overflow-wrap: anywhere; }
+.share-group .settings-group { margin-top: 10px; }
+.share-group:first-child .settings-group { margin-top: 0; }
+.share-seg { display: flex; border: 1px solid var(--color-border-tab); border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
+.share-seg button {
+    flex: 1 1 auto;
+    font: inherit;
+    font-size: 12px;
+    padding: 5px 6px;
+    border: 0;
+    border-right: 1px solid var(--color-border-tab);
+    background: var(--color-bg-tab);
+    color: var(--color-heading);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.share-seg button:last-child { border-right: 0; }
+.share-seg button:hover { background: var(--color-bg-tab-hover); }
+.share-seg button.active { background: var(--color-bg-tab-active); color: var(--color-tab-active); }
+.share-row { display: flex; gap: 4px; margin-bottom: 4px; }
+.share-row .settings-select { flex: 1 1 0; min-width: 0; }
+.share-group > .settings-select { margin-bottom: 4px; }
+.share-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 12px;
+    padding: 5px 6px;
+    margin-bottom: 4px;
+    border: 1px solid var(--color-border-tab);
+    border-radius: 4px;
+    background: var(--color-bg-tab);
+    color: var(--color-heading);
+}
+.share-ck { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-heading); padding: 2px 0; cursor: pointer; }
+.share-ck input { margin: 0; }
+.share-hint { font-size: 11px; color: var(--color-section-title); margin-bottom: 4px; }
+.share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 10px; }
+.share-actions .settings-item { text-align: center; }
+.share-actions .share-primary, .share-actions .share-primary:hover { background: var(--color-bg-tab-active); color: var(--color-tab-active); border-color: var(--color-border-tab-act); }
+#share-status { font-size: 11px; color: var(--color-section-title); min-height: 15px; margin-top: 6px; }
+@media (hover: none) { .share-input, #share-opts .settings-select { font-size: 16px; } }
+@media (max-width: 640px) {
+    #share-main { grid-template-columns: minmax(0, 1fr); }
+    #share-preview { position: static; order: -1; }
+    #share-canvas { max-height: 55vh; }
+}
+
 </style>
 </head>
 <body>
@@ -2068,6 +2144,7 @@ body.dark {
       <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>1</kbd> – <kbd>9</kbd></span><span>Values: Compare With 1–9 Polls Back</span></div>
       <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>R</kbd></span><span>Reports Menu</span></div>
       <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>W</kbd></span><span>Voters (beta)</span></div>
+      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>I</kbd></span><span>Share Image</span></div>
     </div>
     <div class="keybind-section">
       <div class="keybind-section-title">Sorting</div>
@@ -2142,6 +2219,19 @@ body.dark {
       <li><button class="settings-item" data-action="legend">Keybinds</button></li>
       <li><button class="settings-item" data-action="devPin">Dev</button></li>
     </ul>
+  </div>
+</div>
+
+<div id="share-modal">
+  <div id="share-box">
+    <h2 id="share-title">Share Image</h2>
+    <div id="share-main">
+      <div id="share-opts"></div>
+      <div id="share-preview">
+        <canvas id="share-canvas" width="1080" height="1350" aria-label="Share image preview"></canvas>
+        <div id="share-caption"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -4033,6 +4123,12 @@ function voterMenuCanSimilar(row){
 return!!row&&!row.matches(".overall-row, .row-weighted-ranking")&&
 !["Official Overall","AP Overall","Recency"].includes(getVoterName(row));
 }
+function voterMenuCanShare(row){
+if(ON_AP_PAGE||_apCurrentYear!==null||!voterMenuCanSimilar(row)||!row.classList.contains("voter-row"))return false;
+const sec=row.closest(".ballot-section");
+if(!sec||sec.id.endsWith("-aggregate"))return false;
+return Number(row.closest(".week-block")?.id.split("-")[1])>=SHARE_FIRST_YEAR;
+}
 function toggleSimilarTo(row){
 const username=getVoterName(row);
 if(!username)return;
@@ -4077,6 +4173,10 @@ label:row=>currentSort==="similar"&&similarTo===getVoterName(row)
 ?"Stop sorting by similarity":"Sort by similarity",
 active:row=>currentSort==="similar"&&similarTo===getVoterName(row),
 run:toggleSimilarTo,
+},
+{
+id:"share",show:voterMenuCanShare,label:()=>"Share image",
+run:row=>showShareImage({weekId:row.closest(".week-block")?.id,voter:getVoterName(row)}),
 },
 {
 id:"ballot",show:row=>!!row.querySelector(".voter-cell")?.dataset.ballotUrl,
@@ -7547,6 +7647,759 @@ document.head.appendChild(s);
 }
 return _html2canvasPromise;
 }
+const SHARE_FIRST_YEAR=2025;
+const SHARE_SIZES={portrait:[1080,1350,"4:5"],square:[1080,1080,"1:1"],story:[1080,1920,"9:16"],wide:[1600,900,"16:9"]};
+const SHARE_LAYOUTS=[["list","List"],["grid","Grid"]];
+const SHARE_THEMES=[["light","Light"],["dark","Dark"],["team","Team colour"]];
+const SHARE_SHOW=[["rec","Record"],["conf","Conference"],["move","Movement"],["out","Dropped teams"],["tally","Conference count"],["brand","Site name"]];
+const SHARE_EXPORT_SCALE=2;
+const SHARE_RADIUS=56;
+const SHARE_SITE="userpoll-landscape.com";
+const SHARE_FONT_URL="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600;700&display=swap";
+const SHARE_COND='"Barlow Condensed", "Arial Narrow", sans-serif';
+const SHARE_TEXT='Barlow, "Helvetica Neue", Arial, sans-serif';
+const SHARE_LOOK_DEFAULTS={layout:"list",theme:"light",size:"portrait",sub:true,flair:true,
+show:{rec:true,conf:false,move:true,out:true,tally:false,brand:true}};
+let _share=null;
+let _shareLast=null;
+let _shareRenderToken=0;
+let _shareFromHash=false;
+const _shareBallotCache=new Map();
+const _shareImgCache=new Map();
+const _shareColors={};
+const _shareRecords={};
+const shareEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shareByName=(a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"});
+function shareLoadLook(){
+let saved={};
+try{saved=JSON.parse(localStorage.getItem("shareImage")||"{}")||{};}catch{}
+const pick=(v,list,d)=>list.some(([k])=>k===v)?v:d;
+return{
+layout:pick(saved.layout,SHARE_LAYOUTS,SHARE_LOOK_DEFAULTS.layout),
+theme:pick(saved.theme,SHARE_THEMES,SHARE_LOOK_DEFAULTS.theme),
+size:SHARE_SIZES[saved.size]?saved.size:SHARE_LOOK_DEFAULTS.size,
+sub:saved.sub!==false,flair:saved.flair!==false,
+show:{...SHARE_LOOK_DEFAULTS.show,...(saved.show||{})},
+};
+}
+function shareSaveLook(){
+const{layout,theme,size,sub,flair,show}=_share;
+try{localStorage.setItem("shareImage",JSON.stringify({layout,theme,size,sub,flair,show}));}catch{}
+}
+function shareMe(){try{return localStorage.getItem("shareMe")||"";}catch{return "";}}
+function setShareMe(v){try{v?localStorage.setItem("shareMe",v):localStorage.removeItem("shareMe");}catch{}}
+function shareSeasonTabs(season){
+return getSortedTabs().filter(t=>t.dataset.year===String(season)).slice().reverse();
+}
+function shareTab(weekId){return getSortedTabs().find(t=>t.dataset.week===weekId)||null;}
+function shareWeekLabel(tab){return weekTextLabel(tab)||`Week ${displayWeekNum(tab)}`;}
+function shareSeasonLabel(season){return `${Number(season)- 1}–${String(season).slice(-2)}`;}
+function shareWeekBallots(weekId){
+if(_shareBallotCache.has(weekId))return _shareBallotCache.get(weekId);
+const out={};
+[["official",true],["provisional",false]].forEach(([sec,official])=>{
+document.getElementById(`${weekId}-${sec}`)?.querySelectorAll("tr.voter-row").forEach(row=>{
+if(row.matches(".overall-row, .row-weighted-ranking"))return;
+const name=getVoterName(row);
+if(!name||out[name]||name==="Official Overall")return;
+const teams=[...row.querySelectorAll(".team-logo")].map(img=>img.dataset.team).filter(Boolean);
+if(!teams.length)return;
+const flair=row.querySelector(".voter-cell img.logo:not(.team-logo)")?.dataset.team||null;
+out[name]={teams:teams.slice(0,25),flair,official};
+});
+});
+if(Object.keys(out).length)_shareBallotCache.set(weekId,out);
+return out;
+}
+function shareSeasonVoters(season){
+const set=new Set();
+shareSeasonTabs(season).forEach(t=>Object.keys(shareWeekBallots(t.dataset.week)).forEach(v=>set.add(v)));
+return[...set].sort(shareByName);
+}
+function shareConsensus(weekId){
+const sec=document.getElementById(`${weekId}-aggregate`);
+const row=sec&&[...sec.querySelectorAll("tr.voter-row")].find(r=>getVoterName(r)==="Official Overall");
+const teams=row?[...row.querySelectorAll(".team-logo")].map(i=>i.dataset.team).filter(Boolean):[];
+if(teams.length)return teams.slice(0,25);
+const official=Object.fromEntries(Object.entries(shareWeekBallots(weekId)).filter(([,b])=>b.official).map(([v,b])=>[v,b.teams]));
+return Object.entries(weekBallotPoints(official)).sort((a,b)=>b[1]- a[1]).slice(0,25).map(([t])=>t);
+}
+function sharePrevBallot(season,voter,beforeWeekId){
+if(!voter)return null;
+const tabs=shareSeasonTabs(season);
+let i=beforeWeekId?tabs.findIndex(t=>t.dataset.week===beforeWeekId):tabs.length;
+for(i--;i>=0;i--){
+const b=shareWeekBallots(tabs[i].dataset.week)[voter];
+if(b)return{teams:b.teams,flair:b.flair,weekId:tabs[i].dataset.week,label:`${voter}'s ${shareWeekLabel(tabs[i])} ballot`,short:shareWeekLabel(tabs[i])};
+}
+return null;
+}
+function shareConference(season){
+const table=conferenceTable(season),out={};
+if(table)Object.entries(table).forEach(([conf,teams])=>teams.forEach(t=>{out[t]=conf;}));
+return t=>out[CONFERENCE_DATA.aliases?.[t]||t]||out[t]||null;
+}
+function pickerOrder(season,cands){
+const byKey=new Map(cands.map(c=>[c.key,c]));
+const saved=pickerSavedOrder(season);
+if(!saved)return cands.map(c=>c.key);
+const kept=saved.filter(k=>byKey.has(k));
+const keptSet=new Set(kept);
+cands.forEach((c,i)=>{if(!keptSet.has(c.key))kept.splice(Math.min(i,kept.length),0,c.key);});
+return kept;
+}
+async function pickerTop25(season){
+const[records]=await Promise.all([fetchSeasonRecords(season),fetchQuads(season)]);
+const cands=pickerCandidates(season,records);
+if(!cands.length)throw new Error("No Tool data yet");
+const byKey=new Map(cands.map(c=>[c.key,c]));
+return pickerOrder(season,cands).slice(0,25).map(k=>byKey.get(k))
+.map(c=>({team:c.key,rec:`${c.r.wins}-${c.r.losses}`}));
+}
+function shareEnsureRecords(season,weekId,teams){
+const have=_shareRecords[weekId]||(_shareRecords[weekId]={});
+const tab=shareTab(weekId);
+if(!tab||isPreseasonTab(tab))return;
+const todo=teams.filter(t=>!(t in have));
+if(!todo.length)return;
+todo.forEach(t=>{have[t]=null;});
+const deadline=pollDeadline(weekId);
+const done=()=>{if(_share)shareRender();};
+if(!deadline){
+if(getSortedTabs()[0]!==tab)return;
+fetchSeasonRecords(season).then(({byId})=>{
+todo.forEach(t=>{const r=byId[espnIdFor(t)];if(r)have[t]=`${r.wins}-${r.losses}`;});
+done();
+},()=>{});
+return;
+}
+Promise.all(todo.map(t=>{
+const id=espnIdFor(t);
+if(!id)return null;
+return fetchTeamSchedule(id,season).then(({games})=>{
+const{wins,losses}=recordAsOf(games,deadline);
+have[t]=`${wins}-${losses}`;
+},()=>{});
+})).then(done);
+}
+function shareLiveRecords(season,teams){
+return fetchSeasonRecords(season).then(({byId})=>Object.fromEntries(teams.map(t=>{
+const r=byId[espnIdFor(t)];
+return[t,r?`${r.wins}-${r.losses}`:null];
+})),()=>({}));
+}
+function shareLum(hex){const n=parseInt(hex,16);return 0.2126*(n>>16)+ 0.7152*(n>>8&255)+ 0.0722*(n&255);}
+function shareEnsureColor(team){
+if(!team||team in _shareColors)return;
+_shareColors[team]=null;
+const id=espnIdFor(team);
+if(!id)return;
+_espnCached(`teamcolor:${id}`,async()=>{
+const j=await _espnJson(`${ESPN_CORE_BASE}/teams/${id}`);
+return{color:j.color||null,alt:j.alternateColor||null};
+}).then(c=>{
+const ok=h=>/^[0-9a-f]{6}$/i.test(h||"")&&shareLum(h)<235;
+const base=ok(c.color)?c.color:ok(c.alt)?c.alt:null;
+if(!base)return;
+const n=parseInt(base,16),rgb=[n>>16,n>>8&255,n&255],l=shareLum(base),k=l>110?110 / l:1;
+_shareColors[team]={rgb,deep:`rgb(${rgb.map(v=>Math.round(v*k)).join(",")})`};
+if(_share)shareRender();
+},()=>{});
+}
+function shareLoadImage(src){
+return new Promise(res=>{
+const img=new Image();
+img.crossOrigin="anonymous";
+img.onload=()=>res(img);
+img.onerror=()=>res(null);
+img.src=src;
+});
+}
+function shareLogo(team,dark){
+const key=`${team}|${dark?1:0}`;
+if(_shareImgCache.has(key))return _shareImgCache.get(key);
+const srcs=[];
+if(typeof LOGO_TEAMS==="undefined"||LOGO_TEAMS.has(team)){
+if(dark&&DARK_LOGO_TEAMS.has(team))srcs.push(`cbb-logos/${team}-dark.webp`);
+srcs.push(`cbb-logos/${team}.webp`);
+}
+const id=espnIdFor(team);
+if(id)srcs.push(espnLogoUrl(id));
+const p=(async()=>{
+for(const src of srcs){const img=await shareLoadImage(src);if(img)return img;}
+return null;
+})();
+_shareImgCache.set(key,p);
+return p;
+}
+let _shareFontsPromise=null;
+function shareLoadFonts(){
+if(_shareFontsPromise)return _shareFontsPromise;
+const link=document.createElement("link");
+link.rel="stylesheet";
+link.href=SHARE_FONT_URL;
+const css=new Promise(res=>{link.onload=res;link.onerror=res;});
+document.head.appendChild(link);
+const faces=['800 40px "Barlow Condensed"','700 40px "Barlow Condensed"','600 40px "Barlow Condensed"',"500 20px Barlow","600 20px Barlow","700 20px Barlow"];
+const all=css.then(()=>Promise.all(faces.map(f=>document.fonts?.load(f).catch(()=>{}))));
+_shareFontsPromise=Promise.race([all,new Promise(r=>setTimeout(r,4000))]);
+return _shareFontsPromise;
+}
+function shareModel(){
+const s=_share;
+const season=s.season;
+let teams,voter,flair,recs,weekNum,consWeekId;
+const latest=shareSeasonTabs(season).slice(-1)[0];
+if(s.src==="tool"){
+if(!s.tool)return null;
+teams=s.tool.map(x=>x.team);
+voter=s.me||"";
+flair=voter?sharePrevBallot(season,voter,null)?.flair||null:null;
+recs=Object.fromEntries(s.tool.map(x=>[x.team,x.rec]));
+weekNum=latest?displayWeekNum(latest)+ 1:1;
+consWeekId=latest?.dataset.week;
+}else{
+const b=shareWeekBallots(s.weekId)[s.voter];
+if(!b)return null;
+teams=b.teams;
+voter=s.voter;
+flair=b.flair;
+shareEnsureRecords(season,s.weekId,teams);
+recs=_shareRecords[s.weekId]||{};
+weekNum=displayWeekNum(shareTab(s.weekId));
+consWeekId=s.weekId;
+}
+let cmp=null;
+if(s.cmp==="prev")cmp=sharePrevBallot(season,voter,s.src==="tool"?null:s.weekId);
+else if(s.cmp==="cons"&&consWeekId)cmp={teams:shareConsensus(consWeekId),label:`${shareWeekLabel(shareTab(consWeekId))} consensus`,cons:true};
+else if(s.cmp==="other"){
+const b=shareWeekBallots(s.cmpWeekId)[s.cmpVoter];
+if(b)cmp={teams:b.teams,label:`${s.cmpVoter}'s ${shareWeekLabel(shareTab(s.cmpWeekId))} ballot`};
+}
+const confOf=shareConference(season);
+const items=teams.map((t,i)=>{
+const r=i + 1,was=cmp?(cmp.teams.indexOf(t)+ 1||26):null;
+return{t,r,d:was==null?null:was - r,isNew:!!cmp&&!cmp.cons&&was===26,rec:recs[t]||null,conf:confOf(t)};
+});
+const tally={};
+items.forEach(x=>{if(x.conf)tally[x.conf]=(tally[x.conf]||0)+ 1;});
+const name=s.nameMode==="custom"&&s.custom.trim()?s.custom.trim():(voter||"My Top 25");
+const weekLabel=`Week #${String(weekNum).padStart(2,"0")}`;
+const title=s.title.trim()||weekLabel;
+return{
+season,voter,flair,items,cmp,name,title,weekLabel,
+sub:`${title} · ${Number(season)- 1}-${String(season).slice(-2)}`,
+dropped:cmp&&!cmp.cons?cmp.teams.filter(t=>!teams.includes(t)):[],
+tally:Object.entries(tally).sort((a,b)=>b[1]- a[1]||shareByName(a[0],b[0])),
+};
+}
+function shareRoundRect(ctx,x,y,w,h,r){
+ctx.beginPath();
+if(ctx.roundRect){ctx.roundRect(x,y,w,h,r);return;}
+ctx.moveTo(x + r,y);
+ctx.arcTo(x + w,y,x + w,y + h,r);ctx.arcTo(x + w,y + h,x,y + h,r);
+ctx.arcTo(x,y + h,x,y,r);ctx.arcTo(x,y,x + w,y,r);
+ctx.closePath();
+}
+function shareFit(ctx,text,maxW){
+if(maxW<=0)return "";
+if(ctx.measureText(text).width<=maxW)return text;
+let t=text;
+while(t.length>1&&ctx.measureText(t + "…").width>maxW)t=t.slice(0,-1);
+return t.trimEnd()+ "…";
+}
+function shareTeamLabel(ctx,team,maxW){
+const full=conferenceDisplayName(team);
+return ctx.measureText(full).width<=maxW?full:shareFit(ctx,shortTeamName(team),maxW);
+}
+function shareDrawLogo(ctx,img,x,y,w,h){
+if(!img||!img.naturalWidth)return;
+const k=Math.min(w / img.naturalWidth,h / img.naturalHeight);
+const dw=img.naturalWidth*k,dh=img.naturalHeight*k;
+ctx.drawImage(img,x +(w - dw)/ 2,y +(h - dh)/ 2,dw,dh);
+}
+function sharePalette(theme,color){
+const mix=(rgb,p)=>`rgb(${rgb.map(v=>Math.round(255 +(v - 255)*p)).join(",")})`;
+const light={ink:"#111111",mute:"#6b6b6b",up:"#1f8f1f",dn:"#c40000",acc:"#111111"};
+if(theme==="dark")return{bg:"#141518",ink:"#f3f3f3",mute:"#9b9ea4",soft:"#26282d",tile:"#26282d",up:"#59d659",dn:"#ff6060",acc:"#f3f3f3",tileInk:null,logoDark:true,flairDark:true};
+if(theme==="team")return{bg:color?.deep||"#2b2f36",ink:"#ffffff",mute:"rgba(255,255,255,0.72)",soft:"rgba(255,255,255,0.14)",tile:"#ffffff",up:"#9dffa0",dn:"#ffd0d0",acc:"#ffffff",tileInk:light,logoBox:true,logoDark:false,flairDark:true};
+return{...light,bg:color?mix(color.rgb,0.08):"#ffffff",soft:color?mix(color.rgb,0.16):"#ececec",tile:"#ffffff",tileInk:null,logoDark:false,flairDark:false};
+}
+function shareMove(x,m,P){
+if(!_share.show.move||x.d==null)return null;
+if(m.cmp.cons)return x.d===0?{text:"=",color:P.mute}:{text:`${x.d>0?"+":"−"}${Math.abs(x.d)}`,color:x.d>0?P.up:P.dn};
+if(x.isNew)return{text:"NEW",color:P.acc,boxed:true};
+if(x.d===0)return{text:"–",color:P.mute};
+return{text:`${x.d>0?"▲":"▼"}${Math.abs(x.d)}`,color:x.d>0?P.up:P.dn};
+}
+function shareDrawMove(ctx,mv,xr,yc,size){
+if(!mv)return 0;
+ctx.font=`700 ${mv.boxed?Math.round(size*0.8):size}px ${SHARE_COND}`;
+ctx.textAlign="right";
+ctx.fillStyle=mv.color;
+if(!mv.boxed){ctx.fillText(mv.text,xr,yc);return ctx.measureText(mv.text).width;}
+const pad=6,w=ctx.measureText(mv.text).width + pad*2,h=size*0.95;
+ctx.fillText(mv.text,xr - pad,yc);
+ctx.strokeStyle=mv.color;ctx.lineWidth=2;
+shareRoundRect(ctx,xr - w,yc - h / 2,w,h,4);ctx.stroke();
+return w;
+}
+function shareMeta(x){
+const p=[];
+if(_share.show.rec&&x.rec)p.push(x.rec);
+if(_share.show.conf&&x.conf)p.push(x.conf);
+return p.join(" · ");
+}
+function shareDraw(ctx,m,imgs){
+const s=_share;
+const[W,H]=SHARE_SIZES[s.size];
+const sq=s.size==="square",wide=s.size==="wide",compact=sq||wide;
+const P=sharePalette(s.theme,m.flair?_shareColors[m.flair]:null);
+ctx.save();
+ctx.clearRect(0,0,W,H);
+shareRoundRect(ctx,0,0,W,H,SHARE_RADIUS);
+ctx.clip();
+ctx.fillStyle=P.bg;
+ctx.fillRect(0,0,W,H);
+ctx.textBaseline="middle";
+ctx.imageSmoothingQuality="high";
+const padX=compact?32:40;
+const top=compact?30:44;
+const flairS=compact?84:110,nameS=compact?62:78,subS=compact?26:30;
+const nameH=nameS*0.95,subH=s.sub?8 + subS*1.2:0,textH=nameH + subH;
+const flairImg=s.flair?imgs.flair:null;
+const headH=Math.max(flairImg?flairS:0,textH);
+let tx=padX;
+if(flairImg){shareDrawLogo(ctx,flairImg,padX,top +(headH - flairS)/ 2,flairS,flairS);tx +=flairS + 24;}
+const ty=top +(headH - textH)/ 2;
+ctx.textAlign="left";
+ctx.fillStyle=P.ink;
+ctx.font=`800 ${nameS}px ${SHARE_COND}`;
+ctx.fillText(shareFit(ctx,m.name.toUpperCase(),W - padX - tx),tx,ty + nameH / 2 + nameS*0.04);
+if(s.sub){
+ctx.fillStyle=P.mute;
+ctx.font=`600 ${subS}px ${SHARE_TEXT}`;
+ctx.fillText(shareFit(ctx,m.sub,W - padX - tx),tx,ty + nameH + 8 + subS*0.6);
+}
+const bodyTop=top + headH +(compact?6:10)+(compact?6:8);
+const notes=[];
+if(m.cmp&&!m.cmp.cons&&s.show.out&&m.dropped.length)notes.push([["Dropped: ",false],[m.dropped.map(shortTeamName).join(", "),true]]);
+if(s.show.tally&&m.tally.length)notes.push(m.tally.slice(0,7).flatMap(([c,n],i)=>[[(i?"  ·  ":"")+ c + " ",true],[String(n),false]]));
+const fs=compact?18:20,lineH=fs*1.4,footPadT=compact?10:12,footPadB=compact?22:30;
+const brand=s.show.brand;
+let footH=0;
+if(notes.length||brand)footH=2 + footPadT + Math.max(notes.length*lineH + Math.max(0,notes.length - 1)*6,lineH)+ footPadB;
+if(footH){
+const fy=H - footH;
+ctx.fillStyle=P.soft;
+ctx.fillRect(0,fy,W,2);
+let brandW=0;
+if(brand){
+ctx.font=`700 ${fs + 1}px ${SHARE_COND}`;
+ctx.textAlign="right";
+ctx.fillStyle=P.ink;
+ctx.fillText(SHARE_SITE,W - padX,H - footPadB - lineH / 2);
+brandW=ctx.measureText(SHARE_SITE).width + 24;
+}
+ctx.textAlign="left";
+notes.forEach((segs,i)=>{
+let x=padX;
+const xMax=W - padX - brandW,yc=fy + 2 + footPadT + i*(lineH + 6)+ lineH / 2;
+for(const[text,bold]of segs){
+ctx.font=`${bold?700:500} ${fs}px ${SHARE_TEXT}`;
+ctx.fillStyle=bold?P.ink:P.mute;
+const t=shareFit(ctx,text,xMax - x);
+ctx.fillText(t,x,yc);
+x +=ctx.measureText(t).width;
+if(t!==text)break;
+}
+});
+}
+const bodyBottom=H -(footH?footH +(compact?10:14):footPadB);
+const bodyH=bodyBottom - bodyTop,bodyW=W - padX*2;
+if(s.layout==="grid"){
+const gap=12,tw=(bodyW - gap*4)/ 5,th=(bodyH - gap*4)/ 5;
+const padT=compact?38:46,rkS=compact?32:40,mvS=compact?21:26,nmS=compact?22:28,mtS=compact?17:21;
+const T=P.tileInk?{...P,...P.tileInk}:P;
+m.items.forEach((x,i)=>{
+const X=padX +(i%5)*(tw + gap),Y=bodyTop + Math.floor(i / 5)*(th + gap);
+ctx.fillStyle=P.tile;
+shareRoundRect(ctx,X,Y,tw,th,10);ctx.fill();
+ctx.save();
+shareRoundRect(ctx,X,Y,tw,th,10);ctx.clip();
+ctx.textAlign="left";ctx.fillStyle=T.ink;
+ctx.font=`800 ${rkS}px ${SHARE_COND}`;
+ctx.fillText(String(x.r),X + 12,Y + 6 + rkS*0.6);
+shareDrawMove(ctx,shareMove(x,m,T),X + tw - 12,Y + 10 + mvS*0.6,mvS);
+const meta=shareMeta(x),metaH=meta?mtS*1.25:0,nmH=nmS*1.1;
+const areaTop=Y + padT,areaH=th - padT - 10;
+const logoS=Math.max(0,Math.min(areaH - 8 - nmH - metaH,tw*0.66));
+const y0=areaTop +(areaH -(logoS + 8 + nmH + metaH))/ 2;
+shareDrawLogo(ctx,imgs.teams[i],X +(tw - logoS)/ 2,y0,logoS,logoS);
+ctx.textAlign="center";ctx.fillStyle=T.ink;
+ctx.font=`700 ${nmS}px ${SHARE_COND}`;
+ctx.fillText(shareFit(ctx,shortTeamName(x.t),tw - 20),X + tw / 2,y0 + logoS + 8 + nmH / 2);
+if(meta){
+ctx.fillStyle=T.mute;
+ctx.font=`500 ${mtS}px ${SHARE_TEXT}`;
+ctx.fillText(shareFit(ctx,meta,tw - 16),X + tw / 2,y0 + logoS + 8 + nmH + metaH / 2);
+}
+ctx.restore();
+});
+}else{
+const colGap=36,colW=(bodyW - colGap)/ 2,rowH=bodyH / 13;
+const k=s.size==="story"?1.3:1;
+const rankW=(compact?48:62)*k,gap=compact?14:18;
+const logoS=Math.min((sq?38:wide?33:58)*k,rowH - 8);
+const rkS=(sq?34:wide?32:46)*k,nmS=(compact?30:38)*k,mtS=(sq?19:wide?20:24)*k,mvS=(compact?24:30)*k;
+m.items.forEach((x,i)=>{
+const col=i<13?0:1,r=i%13;
+const X=padX + col*(colW + colGap),yc=bodyTop + r*rowH + rowH / 2;
+if(r<12){ctx.fillStyle=P.soft;ctx.fillRect(X,bodyTop +(r + 1)*rowH - 1,colW,2);}
+ctx.textAlign="right";ctx.fillStyle=P.ink;
+ctx.font=`800 ${rkS}px ${SHARE_COND}`;
+ctx.fillText(String(x.r),X + rankW,yc);
+const lx=X + rankW + gap;
+if(P.logoBox){
+const pad=Math.round(logoS*0.14);
+ctx.fillStyle="#ffffff";
+shareRoundRect(ctx,lx,yc - logoS / 2,logoS,logoS,Math.round(logoS*0.24));ctx.fill();
+shareDrawLogo(ctx,imgs.teams[i],lx + pad,yc - logoS / 2 + pad,logoS - pad*2,logoS - pad*2);
+}else shareDrawLogo(ctx,imgs.teams[i],lx,yc - logoS / 2,logoS,logoS);
+const mvW=shareDrawMove(ctx,shareMove(x,m,P),X + colW,yc,mvS);
+const nx=lx + logoS + gap,nMax=X + colW - nx -(mvW?mvW + gap:0);
+const meta=shareMeta(x);
+ctx.textAlign="left";
+ctx.font=`700 ${nmS}px ${SHARE_COND}`;
+ctx.fillStyle=P.ink;
+if(wide||!meta){
+const name=shareTeamLabel(ctx,x.t,nMax);
+ctx.fillText(name,nx,yc);
+if(meta){
+const w=ctx.measureText(name).width + 14;
+ctx.font=`500 ${mtS}px ${SHARE_TEXT}`;ctx.fillStyle=P.mute;
+ctx.fillText(shareFit(ctx,meta,nMax - w),nx + w,yc + 1);
+}
+}else{
+const blockH=nmS + 4 + mtS*1.15;
+ctx.fillText(shareTeamLabel(ctx,x.t,nMax),nx,yc - blockH / 2 + nmS / 2);
+ctx.font=`500 ${mtS}px ${SHARE_TEXT}`;ctx.fillStyle=P.mute;
+ctx.fillText(shareFit(ctx,meta,nMax),nx,yc + blockH / 2 - mtS*0.55);
+}
+});
+}
+ctx.restore();
+}
+async function shareImages(m){
+const P=sharePalette(_share.theme,null);
+const[teams,flair]=await Promise.all([
+Promise.all(m.items.map(x=>shareLogo(x.t,P.logoDark))),
+m.flair?shareLogo(m.flair,P.flairDark):null,
+]);
+return{teams,flair};
+}
+function shareTextBallot(m){
+const lines=[`**${m.name}: ${m.title}**`,""];
+m.items.forEach(x=>{
+let mv="";
+if(m.cmp&&_share.show.move&&x.d!=null){
+mv=m.cmp.cons?(x.d?` (${x.d>0?"+":"−"}${Math.abs(x.d)} vs consensus)`:"")
+:x.isNew?" (NEW)":x.d?` (${x.d>0?"▲":"▼"}${Math.abs(x.d)})`:"";
+}
+lines.push(`${x.r}. ${conferenceDisplayName(x.t)}${_share.show.rec&&x.rec?` ${x.rec}`:""}${mv}`);
+});
+if(m.cmp&&!m.cmp.cons&&_share.show.out&&m.dropped.length)lines.push("",`Dropped: ${m.dropped.map(conferenceDisplayName).join(", ")}`);
+if(_share.show.brand)lines.push("",`Made with ${SHARE_SITE}`);
+return lines.join("\n");
+}
+function shareFileName(m){
+const slug=m.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"ballot";
+const wk=(m.weekLabel.match(/\d+/)||["0"])[0].padStart(2,"0");
+return `cbb-poll-${m.season}-week${wk}-${_share.src==="tool"?"draft-":""}${slug}.png`;
+}
+function shareOptionsHtml(){
+const seg=(k,list)=>`<div class="share-seg" data-k="${k}">${list.map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join("")}</div>`;
+return `
+    <div class="share-group"><h3 class="settings-group">Ballot</h3>
+      ${seg("src",[["ballot","Published ballot"],["tool","Tool draft"]])}
+      <div class="share-row"><select id="share-voter" class="settings-select" aria-label="Voter"></select><select id="share-week" class="settings-select" aria-label="Week"></select></div>
+      <div class="share-hint" id="share-tool-hint">Your Records › Tool order. Pick your voter name for the flair and previous ballot.</div>
+    </div>
+    <div class="share-group"><h3 class="settings-group">Name</h3>
+      ${seg("nameMode",[["voter","Voter's name"],["custom","Other name"]])}
+      <input type="text" id="share-custom" class="share-input" maxlength="28" placeholder="Name to show" aria-label="Name to show">
+      <label class="share-ck"><input type="checkbox" data-o="sub"> Subheading</label>
+      <input type="text" id="share-title-input" class="share-input" maxlength="40" aria-label="Subheading title">
+      <label class="share-ck"><input type="checkbox" data-o="flair"> Flair logo</label>
+    </div>
+    <div class="share-group"><h3 class="settings-group"><label for="share-cmp">Change Since</label></h3>
+      <select id="share-cmp" class="settings-select"></select>
+      <div class="share-row" id="share-cmp-other"><select id="share-cmp-voter" class="settings-select" aria-label="Compare voter"></select><select id="share-cmp-week" class="settings-select" aria-label="Compare week"></select></div>
+    </div>
+    <div class="share-group"><h3 class="settings-group">Show</h3>
+      ${SHARE_SHOW.map(([k,l])=>`<label class="share-ck"><input type="checkbox" data-s="${k}"> ${l}</label>`).join("")}
+    </div>
+    <div class="share-group"><h3 class="settings-group">Look</h3>
+      ${seg("layout",SHARE_LAYOUTS)}
+      ${seg("theme",SHARE_THEMES)}
+      ${seg("size",Object.entries(SHARE_SIZES).map(([k,v])=>[k,v[2]]))}
+    </div>
+    <div class="share-actions">
+      <button type="button" class="settings-item share-primary" data-act="png">Save PNG</button>
+      <button type="button" class="settings-item" data-act="copy">Copy image</button>
+      <button type="button" class="settings-item" data-act="text">Copy as text</button>
+      <button type="button" class="settings-item" data-act="link">Copy link</button>
+    </div>
+    <div id="share-status" role="status"></div>`;
+}
+function shareSyncOptions(){
+const s=_share,opts=document.getElementById("share-opts");
+if(!opts)return;
+const $=id=>document.getElementById(id);
+const options=(list,cur)=>list.map(([v,l])=>`<option value="${shareEsc(v)}"${v===cur?" selected":""}>${shareEsc(l)}</option>`).join("");
+opts.querySelectorAll(".share-seg").forEach(g=>g.querySelectorAll("button").forEach(b=>
+b.classList.toggle("active",s[g.dataset.k]===b.dataset.v)));
+opts.querySelector('.share-seg[data-k="src"]').hidden=!s.toolAvailable;
+opts.querySelectorAll("[data-s]").forEach(c=>{c.checked=!!s.show[c.dataset.s];});
+opts.querySelector('[data-o="sub"]').checked=s.sub;
+opts.querySelector('[data-o="flair"]').checked=s.flair;
+$("share-custom").hidden=s.nameMode!=="custom";
+$("share-title-input").hidden=!s.sub;
+const tabs=shareSeasonTabs(s.season);
+if(s.src==="tool"){
+$("share-voter").innerHTML=options([["","Your voter name…"],...shareSeasonVoters(s.season).map(v=>[v,v])],s.me);
+$("share-week").hidden=true;
+$("share-tool-hint").hidden=false;
+}else{
+$("share-voter").innerHTML=options(Object.keys(shareWeekBallots(s.weekId)).sort(shareByName).map(v=>[v,v]),s.voter);
+$("share-week").hidden=false;
+$("share-week").innerHTML=options(tabs.filter(t=>shareWeekBallots(t.dataset.week)[s.voter]).map(t=>[t.dataset.week,shareWeekLabel(t)]),s.weekId);
+$("share-tool-hint").hidden=true;
+}
+const m=s.model;
+const prev=sharePrevBallot(s.season,s.src==="tool"?s.me:s.voter,s.src==="tool"?null:s.weekId);
+$("share-cmp").innerHTML=options([
+["prev",prev?`Previous ballot (${prev.short})`:"Previous ballot (none)"],
+["other","Another ballot…"],["cons","Consensus (vs Official Overall)"],["none","Nothing"]],s.cmp);
+$("share-cmp-other").hidden=s.cmp!=="other";
+if(s.cmp==="other"){
+$("share-cmp-week").innerHTML=options(tabs.map(t=>[t.dataset.week,shareWeekLabel(t)]),s.cmpWeekId);
+const voters=Object.keys(shareWeekBallots(s.cmpWeekId)).sort(shareByName);
+if(!voters.includes(s.cmpVoter))s.cmpVoter=voters[0]||"";
+$("share-cmp-voter").innerHTML=options(voters.map(v=>[v,v]),s.cmpVoter);
+}
+if(m)$("share-title-input").placeholder=m.weekLabel;
+}
+async function shareRender(){
+const s=_share;
+if(!s)return;
+if(s.src==="ballot"&&!shareWeekBallots(s.weekId)[s.voter]){
+const tab=shareSeasonTabs(s.season).reverse().find(t=>shareWeekBallots(t.dataset.week)[s.voter]);
+if(tab)s.weekId=tab.dataset.week;
+}
+const m=shareModel();
+s.model=m;
+shareSyncOptions();
+const cap=document.getElementById("share-caption");
+if(!m){
+cap.textContent=s.src==="tool"?(s.toolError?`Couldn't load the Tool order (${s.toolError}).`:"Loading the Tool order…"):"No ballot.";
+return;
+}
+if(m.flair)shareEnsureColor(m.flair);
+const token=++_shareRenderToken;
+const imgs=await shareImages(m);
+if(token!==_shareRenderToken||_share!==s)return;
+s.imgs=imgs;
+const[W,H,ratio]=SHARE_SIZES[s.size];
+const canvas=document.getElementById("share-canvas");
+canvas.width=W;canvas.height=H;
+shareDraw(canvas.getContext("2d"),m,imgs);
+cap.textContent=`${ratio} · ${W*SHARE_EXPORT_SCALE}×${H*SHARE_EXPORT_SCALE} · ${shareFileName(m)}`;
+}
+function shareExportCanvas(){
+const s=_share,[W,H]=SHARE_SIZES[s.size];
+const c=document.createElement("canvas");
+c.width=W*SHARE_EXPORT_SCALE;c.height=H*SHARE_EXPORT_SCALE;
+const ctx=c.getContext("2d");
+ctx.scale(SHARE_EXPORT_SCALE,SHARE_EXPORT_SCALE);
+shareDraw(ctx,s.model,s.imgs);
+return c;
+}
+function shareSay(text){const el=document.getElementById("share-status");if(el)el.textContent=text;}
+function shareLink(){
+const s=_share,p=new URLSearchParams();
+p.set("y",s.season);
+if(s.src==="tool"){p.set("tool",s.tool.map(x=>x.team).join(","));if(s.me)p.set("v",s.me);}
+else{p.set("w",shareTab(s.weekId).dataset.weeknum);p.set("v",s.voter);}
+p.set("l",s.layout);p.set("th",s.theme);p.set("sz",s.size);
+p.set("s",SHARE_SHOW.filter(([k])=>s.show[k]).map(([k])=>k).join("."));
+if(!s.sub)p.set("sub","0");
+if(!s.flair)p.set("fl","0");
+p.set("c",s.cmp);
+if(s.cmp==="other"){p.set("cw",shareTab(s.cmpWeekId).dataset.weeknum);p.set("cv",s.cmpVoter);}
+if(s.nameMode==="custom"&&s.custom.trim())p.set("n",s.custom.trim());
+if(s.title.trim())p.set("t",s.title.trim());
+return `${location.origin}${location.pathname}#share&${p.toString()}`;
+}
+async function shareAction(act){
+const s=_share;
+if(!s?.model||!s.imgs)return;
+const m=s.model;
+if(act==="png"){
+shareExportCanvas().toBlob(blob=>{
+if(!blob){shareSay("Couldn't make the image.");return;}
+const a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download=shareFileName(m);
+a.click();
+setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+shareSay(`Saved ${a.download}.`);
+},"image/png");
+}else if(act==="copy"){
+try{
+const blob=new Promise((res,rej)=>shareExportCanvas().toBlob(b=>b?res(b):rej(new Error("no image")),"image/png"));
+await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);
+shareSay("Copied the image.");
+}catch{shareSay("This browser can't copy images. Use Save PNG.");}
+}else{
+const text=act==="text"?shareTextBallot(m):shareLink();
+try{await navigator.clipboard.writeText(text);shareSay(act==="text"?"Copied the ballot as text.":"Copied the link.");}
+catch{shareSay("Couldn't reach the clipboard.");}
+}
+}
+function shareLoadTool(){
+const s=_share;
+if(s.tool||s.toolLoading)return;
+s.toolLoading=true;
+pickerTop25(s.season).then(list=>{
+if(_share!==s)return;
+s.tool=list;s.toolLoading=false;s.toolError=null;shareRender();
+},err=>{
+if(_share!==s)return;
+s.toolLoading=false;s.toolError=err.message;shareRender();
+});
+}
+function closeShareImage(){
+document.getElementById("share-modal")?.classList.remove("open");
+if(_share?.src==="ballot")_shareLast={weekId:_share.weekId,voter:_share.voter};
+_share=null;
+if(_shareFromHash){
+_shareFromHash=false;
+history.replaceState(null,"",location.pathname + location.search);
+}
+}
+async function showShareImage(opts={}){
+const modal=document.getElementById("share-modal");
+if(!modal||ON_AP_PAGE||_apCurrentYear!==null)return;
+const active=document.querySelector(".week-tab.active");
+const weekId=opts.weekId||active?.dataset.week;
+const tab=shareTab(weekId);
+const season=Number(opts.season||tab?.dataset.year);
+if(!season||season<SHARE_FIRST_YEAR||isHiddenYear(season))return;
+await loadYear(String(season));
+const tabs=shareSeasonTabs(season);
+let voter=opts.voter;
+if(!voter&&opts.src!=="tool"){
+const ballots=shareWeekBallots(weekId);
+voter=[_shareLast?.voter,shareMe()].find(v=>v&&ballots[v])
+||Object.keys(ballots).filter(v=>ballots[v].official).sort(shareByName)[0];
+if(!voter)return;
+}
+const look=shareLoadLook();
+const prevWeek=tabs[Math.max(0,tabs.findIndex(t=>t.dataset.week===weekId)- 1)]?.dataset.week||weekId;
+_share={
+...look,season,src:opts.src==="tool"?"tool":"ballot",weekId,voter:voter||"",
+me:opts.me??shareMe(),nameMode:opts.custom?"custom":"voter",custom:opts.custom||"",title:opts.title||"",
+cmp:"prev",cmpWeekId:prevWeek,cmpVoter:voter||"",tool:opts.tool||null,
+toolAvailable:pickerAvailable(season),model:null,imgs:null,
+...(opts.look||{}),
+};
+if(opts.tool)_share.toolAvailable=true;
+const box=document.getElementById("share-opts");
+box.innerHTML=shareOptionsHtml();
+document.getElementById("share-custom").value=_share.custom;
+document.getElementById("share-title-input").value=_share.title;
+document.getElementById("share-title").textContent=`${shareSeasonLabel(season)} Share Image`;
+modal.classList.add("open");
+if(_share.src==="tool")shareLoadTool();
+shareRender();
+shareLoadFonts().then(()=>{if(_share)shareRender();});
+}
+async function shareOpenFromHash(){
+if(!/^#share(&|$)/.test(location.hash))return;
+const p=new URLSearchParams(location.hash.slice(7));
+const season=p.get("y");
+if(!season)return;
+await loadYear(season);
+const show=p.has("s")?Object.fromEntries(SHARE_SHOW.map(([k])=>[k,p.get("s").split(".").includes(k)])):undefined;
+const look={};
+if(SHARE_LAYOUTS.some(([k])=>k===p.get("l")))look.layout=p.get("l");
+if(SHARE_THEMES.some(([k])=>k===p.get("th")))look.theme=p.get("th");
+if(SHARE_SIZES[p.get("sz")])look.size=p.get("sz");
+if(show)look.show=show;
+if(p.get("sub")==="0")look.sub=false;
+if(p.get("fl")==="0")look.flair=false;
+if(["prev","other","cons","none"].includes(p.get("c")))look.cmp=p.get("c");
+if(p.get("cw")){look.cmpWeekId=`week-${season}-${p.get("cw")}`;look.cmpVoter=p.get("cv")||"";}
+const base={season,custom:p.get("n")||"",title:p.get("t")||"",look};
+_shareFromHash=true;
+if(p.get("tool")){
+const teams=p.get("tool").split(",").filter(Boolean).slice(0,25);
+const recs=await shareLiveRecords(season,teams);
+await showShareImage({...base,src:"tool",me:p.get("v")||"",weekId:getSortedTabs().find(t=>t.dataset.year===season)?.dataset.week,
+tool:teams.map(t=>({team:t,rec:recs[t]||null}))});
+}else{
+await showShareImage({...base,weekId:`week-${season}-${p.get("w")}`,voter:p.get("v")||""});
+}
+if(!_share)_shareFromHash=false;
+}
+(()=>{
+const modal=document.getElementById("share-modal");
+if(!modal)return;
+modal.addEventListener("click",e=>{
+if(e.target===modal){closeShareImage();return;}
+const s=_share;
+if(!s)return;
+const seg=e.target.closest(".share-seg button");
+if(seg){
+const k=seg.parentElement.dataset.k;
+s[k]=seg.dataset.v;
+if(k==="src"&&s.src==="tool")shareLoadTool();
+if(k==="src"&&s.src==="ballot"&&!shareWeekBallots(s.weekId)[s.voter]){
+const ballots=shareWeekBallots(s.weekId);
+s.voter=ballots[s.me]?s.me:Object.keys(ballots).filter(v=>ballots[v].official).sort(shareByName)[0]||"";
+}
+if(["layout","theme","size"].includes(k))shareSaveLook();
+shareRender();
+return;
+}
+const act=e.target.closest("[data-act]");
+if(act)shareAction(act.dataset.act);
+});
+modal.addEventListener("change",e=>{
+const s=_share,t=e.target;
+if(!s)return;
+if(t.dataset.s){s.show[t.dataset.s]=t.checked;shareSaveLook();}
+else if(t.dataset.o){s[t.dataset.o]=t.checked;shareSaveLook();}
+else if(t.id==="share-voter"){
+if(s.src==="tool"){s.me=t.value;setShareMe(t.value);}
+else{s.voter=t.value;s.cmpVoter=s.cmpVoter||t.value;}
+}
+else if(t.id==="share-week")s.weekId=t.value;
+else if(t.id==="share-cmp")s.cmp=t.value;
+else if(t.id==="share-cmp-week")s.cmpWeekId=t.value;
+else if(t.id==="share-cmp-voter")s.cmpVoter=t.value;
+else return;
+shareRender();
+});
+modal.addEventListener("input",e=>{
+if(!_share)return;
+if(e.target.id==="share-custom")_share.custom=e.target.value;
+else if(e.target.id==="share-title-input")_share.title=e.target.value;
+else return;
+shareRender();
+});
+})();
 function buildLeaderboardData(){
 if(_leaderboardDataCache)return _leaderboardDataCache;
 const data={};
@@ -8349,9 +9202,15 @@ table.innerHTML=isPicker
 :buildRecordsTableHtml(currentYear,weekId,weekLabel,data,error);
 const noteEl=title.querySelector(".records-title-note");
 if(noteEl){
-noteEl.innerHTML=(isPicker&&pickerSavedOrder(currentYear)
+noteEl.innerHTML=(isPicker&&data&&!isApMode&&Number(currentYear)>=SHARE_FIRST_YEAR
+?`<span class="records-retry tp-share">Share</span> · `:"")
++(isPicker&&pickerSavedOrder(currentYear)
 ?`<span class="records-retry tp-reset">Reset order</span> · `:"")
 + recordsNoteHtml(currentYear,data);
+noteEl.querySelector(".tp-share")?.addEventListener("click",()=>{
+document.getElementById("season-stats-modal").classList.remove("open");
+showShareImage({src:"tool",season:currentYear});
+});
 noteEl.querySelector(".tp-reset")?.addEventListener("click",()=>{
 pickerSaveOrder(currentYear,null);
 render(...last);
@@ -8788,14 +9647,7 @@ if(!qd)return msg("Loading");
 const cands=pickerCandidates(season,data);
 if(!cands.length)return msg("No SOR / BPI data yet.");
 const byKey=new Map(cands.map(c=>[c.key,c]));
-let order=cands.map(c=>c.key);
-const saved=pickerSavedOrder(season);
-if(saved){
-const kept=saved.filter(k=>byKey.has(k));
-const keptSet=new Set(kept);
-cands.forEach((c,i)=>{if(!keptSet.has(c.key))kept.splice(Math.min(i,kept.length),0,c.key);});
-order=kept;
-}
+const order=pickerOrder(season,cands);
 const rankLabel=qd.source==="net"?"NET":"BPI";
 const num=v=>(v>0?"+":v<0?"−":"")+ Math.abs(v).toFixed(1);
 const show=pickerShowMode();
@@ -10049,6 +10901,7 @@ document.getElementById("conference-modal").classList.remove("open");
 document.getElementById("heatmap-modal").classList.remove("open");
 document.getElementById("reports-modal").classList.remove("open");
 document.getElementById("settings-modal").classList.remove("open");
+closeShareImage();
 closeMenuPopover();
 closeVoterMenu();
 }
@@ -10143,6 +10996,11 @@ return;
 if(e.key==="W"||e.key==="w"){
 e.preventDefault();
 showSeasonStatsModal("voters");
+return;
+}
+if(e.key==="I"||e.key==="i"){
+e.preventDefault();
+showShareImage();
 return;
 }
 if(e.key==="H"||e.key==="h"){
@@ -10289,6 +11147,7 @@ if(inlineYear)_loadedYears.add(inlineYear);
 injectVeteranTags(document);
 showWeek(allTabs[0].dataset.week);
 setTimeout(()=>backgroundLoad(),1000);
+shareOpenFromHash();
 }
 const _noBallotsOverlay=(()=>{
 const el=document.createElement("div");
