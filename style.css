@@ -1900,7 +1900,7 @@ body.dark {
     .pf-bd-row { grid-template-columns: 112px minmax(0, 1fr); gap: 5px; }
 }
 
-/* Share image window (voter menu › Share Ballot, Records › Tool › Share, Shift+I).
+/* Share image window (voter menu › Share ballot, Records › Tool › Share, Shift+I).
    Options column styled like the Settings window; the preview is the canvas itself.
    The window has a fixed size (--share-h) so it doesn't resize between 4:5 / 1:1 / 9:16 / 16:9:
    the canvas box is fixed and object-fit letterboxes each ratio inside it. */
