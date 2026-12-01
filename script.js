@@ -6135,8 +6135,10 @@ function loadHtml2canvas() {
 // browser, no CDN script): layouts Grid (default) / List, sizes 4:5 / 1:1 (+ 9:16 / 16:9 for List),
 // themes Light (the site's light colours, white Grid tiles), Gray (light gray, white text, white Grid tiles), Dark, Team 1–4 (a scale
 // on the flair team's ESPN colour, white Grid tiles: Team 1 an 8% tint, Team 2 / Team 3 30% / 65% of the Team 4 colour,
-// Team 4 that colour darkened for white text; Team 3 takes white text from 3:1 contrast, else dark, see sharePalette). Look options are saved in localStorage shareImage;
+// Team 4 that colour darkened for white text; Team 3 takes white text from 3:1 contrast, else dark, see sharePalette),
+// Team 5–8 the same scale on the team's secondary colour (only when it has one that isn't white / black / gray). Look options are saved in localStorage shareImage;
 // the viewer's own voter name (the Tool draft's flair + previous ballot) in shareMe.
+// Name, Show and Layout / size stay hidden (.share-adv) until the Customize button (open state saved as shareImage.more).
 // Movement follows the site's rule: a team missing from the compared ballot counts from #26 (NEW).
 // Copy link puts the ballot (or the Tool draft's 25 teams) and options in the URL hash
 // (#share&y=…); shareOpenFromHash() opens it on load.
@@ -6144,22 +6146,31 @@ const SHARE_FIRST_YEAR = 2025;
 const SHARE_SIZES = { portrait: [1080, 1350, "4:5"], square: [1080, 1080, "1:1"], story: [1080, 1920, "9:16"], wide: [1600, 900, "16:9"] };
 const SHARE_LIST_ONLY_SIZES = ["story", "wide"];   // 9:16 and 16:9 are List layout only
 const SHARE_LAYOUTS = [["grid", "Grid"], ["list", "List"]];
-const SHARE_THEMES = [["light", "Light"], ["gray", "Gray"], ["dark", "Dark"], ["team1", "Team 1"], ["team2", "Team 2"], ["team3", "Team 3"], ["team4", "Team 4"]];
+const SHARE_THEMES = [["light", "Light"], ["gray", "Gray"], ["dark", "Dark"], ["team1", "Team 1"], ["team2", "Team 2"], ["team3", "Team 3"], ["team4", "Team 4"],
+    ["team5", "Team 5"], ["team6", "Team 6"], ["team7", "Team 7"], ["team8", "Team 8"]];
+const SHARE_ALT_THEMES = ["team5", "team6", "team7", "team8"];   // secondary-colour scale (Team 1–4 on color.alt)
+// → [palette theme, colour] for a theme: Team 5–8 use Team 1–4 on the secondary scale, or the primary's if the team has none.
+function shareThemeColor(theme, teamColor) {
+    const i = SHARE_ALT_THEMES.indexOf(theme);
+    if (i < 0) return [theme, teamColor?.rgb ? teamColor : null];
+    return [`team${i + 1}`, teamColor?.alt || (teamColor?.rgb ? teamColor : null)];
+}
 const shareThemeKey = v => v === "team" ? "team4" : v;   // links / saved looks from before Team 1
-const SHARE_SHOW = [["rec", "Record"], ["conf", "Conference"], ["move", "Movement"], ["out", "Dropped teams"], ["tally", "Conference count"], ["brand", "Site name"]];
+const SHARE_SHOW = [["name", "Team name"], ["rec", "Record"], ["conf", "Conference"], ["move", "Movement"], ["out", "Dropped teams"], ["tally", "Conference count"], ["brand", "Site name"]];
 const SHARE_EXPORT_SCALE = 2;
 const SHARE_RADIUS = 56;
 const SHARE_SITE = "userpoll-landscape.com";
 const SHARE_FONT_URL = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600;700&display=swap";
 const SHARE_COND = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const SHARE_TEXT = 'Barlow, "Helvetica Neue", Arial, sans-serif';
-// Header (name) text colour; Primary / Secondary are the flair team's ESPN colours, Light logo the main
-// colour of its light logo (shareLogoColor); Default when missing.
-const SHARE_HEAD_COLORS = [["default", "Default"], ["white", "White"], ["black", "Black"], ["primary", "Primary"], ["secondary", "Secondary"], ["logo", "Light logo"]];
+// Header (name) text colour; Primary / Secondary are the flair team's colours; Default when missing.
+const SHARE_HEAD_COLORS = [["default", "Default"], ["white", "White"], ["black", "Black"], ["primary", "Primary"], ["secondary", "Secondary"]];
 // Flair logo variant: Auto follows the theme (sharePalette flairDark); Light / Dark force it.
 const SHARE_FLAIR_MODES = [["auto", "Auto flair"], ["light", "Light flair"], ["dark", "Dark flair"]];
+// Auto flair exceptions: team → themes where Auto uses the light flair even though the theme asks for dark.
+const SHARE_AUTO_LIGHT_FLAIR = { Virginia: ["team8"] };
 const SHARE_LOOK_DEFAULTS = { layout: "grid", theme: "light", size: "portrait", sub: true, flair: true, headColor: "default", flairMode: "auto",
-    show: { rec: true, conf: false, move: true, out: true, tally: false, brand: true } };
+    show: { name: true, rec: true, conf: false, move: true, out: true, tally: false, brand: true } };
 let _share = null;                 // the open window's state
 let _shareLast = null;             // {weekId, voter} last shared, for Shift+I
 let _shareRenderToken = 0;
@@ -6184,11 +6195,12 @@ function shareLoadLook() {
         headColor: pick(saved.headColor, SHARE_HEAD_COLORS, SHARE_LOOK_DEFAULTS.headColor),
         flairMode: pick(saved.flairMode, SHARE_FLAIR_MODES, SHARE_LOOK_DEFAULTS.flairMode),
         show: { ...SHARE_LOOK_DEFAULTS.show, ...(saved.show || {}) },
+        more: saved.more === true,
     };
 }
 function shareSaveLook() {
-    const { layout, theme, size, sub, flair, headColor, flairMode, show } = _share;
-    try { localStorage.setItem("shareImage", JSON.stringify({ layout, theme, size, sub, flair, headColor, flairMode, show })); } catch { }
+    const { layout, theme, size, sub, flair, headColor, flairMode, show, more } = _share;
+    try { localStorage.setItem("shareImage", JSON.stringify({ layout, theme, size, sub, flair, headColor, flairMode, show, more })); } catch { }
 }
 function shareMe() { try { return localStorage.getItem("shareMe") || ""; } catch { return ""; } }
 function setShareMe(v) { try { v ? localStorage.setItem("shareMe", v) : localStorage.removeItem("shareMe"); } catch { } }
@@ -6330,10 +6342,14 @@ function shareSetColor(team, c) {
     const primary = hex(c.color) ? `#${c.color}` : null;
     const secondary = offer(c.alt) ? `#${c.alt}` : offer(c.third) ? `#${c.third}` : null;
     const base = ok(c.color) ? c.color : ok(c.alt) ? c.alt : null;
-    if (!base) { if (primary || secondary) _shareColors[team] = { primary, secondary }; return; }
-    const n = parseInt(base, 16), rgb = [n >> 16, n >> 8 & 255, n & 255], l = shareLum(base), k = l > 110 ? 110 / l : 1;
-    const deepRgb = rgb.map(v => Math.round(v * k));
-    _shareColors[team] = { rgb, deepRgb, deep: `rgb(${deepRgb.join(",")})`, primary, secondary };
+    const scale = h => { const n = parseInt(h, 16), rgb = [n >> 16, n >> 8 & 255, n & 255], l = shareLum(h), k = l > 110 ? 110 / l : 1;
+        const deepRgb = rgb.map(v => Math.round(v * k));
+        return { rgb, deepRgb, deep: `rgb(${deepRgb.join(",")})` }; };
+    // Team 5–8 scale: the offered secondary, unless it's the colour Team 1–4 already use.
+    const altHex = secondary && secondary.slice(1).toLowerCase() !== (base || "").toLowerCase() ? secondary.slice(1) : null;
+    const alt = altHex ? scale(altHex) : null;
+    if (!base) { if (primary || secondary) _shareColors[team] = { primary, secondary, alt }; return; }
+    _shareColors[team] = { ...scale(base), primary, secondary, alt };
 }
 
 // Logo image for the canvas: cbb-logos file (dark variant if asked and present), else ESPN's.
@@ -6512,8 +6528,8 @@ function shareDraw(ctx, m, imgs) {
     const [W, H] = SHARE_SIZES[s.size];
     const sq = s.size === "square", wide = s.size === "wide", compact = sq || wide;
     const teamColor = m.flair ? _shareColors[m.flair] : null;
-    const P = sharePalette(s.theme, teamColor?.rgb ? teamColor : null);
-    const headInk = { white: "#ffffff", black: "#111111", primary: teamColor?.primary, secondary: teamColor?.secondary, logo: imgs.flairColor }[s.headColor] || null;
+    const P = sharePalette(...shareThemeColor(s.theme, teamColor));
+    const headInk = { white: "#ffffff", black: "#111111", primary: teamColor?.primary, secondary: teamColor?.secondary }[s.headColor] || null;
     // The subheading follows a chosen name colour, a little faded (the theme's mute otherwise).
     const subInk = headInk ? `rgba(${[1, 3, 5].map(i => parseInt(headInk.slice(i, i + 2), 16)).join(",")},${headInk === "#111111" ? 0.68 : 0.8})` : P.mute;
     ctx.save();
@@ -6597,14 +6613,16 @@ function shareDraw(ctx, m, imgs) {
             ctx.font = `800 ${rkS}px ${SHARE_COND}`;
             ctx.fillText(String(x.r), X + 12, Y + 6 + rkS * 0.6);
             shareDrawMove(ctx, shareMove(x, m, T), X + tw - 12, Y + 10 + mvS * 0.6, mvS);
-            const meta = shareMeta(x), metaH = meta ? mtS * 1.25 : 0, nmH = nmS * 1.1;
+            const meta = shareMeta(x), metaH = meta ? mtS * 1.25 : 0, showName = s.show.name, nmH = showName ? nmS * 1.1 : 0;
             const areaTop = Y + padT, areaH = th - padT - 10;
             const logoS = Math.max(0, Math.min(areaH - 8 - nmH - metaH, tw * 0.66));
             const y0 = areaTop + (areaH - (logoS + 8 + nmH + metaH)) / 2;
             shareDrawLogo(ctx, imgs.teams[i], X + (tw - logoS) / 2, y0, logoS, logoS);
             ctx.textAlign = "center"; ctx.fillStyle = T.ink;
-            ctx.font = `700 ${nmS}px ${SHARE_COND}`;
-            ctx.fillText(shareFit(ctx, shortTeamName(x.t), tw - 20), X + tw / 2, y0 + logoS + 8 + nmH / 2);
+            if (showName) {
+                ctx.font = `700 ${nmS}px ${SHARE_COND}`;
+                ctx.fillText(shareFit(ctx, shortTeamName(x.t), tw - 20), X + tw / 2, y0 + logoS + 8 + nmH / 2);
+            }
             if (meta) {
                 ctx.fillStyle = T.mute;
                 ctx.font = `500 ${mtS}px ${SHARE_TEXT}`;
@@ -6638,7 +6656,9 @@ function shareDraw(ctx, m, imgs) {
             ctx.textAlign = "left";
             ctx.font = `700 ${nmS}px ${SHARE_COND}`;
             ctx.fillStyle = P.ink;
-            if (wide || !meta) {
+            if (!s.show.name) {
+                if (meta) { ctx.font = `500 ${mtS}px ${SHARE_TEXT}`; ctx.fillStyle = P.mute; ctx.fillText(shareFit(ctx, meta, nMax), nx, yc + 1); }
+            } else if (wide || !meta) {
                 const name = shareTeamLabel(ctx, x.t, nMax);
                 ctx.fillText(name, nx, yc);
                 if (meta) {
@@ -6661,44 +6681,13 @@ async function shareImages(m) {
     // Same palette as shareDraw (team colour included), so Auto flair flips light → dark exactly
     // where the header ink flips black → white (Team 2 / Team 3 luminance threshold).
     const teamColor = m.flair ? _shareColors[m.flair] : null;
-    const P = sharePalette(_share.theme, teamColor?.rgb ? teamColor : null), fm = _share.flairMode;
+    const P = sharePalette(...shareThemeColor(_share.theme, teamColor)), fm = _share.flairMode;
     const [teams, flair] = await Promise.all([
         Promise.all(m.items.map(x => shareLogo(x.t, P.logoDark))),
-        m.flair ? shareLogo(m.flair, fm === "auto" ? P.flairDark : fm === "dark") : null,
+        m.flair ? shareLogo(m.flair, fm === "auto" ? P.flairDark && !SHARE_AUTO_LIGHT_FLAIR[m.flair]?.includes(_share.theme) : fm === "dark") : null,
     ]);
-    const flairColor = m.flair && _share.headColor === "logo" ? shareLogoColor(await shareLogo(m.flair, false)) : null;
-    return { teams, flair, flairColor };
+    return { teams, flair };
 }
-// Main colour of a logo as #rrggbb: the most common colour among opaque pixels, skipping near-white.
-// Prefers real colours (chroma ≥ 35% of the brightest channel) over grays / silvers, then near-black.
-// Cached on the image; null if the image can't be read (tainted canvas) or is empty.
-function shareLogoColor(img) {
-    if (!img || !img.naturalWidth) return null;
-    if ("_shareColor" in img) return img._shareColor;
-    let out = null;
-    try {
-        const n = 64, c = document.createElement("canvas");
-        c.width = c.height = n;
-        const ctx = c.getContext("2d", { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, n, n);
-        const d = ctx.getImageData(0, 0, n, n).data;
-        const tiers = [new Map(), new Map(), new Map()];   // colour, gray, near-black
-        for (let i = 0; i < d.length; i += 4) {
-            if (d[i + 3] < 200) continue;
-            const r = d[i], g = d[i + 1], b = d[i + 2];
-            if (Math.min(r, g, b) > 225) continue;
-            const key = (r >> 4) << 8 | (g >> 4) << 4 | b >> 4;
-            const mx = Math.max(r, g, b), map = tiers[mx < 40 ? 2 : mx - Math.min(r, g, b) < 0.35 * mx ? 1 : 0];
-            const e = map.get(key) || map.set(key, [0, 0, 0, 0]).get(key);
-            e[0] += r; e[1] += g; e[2] += b; e[3]++;
-        }
-        const best = [...(tiers.find(t => t.size) || []).values()].sort((a, b) => b[3] - a[3])[0];
-        if (best) out = "#" + best.slice(0, 3).map(v => Math.round(v / best[3]).toString(16).padStart(2, "0")).join("");
-    } catch { }
-    img._shareColor = out;
-    return out;
-}
-
 function shareTextBallot(m) {
     const lines = [`**${m.name}: ${m.sub}**`, ""];
     m.items.forEach(x => {
@@ -6723,12 +6712,13 @@ function shareFileName(m) {
 function shareOptionsHtml() {
     const seg = (k, list) => `<div class="share-seg" data-k="${k}">${list.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join("")}</div>`;
     return `
+    <button type="button" id="share-more-btn" class="settings-item share-more-btn" aria-controls="share-opts">Customize</button>
     <div class="share-group"><h3 class="settings-group">Ballot</h3>
       ${seg("src", [["ballot", "Ballot"], ["tool", "UserRank"]])}
       <div class="share-row"><select id="share-voter" class="settings-select" aria-label="Voter"></select><select id="share-week" class="settings-select" aria-label="Week"></select></div>
       <div class="share-hint" id="share-tool-hint">Your UserRank order. Pick your voter name for the flair and previous ballot.</div>
     </div>
-    <div class="share-group"><h3 class="settings-group">Name</h3>
+    <div class="share-group share-adv"><h3 class="settings-group">Name</h3>
       ${seg("nameMode", [["voter", "Voter Name"], ["custom", "Other"]])}
       <form class="input-form"><input type="text" id="share-custom" class="share-input" maxlength="28" placeholder="Name to show" aria-label="Name to show"></form>
       <label class="share-ck"><input type="checkbox" data-o="sub"> Subheading</label>
@@ -6741,14 +6731,15 @@ function shareOptionsHtml() {
       <select id="share-cmp" class="settings-select"></select>
       <div class="share-row" id="share-cmp-other"><select id="share-cmp-voter" class="settings-select" aria-label="Compare voter"></select><select id="share-cmp-week" class="settings-select" aria-label="Compare week"></select></div>
     </div>
-    <div class="share-group"><h3 class="settings-group">Show</h3>
+    <div class="share-group share-adv"><h3 class="settings-group">Show</h3>
       ${SHARE_SHOW.map(([k, l]) => `<label class="share-ck"><input type="checkbox" data-s="${k}"> ${l}</label>`).join("")}
     </div>
     <div class="share-group"><h3 class="settings-group">Look</h3>
-      ${seg("layout", SHARE_LAYOUTS)}
+      <div class="share-adv">${seg("layout", SHARE_LAYOUTS)}</div>
       ${seg("theme", SHARE_THEMES.filter(([k]) => !k.startsWith("team")))}
-      ${seg("theme", SHARE_THEMES.filter(([k]) => k.startsWith("team")))}
-      ${seg("size", Object.entries(SHARE_SIZES).map(([k, v]) => [k, v[2]]))}
+      ${seg("theme", SHARE_THEMES.filter(([k]) => k.startsWith("team") && !SHARE_ALT_THEMES.includes(k)))}
+      <div id="share-alt-themes">${seg("theme", SHARE_THEMES.filter(([k]) => SHARE_ALT_THEMES.includes(k)))}</div>
+      <div class="share-adv">${seg("size", Object.entries(SHARE_SIZES).map(([k, v]) => [k, v[2]]))}</div>
     </div>
     <div class="share-actions">
       <button type="button" class="settings-item" data-act="png">Save PNG</button>
@@ -6776,6 +6767,10 @@ function shareSyncOptions() {
     const flairColors = s.model?.flair ? _shareColors[s.model.flair] : null;
     $("share-head-color").querySelectorAll("option").forEach(o => {
         if (o.value === "primary" || o.value === "secondary") o.disabled = !flairColors?.[o.value]; });
+    $("share-alt-themes").hidden = !flairColors?.alt;
+    opts.classList.toggle("share-more", s.more);
+    $("share-more-btn").classList.toggle("active", s.more);
+    $("share-more-btn").setAttribute("aria-expanded", s.more);
     $("share-custom").hidden = s.nameMode !== "custom";
     $("share-title-input").hidden = !s.sub;
     const tabs = shareSeasonTabs(s.season);
@@ -6849,7 +6844,8 @@ function shareLink() {
     if (s.src === "tool") { p.set("tool", s.tool.map(x => x.team).join(",")); if (s.me) p.set("v", s.me); }
     else { p.set("w", shareTab(s.weekId).dataset.weeknum); p.set("v", s.voter); }
     p.set("l", s.layout); p.set("th", s.theme); p.set("sz", s.size);
-    p.set("s", SHARE_SHOW.filter(([k]) => s.show[k]).map(([k]) => k).join("."));
+    p.set("s", SHARE_SHOW.filter(([k]) => k !== "name" && s.show[k]).map(([k]) => k).join("."));
+    if (!s.show.name) p.set("tn", "0");
     if (!s.sub) p.set("sub", "0");
     if (!s.flair) p.set("fl", "0");
     if (s.headColor !== "default") p.set("hc", s.headColor);
@@ -6958,7 +6954,8 @@ async function shareOpenFromHash() {
     const season = p.get("y");
     if (!season) return;
     await loadYear(season);
-    const show = p.has("s") ? Object.fromEntries(SHARE_SHOW.map(([k]) => [k, p.get("s").split(".").includes(k)])) : undefined;
+    // Team names have their own param (tn=0 hides them), so links from before the toggle keep them.
+    const show = p.has("s") ? { ...Object.fromEntries(SHARE_SHOW.map(([k]) => [k, p.get("s").split(".").includes(k)])), name: p.get("tn") !== "0" } : undefined;
     const look = {};
     if (SHARE_LAYOUTS.some(([k]) => k === p.get("l"))) look.layout = p.get("l");
     const th = shareThemeKey(p.get("th"));
@@ -7004,6 +7001,7 @@ async function shareOpenFromHash() {
             shareRender();
             return;
         }
+        if (e.target.closest("#share-more-btn")) { s.more = !s.more; shareSaveLook(); shareSyncOptions(); return; }
         const act = e.target.closest("[data-act]");
         if (act) shareAction(act.dataset.act);
     });
