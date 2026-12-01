@@ -7923,7 +7923,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
     const views = [["week", "Userpoll"], ["all", "Conferences"], ...(hasPicker ? [["picker", "Tool"]] : [])];
     const switcher = `<span class="records-switch">${views.map(([k, l]) =>
         `<span class="records-view${_recordsView === k ? " active" : ""}" data-view="${k}">${l}</span>`).join("")}</span>`;
-    // Picker adds a small "Score BPI Record Quad" switch (what the Last 7 Games chips show, pickerShowMode()).
+    // Picker adds a small "Score BPI Record Quad" switch (what the Recent Games chips show, pickerShowMode()).
     const showSwitch = _recordsView === "picker"
         ? `<span class="records-switch tp-show-switch">${PICKER_SHOW.map(([k, l]) =>
             `<span class="records-view${pickerShowMode() === k ? " active" : ""}" data-show="${k}">${l}</span>`).join("")}</span>`
@@ -8439,11 +8439,11 @@ function initRecordsConfDropdown(table, onPick) {
 // Last PICKER_GAMES games (wins and losses): quads-YEAR.json's completed games plus the ESPN scoreboard since that
 // snapshot (pickerFetchRecent()), as Week Stats Games chips. With more games than fit, trimPickerGames() drops
 // non-D1 wins, then Q4 wins, then Q3 wins (oldest first in each), then the oldest games left.
-const PICKER_GAMES = 7;
+const PICKER_GAMES = 5;
 const PICKER_SEARCH_MAX = 8;    // search results shown at once
 let _pickerSearchRefocus = false, _pickerSearchText = "";   // search focus + text to restore after a re-render
 const _pickerRecent = {};   // season → {espnId: [game]} finished since the quads snapshot
-// What the Last 7 Games chips show after the opponent logo (small title switch "Score BPI Record Quad"):
+// What the Recent Games chips show after the opponent logo (small title switch "Score BPI Record Quad"):
 // the game score, the opponent's current BPI rating, the opponent's current W-L, or the game's quadrant.
 // Saved per viewer in localStorage pickerShow.
 const PICKER_SHOW = [["score", "Score"], ["bpi", "BPI"], ["record", "Record"], ["quad", "Quad"]];
@@ -8570,21 +8570,24 @@ function trimPickerGames(games) {
     return games.filter(g => !drop.has(g));
 }
 
+// Fixed column widths (CSS table-layout: fixed, total = the table's 884px width in style.css), sized
+// for the widest content (8 pips + "+N", "12-10", 17-char names; longer names wrap), so the window
+// doesn't change width as teams are added or searched. Recent Games: PICKER_GAMES (5) × 60px chips + 4 × 4px gaps + padding.
 function buildPickerTableHtml(season, data, error) {
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const qd = _quadsData[season];
     const COLS = 14;
     const quadTip = qd?.source === "net" ? "Quadrant record" : "Quadrant record (BPI, unofficial)";
     const head = `<colgroup>
-        <col style="width:28px"><col style="width:26px"><col>
-        <col style="width:44px"><col style="width:40px"><col style="width:46px">
-        ${"<col style=\"width:34px\">".repeat(4)}<col style="width:30px"><col style="width:76px"><col><col style="width:26px">
+        <col style="width:26px"><col style="width:28px"><col style="width:108px">
+        <col style="width:40px"><col style="width:34px"><col style="width:40px">
+        ${"<col style=\"width:38px\">".repeat(4)}<col style="width:52px"><col style="width:52px"><col style="width:328px"><col style="width:24px">
     </colgroup><thead><tr>
         <th>#</th><th></th><th class="team-col">Team</th><th>W-L</th>
         <th title="Strength of Record rank">SOR</th>
         <th title="Pts above avg D1 team per 70 poss.">BPI</th>
         ${[1, 2, 3, 4].map(q => `<th class="records-quad-col${q === 1 ? " records-q1-col" : ""}${q === 4 ? " records-q4-col" : ""}" title="${quadTip}">Q${q}</th>`).join("")}${resumeMarkHeads()}
-        <th class="records-opps-col tp-wins-col">Last ${PICKER_GAMES} Games</th><th></th>
+        <th class="records-opps-col tp-wins-col">Recent Games</th><th></th>
     </tr></thead>`;
     const msg = text => `${head}<tbody><tr><td colspan="${COLS}" class="records-msg">${text}</td></tr></tbody>`;
     if (!data) return msg(error ? `Couldn't load records from ESPN (${esc(error)}). <span class="records-retry">Retry</span>` : "Loading");

@@ -863,12 +863,14 @@ kbd {
     padding: 20px 16px 16px;
 }
 /* Records › Tool: shorter window, so there's backdrop above and below to click out on. One width
-   (the table's min-width covers a full list; the scrollbar's space is always kept), and tall enough
+   (fixed column widths, buildPickerTableHtml(); the scrollbar's space is always kept), and tall enough
    for all PICKER_SEARCH_MAX search results below the box; it grows taller as teams are added. */
 #season-stats-box:has(#season-stats-table.season-teampicker) {
     max-height: 75vh; min-height: min(380px, 75vh); scrollbar-gutter: stable; box-sizing: border-box;
 }
-#season-stats-table.season-teampicker { min-width: 1100px; }
+#season-stats-table.season-teampicker { table-layout: fixed; width: 884px; }
+#season-stats-table.season-teampicker > thead > tr > th,
+#season-stats-table.season-teampicker > tbody > tr > td { padding-left: 4px; padding-right: 4px; }
 #season-stats-box h2 {
     margin: 0 0 12px;
     font-size: 1.1rem;
@@ -914,7 +916,7 @@ kbd {
 .records-view:first-child { margin-left: 0; }
 .records-view.active { opacity: 1; cursor: default; }
 .records-view:not(.active):hover { opacity: 0.65; }
-/* Picker: "Score BPI Record" after the view switch (what the Last 7 Games chips show); submenu size, like .week-chart-switch */
+/* Picker: "Score BPI Record" after the view switch (what the Recent Games chips show); submenu size, like .week-chart-switch */
 .tp-show-switch { margin-left: 0.55em; font-size: 14px; }
 .records-note { font-size: 11px; opacity: 0.6; }
 #season-stats-title:has(.records-title-note) { display: flex; align-items: baseline; gap: 16px; }
@@ -1088,15 +1090,15 @@ kbd {
 #season-stats-table.season-teampicker > tbody > tr.tp-settling + tr.records-games-row { position: relative; z-index: 2; }
 /* The dragged row's only styling: a flat light-yellow highlight, the same on striped and plain rows */
 #season-stats-table.season-teampicker > tbody > tr.tp-row.tp-dragging.tp-dragging > td { background: var(--color-bg-drag); box-shadow: none; }
-/* Last 7 Games: Week Stats Games chips, one line per row so rows keep the same height while dragging */
-#season-stats-table.season-teampicker > thead > tr > th.tp-wins-col { text-align: left; padding-left: 10px; }
-#season-stats-table.season-teampicker > tbody > tr > td.tp-wins { text-align: left; white-space: nowrap; font-size: 11px; line-height: 1.3; padding: 2px 6px 2px 10px; }
-#season-stats-table.season-teampicker .ws-res-list { display: flex; flex-wrap: nowrap; gap: 3px 6px; }
-#season-stats-table.season-teampicker .ws-opp { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; flex: 0 0 64px; width: 64px; min-width: 0; }
+/* Recent Games: Week Stats Games chips, one line per row so rows keep the same height while dragging */
+#season-stats-table.season-teampicker > thead > tr > th.tp-wins-col { text-align: left; padding-left: 8px; }
+#season-stats-table.season-teampicker > tbody > tr > td.tp-wins { text-align: left; white-space: nowrap; font-size: 11px; line-height: 1.3; padding: 2px 4px 2px 8px; }
+#season-stats-table.season-teampicker .ws-res-list { display: flex; flex-wrap: nowrap; gap: 3px 4px; }
+#season-stats-table.season-teampicker .ws-opp { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; flex: 0 0 60px; width: 60px; min-width: 0; }
 #season-stats-table.season-teampicker .ws-opp.ws-win .ws-opp-score { color: var(--color-win); }
 #season-stats-table.season-teampicker .ws-opp.ws-loss .ws-opp-score { color: var(--color-loss); }
 #season-stats-table.season-teampicker .ws-opp-score { margin-left: 1px; font-variant-numeric: tabular-nums; }
-#season-stats-table.season-teampicker .ws-opp-site { opacity: 0.55; min-width: 13px; text-align: right; }
+#season-stats-table.season-teampicker .ws-opp-site { opacity: 0.55; min-width: 12px; text-align: right; }
 #season-stats-table.season-teampicker img.records-opp-logo[data-team] { cursor: pointer; }
 /* Tool: remove button at the end of each row */
 #season-stats-table.season-teampicker > tbody > tr > td.tp-remove-cell { padding: 0 4px 0 0; text-align: center; }
@@ -10104,7 +10106,7 @@ close();
 if(!o.classList.contains("active"))onPick(o.dataset.conf);
 });
 }
-const PICKER_GAMES=7;
+const PICKER_GAMES=5;
 const PICKER_SEARCH_MAX=8;
 let _pickerSearchRefocus=false,_pickerSearchText="";
 const _pickerRecent={};
@@ -10215,15 +10217,15 @@ const qd=_quadsData[season];
 const COLS=14;
 const quadTip=qd?.source==="net"?"Quadrant record":"Quadrant record (BPI, unofficial)";
 const head=`<colgroup>
-        <col style="width:28px"><col style="width:26px"><col>
-        <col style="width:44px"><col style="width:40px"><col style="width:46px">
-        ${"<col style=\"width:34px\">".repeat(4)}<col style="width:30px"><col style="width:76px"><col><col style="width:26px">
+        <col style="width:26px"><col style="width:28px"><col style="width:108px">
+        <col style="width:40px"><col style="width:34px"><col style="width:40px">
+        ${"<col style=\"width:38px\">".repeat(4)}<col style="width:52px"><col style="width:52px"><col style="width:328px"><col style="width:24px">
     </colgroup><thead><tr>
         <th>#</th><th></th><th class="team-col">Team</th><th>W-L</th>
         <th title="Strength of Record rank">SOR</th>
         <th title="Pts above avg D1 team per 70 poss.">BPI</th>
         ${[1,2,3,4].map(q=>`<th class="records-quad-col${q===1?" records-q1-col":""}${q===4?" records-q4-col":""}" title="${quadTip}">Q${q}</th>`).join("")}${resumeMarkHeads()}
-        <th class="records-opps-col tp-wins-col">Last ${PICKER_GAMES} Games</th><th></th>
+        <th class="records-opps-col tp-wins-col">Recent Games</th><th></th>
     </tr></thead>`;
 const msg=text=>`${head}<tbody><tr><td colspan="${COLS}" class="records-msg">${text}</td></tr></tbody>`;
 if(!data)return msg(error?`Couldn't load records from ESPN (${esc(error)}). <span class="records-retry">Retry</span>`:"Loading");
