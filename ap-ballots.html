@@ -1026,6 +1026,7 @@ kbd {
     background: var(--color-bg-modal); box-shadow: var(--shadow-popover);
 }
 .records-conf-list[hidden] { display: none; }
+.app-menu-item[hidden] { display: none; }
 .records-conf-opt {
     display: block; width: 100%; font: inherit; font-size: var(--text-sm); text-align: left; white-space: nowrap;
     height: 24px; padding: 0 8px; border: none; border-radius: 3px; background: none; color: var(--color-heading); cursor: pointer;
@@ -1848,18 +1849,19 @@ body.data-ballot-dragging, body.data-ballot-dragging * { cursor: grabbing !impor
 .window:has(> .window-close) .window-title,
 .window:has(> .window-close) #conference-header { padding-right: 34px; }
 /* The ✕: a zero-height float (margin box height 0) so it takes no space from the content,
-   sticky so it stays reachable while the window scrolls. */
+   sticky so it stays reachable while the window scrolls. Sticky offsets count from the
+   box's padding edge, so top: 0 lines it up with the title's 28px line. */
 .window-close {
     float: right;
     position: sticky;
-    top: 8px;
+    top: 0;
     z-index: 6;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 28px;
     height: 28px;
-    margin: -8px -10px -20px 0;
+    margin: 0 -10px -28px 0;
     padding: 0;
     border: 0;
     border-radius: var(--radius-item);
@@ -1871,7 +1873,7 @@ body.data-ballot-dragging, body.data-ballot-dragging * { cursor: grabbing !impor
 .window-close:hover { background: var(--color-hover); color: var(--color-ink); }
 .window-close svg { display: block; }
 /* Heatmap's box is a flex column that doesn't scroll itself */
-#heatmap-box > .window-close { position: absolute; top: 12px; right: 12px; margin: 0; }
+#heatmap-box > .window-close { position: absolute; top: 18px; right: 12px; margin: 0; }
 
 /* ─── Command palette (#command-modal; COMMANDS in script.js) ─── */
 #command-modal { align-items: flex-start; padding-top: 14vh; }
@@ -2251,7 +2253,6 @@ body.dark {
 .share-hint { font-size: var(--text-xs); color: var(--color-section-title); margin-bottom: 4px; }
 .share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 10px; }
 .share-actions .settings-item { text-align: center; }
-.share-actions .share-primary, .share-actions .share-primary:hover { background: var(--color-bg-tab-active); color: var(--color-tab-active); border-color: var(--color-border-tab-act); }
 #share-status { font-size: var(--text-xs); color: var(--color-section-title); min-height: 15px; margin-top: 6px; }
 @media (hover: none) { .share-input, #share-opts .settings-select { font-size: 16px; } }
 @media (max-width: 640px) {
@@ -2411,7 +2412,7 @@ body.dark {
   </div>
 </div>
 
-<div id='app-menu' role='menu' aria-label='Menu' tabindex='-1'><div class='app-menu-section'>Table</div><button type='button' class='app-menu-item' role='menuitem' data-action='sortMenu' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Sort</span><span class='ami-value' data-value='sortMenu'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='filter' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Filter</span><span class='ami-value' data-value='filter'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><div class='app-menu-section'>Show</div><button type='button' class='app-menu-item' role='menuitem' data-action='rankings' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Rankings</span><span class='ami-value' data-value='rankings'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='expandDeltas' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Values</span><span class='ami-value' data-value='expandDeltas'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitemcheckbox' data-action='toggleOutliers' aria-checked='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Outliers</span><span class='ami-hint'>⇧O</span></button><div class='app-menu-section'>Stats</div><button type='button' class='app-menu-item' role='menuitem' data-action='dotPlot'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Week</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='yearlyStats'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Records</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='results'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Results</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='voters'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Voters<span class='ami-badge'>beta</span></span><span class='ami-hint'>⇧W</span></button><div class='app-menu-sep'></div><button type='button' class='app-menu-item' role='menuitem' data-action='palette'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Search…</span><span class='ami-hint'>⌘K</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='settings'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Settings…</span></button><div class='app-menu-sep'></div><p class='app-menu-credits'>Poll results from <a href='https://www.cbbpoll.net' target='_blank' rel='noopener'>cbbpoll.net</a>. Thank you to the mods and voters of the r/CollegeBasketball Userpoll.</p></div>
+<div id='app-menu' role='menu' aria-label='Menu' tabindex='-1'><div class='app-menu-section'>Table</div><button type='button' class='app-menu-item' role='menuitem' data-action='sortMenu' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Sort</span><span class='ami-value' data-value='sortMenu'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='filter' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Filter</span><span class='ami-value' data-value='filter'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><div class='app-menu-section'>Show</div><button type='button' class='app-menu-item' role='menuitem' data-action='rankings' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Rankings</span><span class='ami-value' data-value='rankings'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='expandDeltas' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Values</span><span class='ami-value' data-value='expandDeltas'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitemcheckbox' data-action='toggleOutliers' aria-checked='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Outliers</span><span class='ami-hint'>⇧O</span></button><div class='app-menu-section'>Stats</div><button type='button' class='app-menu-item' role='menuitem' data-action='dotPlot'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Week</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='yearlyStats'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Team Stats</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='userRank'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>UserRank</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='results'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Results</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='voters'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Voters<span class='ami-badge'>beta</span></span><span class='ami-hint'>⇧W</span></button><div class='app-menu-sep'></div><button type='button' class='app-menu-item' role='menuitem' data-action='palette'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Search…</span><span class='ami-hint'>⌘K</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='settings'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Settings…</span></button><div class='app-menu-sep'></div><p class='app-menu-credits'>Poll results from <a href='https://www.cbbpoll.net' target='_blank' rel='noopener'>cbbpoll.net</a>. Thank you to the mods and voters of the r/CollegeBasketball Userpoll.</p></div>
 
 <div id="pin-modal" class="window-modal">
   <div id="pin-box" class="window">
@@ -3879,6 +3880,8 @@ val("filter",{exclude:"Exclude outliers",only:"Only outliers",veterans:"Only vet
 val("rankings",_shownRankings.size?`${_shownRankings.size} shown`:"None");
 val("expandDeltas",{move:"Movement",cons:"vs Consensus"}[deltaMode]||"Off");
 menu.querySelector("[data-action='toggleOutliers']")?.setAttribute("aria-checked",_outliersMode?"true":"false");
+const ur=menu.querySelector("[data-action='userRank']");
+if(ur)ur.hidden=!pickerAvailable(_apCurrentYear!==null?_apCurrentYear:document.querySelector(".week-tab.active")?.dataset.year);
 menu.querySelectorAll("[aria-haspopup='menu']").forEach(el=>{
 el.setAttribute("aria-expanded",_openPopover?.id===APP_MENU_FLYOUTS[el.dataset.action]?"true":"false");
 });
@@ -3992,6 +3995,9 @@ const weekId=_apCurrentYear!==null
 switch(action){
 case "yearlyStats":
 showSeasonStatsModal();
+break;
+case "userRank":
+showSeasonStatsModal("userrank");
 break;
 case "dotPlot":
 if(weekId)showWeekHighLowChart(weekId,"dots");
@@ -8383,15 +8389,15 @@ return lines.join("\n");
 function shareFileName(m){
 const slug=m.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"ballot";
 const wk=(m.weekLabel.match(/\d+/)||["0"])[0].padStart(2,"0");
-return `cbb-poll-${m.season}-week${wk}-${_share.src==="tool"?"draft-":""}${slug}.png`;
+return `cbb-poll-${m.season}-week${wk}-${_share.src==="tool"?"userrank-":""}${slug}.png`;
 }
 function shareOptionsHtml(){
 const seg=(k,list)=>`<div class="share-seg" data-k="${k}">${list.map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join("")}</div>`;
 return `
     <div class="share-group"><h3 class="settings-group">Ballot</h3>
-      ${seg("src",[["ballot","Ballot"],["tool","Draft"]])}
+      ${seg("src",[["ballot","Ballot"],["tool","UserRank"]])}
       <div class="share-row"><select id="share-voter" class="settings-select" aria-label="Voter"></select><select id="share-week" class="settings-select" aria-label="Week"></select></div>
-      <div class="share-hint" id="share-tool-hint">Your Records › UserRank order. Pick your voter name for the flair and previous ballot.</div>
+      <div class="share-hint" id="share-tool-hint">Your UserRank order. Pick your voter name for the flair and previous ballot.</div>
     </div>
     <div class="share-group"><h3 class="settings-group">Name</h3>
       ${seg("nameMode",[["voter","Voter Name"],["custom","Other"]])}
@@ -8413,7 +8419,7 @@ return `
       ${seg("size",Object.entries(SHARE_SIZES).map(([k,v])=>[k,v[2]]))}
     </div>
     <div class="share-actions">
-      <button type="button" class="settings-item share-primary" data-act="png">Save PNG</button>
+      <button type="button" class="settings-item" data-act="png">Save PNG</button>
       <button type="button" class="settings-item" data-act="copy">Copy image</button>
       <button type="button" class="settings-item" data-act="text">Copy as text</button>
       <button type="button" class="settings-item" data-act="link">Copy link</button>
@@ -8832,7 +8838,8 @@ const isApMode=_apCurrentYear!==null;
 const allTabs=isApMode?getSortedApTabs():getSortedTabs();
 const yearTabs=allTabs.filter(t=>t.dataset.year===currentYear).reverse();
 if(yearTabs.length===0)return;
-if(mode==="records"){
+if(mode==="records"||mode==="userrank"){
+_recordsView=mode==="userrank"?"picker":"all";
 showSeasonRecords(currentYear,isApMode,activeTab);
 return;
 }
@@ -9437,18 +9444,10 @@ function showSeasonRecords(currentYear,isApMode,activeTab){
 const modal=document.getElementById("season-stats-modal");
 const title=document.getElementById("season-stats-title");
 const table=document.getElementById("season-stats-table");
-const hasPicker=pickerAvailable(currentYear);
-if(_recordsView!=="picker"||!hasPicker)_recordsView="all";
-const views=[["all","Team Stats"],...(hasPicker?[["picker","UserRank"]]:[])];
-const switcher=`<span class="records-switch">${views.map(([k,l])=>
-`<span class="records-view${_recordsView===k?" active":""}" data-view="${k}">${l}</span>`).join("")}</span>`;
-title.innerHTML=`<span class="records-title-main">${currentYear}${isApMode?" AP":""} Records — ${switcher}</span>`
+if(_recordsView!=="picker"||!pickerAvailable(currentYear))_recordsView="all";
+const viewLabel=_recordsView==="picker"?"UserRank":"Team Stats";
+title.innerHTML=`<span class="records-title-main">${currentYear}${isApMode?" AP":""} ${viewLabel}</span>`
 + `<span class="records-note records-title-note"></span>`;
-title.querySelectorAll(".records-view[data-view]").forEach(el=>el.addEventListener("click",()=>{
-if(el.classList.contains("active"))return;
-_recordsView=el.dataset.view;
-showSeasonRecords(currentYear,isApMode,activeTab);
-}));
 table.classList.remove("season-voters","season-mmp12","season-vp");
 table.classList.add("season-records");
 const weekId=isApMode&&_apCurrentWeekNum!==null
@@ -11331,7 +11330,7 @@ const ssm=document.getElementById("season-stats-modal");
 if(ssm.classList.contains("open")){
 const table=document.getElementById("season-stats-table");
 if(table.classList.contains("season-mmp12"))showMmP12Report();
-else if(table.classList.contains("season-records"))showSeasonStatsModal("records");
+else if(table.classList.contains("season-records"))showSeasonStatsModal(_recordsView==="picker"?"userrank":"records");
 }
 }
 function navigateWeek(dir){
@@ -11810,8 +11809,11 @@ const _bodyHas=c=>document.body.classList.contains(c);
 const COMMANDS=[
 {id:"week",label:"Week stats",group:"Views",aliases:"chart dots range spread outlook",
 run:()=>handlePickerAction("dotPlot")},
-{id:"records",label:"Records",group:"Views",aliases:"season team stats standings userrank",
+{id:"records",label:"Team Stats",group:"Views",aliases:"records season standings",
 run:()=>handlePickerAction("yearlyStats")},
+{id:"userrank",label:"UserRank",group:"Views",aliases:"picker tool draft ballot builder",
+when:()=>pickerAvailable(_apCurrentYear!==null?_apCurrentYear:document.querySelector(".week-tab.active")?.dataset.year),
+run:()=>handlePickerAction("userRank")},
 {id:"results",label:"Results",group:"Views",aliases:"history overall poll",
 run:()=>handlePickerAction("results")},
 {id:"voters",label:"Voters",group:"Views",keys:"Shift+W",aliases:"beta leaderboard",

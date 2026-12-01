@@ -1264,6 +1264,8 @@ function syncAppMenu() {
     val("rankings", _shownRankings.size ? `${_shownRankings.size} shown` : "None");
     val("expandDeltas", { move: "Movement", cons: "vs Consensus" }[deltaMode] || "Off");
     menu.querySelector("[data-action='toggleOutliers']")?.setAttribute("aria-checked", _outliersMode ? "true" : "false");
+    const ur = menu.querySelector("[data-action='userRank']");
+    if (ur) ur.hidden = !pickerAvailable(_apCurrentYear !== null ? _apCurrentYear : document.querySelector(".week-tab.active")?.dataset.year);
     menu.querySelectorAll("[aria-haspopup='menu']").forEach(el => {
         el.setAttribute("aria-expanded", _openPopover?.id === APP_MENU_FLYOUTS[el.dataset.action] ? "true" : "false");
     });
@@ -1387,6 +1389,9 @@ function handlePickerAction(action) {
     switch (action) {
         case "yearlyStats":
             showSeasonStatsModal();
+            break;
+        case "userRank":
+            showSeasonStatsModal("userrank");
             break;
         case "dotPlot":
             if (weekId) showWeekHighLowChart(weekId, "dots");
@@ -6123,7 +6128,7 @@ function loadHtml2canvas() {
 
 // ─── Share image ────────────────────────────────────────────
 // A Top 25 drawn as a PNG to save, copy or link (#share-modal). Opened from the voter menu's
-// Share image (that ballot), Records › Tool's "Share" link (the viewer's draft) or Shift+I.
+// Share image (that ballot), UserRank's "Share" link (the viewer's draft) or Shift+I.
 // Userpoll seasons ≥ SHARE_FIRST_YEAR only; not in AP mode or on ap-ballots.html.
 // Source: a published ballot (any voter / week of the season) or the Tool draft (pickerTop25(),
 // current season only). Drawn with Canvas 2D, not html2canvas (fixed layouts, same in every
@@ -6241,7 +6246,7 @@ function pickerOrder(season, cands) {
     const byKey = new Map(cands.map(c => [c.key, c]));
     return [...new Set(pickerSavedOrder(season))].filter(k => byKey.has(k));
 }
-// The Tool draft's top 25 (same order as Records › Tool): [{team, rec}].
+// The Tool draft's top 25 (same order as UserRank): [{team, rec}].
 async function pickerTop25(season) {
     const [records] = await Promise.all([fetchSeasonRecords(season), fetchQuads(season)]);
     const cands = pickerCandidates(season, records);
@@ -6638,7 +6643,7 @@ function shareTextBallot(m) {
 function shareFileName(m) {
     const slug = m.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ballot";
     const wk = (m.weekLabel.match(/\d+/) || ["0"])[0].padStart(2, "0");
-    return `cbb-poll-${m.season}-week${wk}-${_share.src === "tool" ? "draft-" : ""}${slug}.png`;
+    return `cbb-poll-${m.season}-week${wk}-${_share.src === "tool" ? "userrank-" : ""}${slug}.png`;
 }
 
 // ── Window ──
@@ -6646,9 +6651,9 @@ function shareOptionsHtml() {
     const seg = (k, list) => `<div class="share-seg" data-k="${k}">${list.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join("")}</div>`;
     return `
     <div class="share-group"><h3 class="settings-group">Ballot</h3>
-      ${seg("src", [["ballot", "Ballot"], ["tool", "Draft"]])}
+      ${seg("src", [["ballot", "Ballot"], ["tool", "UserRank"]])}
       <div class="share-row"><select id="share-voter" class="settings-select" aria-label="Voter"></select><select id="share-week" class="settings-select" aria-label="Week"></select></div>
-      <div class="share-hint" id="share-tool-hint">Your Records › UserRank order. Pick your voter name for the flair and previous ballot.</div>
+      <div class="share-hint" id="share-tool-hint">Your UserRank order. Pick your voter name for the flair and previous ballot.</div>
     </div>
     <div class="share-group"><h3 class="settings-group">Name</h3>
       ${seg("nameMode", [["voter", "Voter Name"], ["custom", "Other"]])}
@@ -6670,7 +6675,7 @@ function shareOptionsHtml() {
       ${seg("size", Object.entries(SHARE_SIZES).map(([k, v]) => [k, v[2]]))}
     </div>
     <div class="share-actions">
-      <button type="button" class="settings-item share-primary" data-act="png">Save PNG</button>
+      <button type="button" class="settings-item" data-act="png">Save PNG</button>
       <button type="button" class="settings-item" data-act="copy">Copy image</button>
       <button type="button" class="settings-item" data-act="text">Copy as text</button>
       <button type="button" class="settings-item" data-act="link">Copy link</button>
@@ -7135,8 +7140,8 @@ function applyDeltaToRow(row, weekId, deltaData, allTabsSorted) {
     });
 }
 
-// Default is Records. The Stats tab (per-team season table) is kept but nothing opens it:
-// its title tab is hidden and every entry point uses the default; call with "stats" to reach it.
+// Default is Team Stats ("records"); "userrank" opens UserRank (Menu › UserRank). The Stats tab
+// (per-team season table) is kept but nothing opens it: call with "stats" to reach it.
 function showSeasonStatsModal(mode = "records") {
     const activeTab = document.querySelector(".week-tab.active");
     if (!activeTab) return;
@@ -7147,7 +7152,8 @@ function showSeasonStatsModal(mode = "records") {
     const yearTabs = allTabs.filter(t => t.dataset.year === currentYear).reverse();
     if (yearTabs.length === 0) return;
 
-    if (mode === "records") {
+    if (mode === "records" || mode === "userrank") {
+        _recordsView = mode === "userrank" ? "picker" : "all";
         showSeasonRecords(currentYear, isApMode, activeTab);
         return;
     }
@@ -7905,7 +7911,7 @@ const resumeMarkHeads = () => `<th class="records-bestw-col" title="${WIN_TIP}">
 // or one conference (ours for 2025+, ESPN's before); "picker" (tab "UserRank"). Clicking a team
 // row expands its game list (fetchTeamSchedule); expanded teams are remembered in
 // _recordsExpanded across re-renders.
-let _recordsView = "all";  // "all" | "picker"
+let _recordsView = "all";  // "all" (Team Stats) | "picker" (UserRank); set by showSeasonStatsModal()
 // Team Stats dropdown: the conference picked; null / "" (or a name the season doesn't have)
 // means the default "Week WW Userpoll Votes" list.
 let _recordsConf = null;
@@ -7916,20 +7922,12 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
     const modal = document.getElementById("season-stats-modal");
     const title = document.getElementById("season-stats-title");
     const table = document.getElementById("season-stats-table");
-    // Title: "YYYY Records — Team Stats UserRank", the switch styled like the Week window's tabs.
-    // Picker only where it has its data (pickerAvailable()).
-    const hasPicker = pickerAvailable(currentYear);
-    if (_recordsView !== "picker" || !hasPicker) _recordsView = "all";
-    const views = [["all", "Team Stats"], ...(hasPicker ? [["picker", "UserRank"]] : [])];
-    const switcher = `<span class="records-switch">${views.map(([k, l]) =>
-        `<span class="records-view${_recordsView === k ? " active" : ""}" data-view="${k}">${l}</span>`).join("")}</span>`;
-    title.innerHTML = `<span class="records-title-main">${currentYear}${isApMode ? " AP" : ""} Records — ${switcher}</span>`
+    // Title: "YYYY Team Stats" or "YYYY UserRank" (separate Menu items, no switch between them).
+    // UserRank only where it has its data (pickerAvailable()); otherwise Team Stats.
+    if (_recordsView !== "picker" || !pickerAvailable(currentYear)) _recordsView = "all";
+    const viewLabel = _recordsView === "picker" ? "UserRank" : "Team Stats";
+    title.innerHTML = `<span class="records-title-main">${currentYear}${isApMode ? " AP" : ""} ${viewLabel}</span>`
         + `<span class="records-note records-title-note"></span>`;
-    title.querySelectorAll(".records-view[data-view]").forEach(el => el.addEventListener("click", () => {
-        if (el.classList.contains("active")) return;
-        _recordsView = el.dataset.view;
-        showSeasonRecords(currentYear, isApMode, activeTab);
-    }));
     table.classList.remove("season-voters", "season-mmp12", "season-vp");
     table.classList.add("season-records");
 
@@ -10170,7 +10168,7 @@ function refreshWeekWindows(weekId) {
     if (ssm.classList.contains("open")) {
         const table = document.getElementById("season-stats-table");
         if (table.classList.contains("season-mmp12")) showMmP12Report();
-        else if (table.classList.contains("season-records")) showSeasonStatsModal("records");
+        else if (table.classList.contains("season-records")) showSeasonStatsModal(_recordsView === "picker" ? "userrank" : "records");
     }
 }
 
@@ -10761,8 +10759,11 @@ const COMMANDS = [
     // Views
     { id: "week", label: "Week stats", group: "Views", aliases: "chart dots range spread outlook",
       run: () => handlePickerAction("dotPlot") },
-    { id: "records", label: "Records", group: "Views", aliases: "season team stats standings userrank",
+    { id: "records", label: "Team Stats", group: "Views", aliases: "records season standings",
       run: () => handlePickerAction("yearlyStats") },
+    { id: "userrank", label: "UserRank", group: "Views", aliases: "picker tool draft ballot builder",
+      when: () => pickerAvailable(_apCurrentYear !== null ? _apCurrentYear : document.querySelector(".week-tab.active")?.dataset.year),
+      run: () => handlePickerAction("userRank") },
     { id: "results", label: "Results", group: "Views", aliases: "history overall poll",
       run: () => handlePickerAction("results") },
     { id: "voters", label: "Voters", group: "Views", keys: "Shift+W", aliases: "beta leaderboard",

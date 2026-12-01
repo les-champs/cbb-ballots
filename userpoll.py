@@ -1294,7 +1294,8 @@ APP_MENU_HTML = (
     + _menu_item("toggleOutliers", "Outliers", check=True, hint="⇧O")
     + "<div class='app-menu-section'>Stats</div>"
     + _menu_item("dotPlot", "Week")
-    + _menu_item("yearlyStats", "Records")
+    + _menu_item("yearlyStats", "Team Stats")
+    + _menu_item("userRank", "UserRank")
     + _menu_item("results", "Results")
     + _menu_item("voters", "Voters", badge="beta", hint="⇧W")
     + "<div class='app-menu-sep'></div>"
