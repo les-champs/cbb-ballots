@@ -1026,10 +1026,9 @@ kbd {
 #season-stats-table.season-records td.records-sev { font-size: 12px; font-variant-numeric: tabular-nums; }
 .sev-bad { color: var(--color-loss); font-weight: bold; }
 .win-great { color: var(--color-win); font-weight: bold; }
-/* W / L: the number right-aligned in a fixed slot, then one bar per loss (sevPipsHtml) */
+/* W / L: one bar per win / loss (sevPipsHtml, winPipsHtml); the numbers are in the tooltip */
 #season-stats-table.season-records td.records-bestw,
 #season-stats-table.season-records td.records-sev { text-align: left; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
-.sev-num { display: inline-block; min-width: 18px; text-align: right; margin-right: 4px; }
 .sev-pips { display: inline-flex; align-items: center; gap: 2px; height: 12px; vertical-align: -1px; }
 .sev-pip { display: block; width: 3px; height: 12px; border-radius: 1px; }
 .sev-pip-bad { background: var(--color-loss); }
@@ -9604,7 +9603,7 @@ let sev=blank,sevTip="",best=blank,bestTip="";
 if(t?.losses){
 if(!t.losses.length)sev="—";
 else{
-sev=`<span class="sev-num${sevClass(t.losses[0].sev)}">${sevText(t.losses[0].sev)}</span>${sevPipsHtml(t.losses)}`;
+sev=sevPipsHtml(t.losses);
 const total=t.losses.reduce((s,x)=>s + Math.max(0,x.sev),0);
 sevTip=t.losses.map(x=>`${sevText(x.sev)}: ${resumeGameText(x,rankLabel,"L")}`).join("\n")
 +(t.losses.length>1?`\nTotal: ${sevText(total)}`:"");
@@ -9614,7 +9613,7 @@ if(t?.bestWins){
 if(!t.bestWins.length)best="—";
 else{
 const w=t.bestWins,good=w.filter(x=>Math.round(x.qual)>=0);
-best=`<span class="sev-num${winClass(w[0].qual)}">${sevText(w[0].qual)}</span>${winPipsHtml(w)}`;
+best=winPipsHtml(w);
 const listed=good.length?good:w.slice(0,1),rest=w.length - listed.length;
 bestTip=listed.map(x=>`${sevText(x.qual)}: ${resumeGameText(x,rankLabel,"W")}`).join("\n")
 +(rest?`\n+${rest} more`:"");

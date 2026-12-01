@@ -1006,10 +1006,9 @@ kbd {
 #season-stats-table.season-records td.records-sev { font-size: 12px; font-variant-numeric: tabular-nums; }
 .sev-bad { color: var(--color-loss); font-weight: bold; }
 .win-great { color: var(--color-win); font-weight: bold; }
-/* W / L: the number right-aligned in a fixed slot, then one bar per loss (sevPipsHtml) */
+/* W / L: one bar per win / loss (sevPipsHtml, winPipsHtml); the numbers are in the tooltip */
 #season-stats-table.season-records td.records-bestw,
 #season-stats-table.season-records td.records-sev { text-align: left; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
-.sev-num { display: inline-block; min-width: 18px; text-align: right; margin-right: 4px; }
 .sev-pips { display: inline-flex; align-items: center; gap: 2px; height: 12px; vertical-align: -1px; }
 .sev-pip { display: block; width: 3px; height: 12px; border-radius: 1px; }
 .sev-pip-bad { background: var(--color-loss); }

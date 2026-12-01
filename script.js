@@ -7870,7 +7870,7 @@ function resumeGameText(x, rankLabel, result) {
     const day = new Date(`${x.date}T12:00:00Z`).toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" });
     return `${site} ${name}${x.oppRank ? ` (${rankLabel} #${x.oppRank})` : ""} ${result} ${x.us}-${x.them} · ${day}`;
 }
-// Records / Tool cells: best-win quality (W) and worst-loss severity (L), with every star win / loss in the tooltip.
+// Records / Tool cells: best-win quality (W) and worst-loss severity (L) as bars only; the numbers are in the tooltip.
 // t = _quadsData[season].teams[key]; blank = placeholder while loading / without data.
 function resumeMarkCells(t, qd, blank) {
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -7879,7 +7879,7 @@ function resumeMarkCells(t, qd, blank) {
     if (t?.losses) {
         if (!t.losses.length) sev = "—";
         else {
-            sev = `<span class="sev-num${sevClass(t.losses[0].sev)}">${sevText(t.losses[0].sev)}</span>${sevPipsHtml(t.losses)}`;
+            sev = sevPipsHtml(t.losses);
             const total = t.losses.reduce((s, x) => s + Math.max(0, x.sev), 0);
             sevTip = t.losses.map(x => `${sevText(x.sev)}: ${resumeGameText(x, rankLabel, "L")}`).join("\n")
                 + (t.losses.length > 1 ? `\nTotal: ${sevText(total)}` : "");
@@ -7889,7 +7889,7 @@ function resumeMarkCells(t, qd, blank) {
         if (!t.bestWins.length) best = "—";
         else {
             const w = t.bestWins, good = w.filter(x => Math.round(x.qual) >= 0);
-            best = `<span class="sev-num${winClass(w[0].qual)}">${sevText(w[0].qual)}</span>${winPipsHtml(w)}`;
+            best = winPipsHtml(w);
             // Tooltip: every win rated 0+ (at least the best one), then a count of the rest.
             const listed = good.length ? good : w.slice(0, 1), rest = w.length - listed.length;
             bestTip = listed.map(x => `${sevText(x.qual)}: ${resumeGameText(x, rankLabel, "W")}`).join("\n")
