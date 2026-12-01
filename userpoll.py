@@ -17,6 +17,7 @@ import net_rankings
 import quads
 import bpi_history
 import profiles
+import team_colors
 
 # Output directory for logos
 BASE_HTML_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1724,6 +1725,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
     ncaa_logo_ids_js = "new Set(" + json.dumps(ncaa_light) + ")"
     ncaa_dark_logo_ids_js = "new Set(" + json.dumps(ncaa_dark) + ")"
     conference_data_js = conferences.js_payload()
+    team_colors_js = team_colors.js_payload()
     quad_files_js = json.dumps(get_quad_files())
     bpi_files_js = json.dumps(get_bpi_files())
     profile_files_js = json.dumps(get_profile_files())
@@ -1953,6 +1955,7 @@ const LOGO_TEAMS = {logo_teams_js};
 const NCAA_LOGO_IDS = {ncaa_logo_ids_js};
 const NCAA_DARK_LOGO_IDS = {ncaa_dark_logo_ids_js};
 const CONFERENCE_DATA = {conference_data_js};
+const TEAM_COLORS = {team_colors_js};
 const QUAD_FILES = {quad_files_js};
 const BPI_FILES = {bpi_files_js};
 const PROFILE_FILES = {profile_files_js};

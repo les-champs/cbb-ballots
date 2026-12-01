@@ -6308,22 +6308,32 @@ function shareLum(hex) { const n = parseInt(hex, 16); return 0.2126 * (n >> 16) 
 function shareEnsureColor(team) {
     if (!team || team in _shareColors) return;
     _shareColors[team] = null;
+    // Brand-guide colours from team_colors.py; ESPN's only for teams it lacks.
+    const key = (typeof CONFERENCE_DATA !== "undefined" && CONFERENCE_DATA.aliases?.[team]) || team;
+    const known = typeof TEAM_COLORS !== "undefined" && (TEAM_COLORS[key] || TEAM_COLORS[team]);
+    if (known) { shareSetColor(team, { color: known[0], alt: known[1], third: known[2] }); return; }
     const id = espnIdFor(team);
     if (!id) return;
     _espnCached(`teamcolor:${id}`, async () => {
         // The core API sends CORS headers; site.web.api's team endpoint doesn't.
         const j = await _espnJson(`${ESPN_CORE_BASE}/teams/${id}`);
         return { color: j.color || null, alt: j.alternateColor || null };
-    }).then(c => {
-        const hex = h => /^[0-9a-f]{6}$/i.test(h || "");
-        const ok = h => hex(h) && shareLum(h) < 235;
-        const base = ok(c.color) ? c.color : ok(c.alt) ? c.alt : null;
-        if (!base) { if (hex(c.color) || hex(c.alt)) { _shareColors[team] = { primary: hex(c.color) ? `#${c.color}` : null, secondary: hex(c.alt) ? `#${c.alt}` : null }; if (_share) shareRender(); } return; }
-        const n = parseInt(base, 16), rgb = [n >> 16, n >> 8 & 255, n & 255], l = shareLum(base), k = l > 110 ? 110 / l : 1;
-        const deepRgb = rgb.map(v => Math.round(v * k));
-        _shareColors[team] = { rgb, deepRgb, deep: `rgb(${deepRgb.join(",")})`, primary: hex(c.color) ? `#${c.color}` : null, secondary: hex(c.alt) ? `#${c.alt}` : null };
-        if (_share) shareRender();
-    }, () => {});
+    }).then(c => { shareSetColor(team, c); if (_share) shareRender(); }, () => {});
+}
+function shareSetColor(team, c) {
+    const hex = h => /^[0-9a-f]{6}$/i.test(h || "");
+    const ok = h => hex(h) && shareLum(h) < 235;
+    // Secondary as offered: never white or black (a school's own secondary often is); its third colour then, if any.
+    const plain = h => { const n = parseInt(h, 16), v = [n >> 16, n >> 8 & 255, n & 255], hi = Math.max(...v), lo = Math.min(...v);
+        return lo > 225 || (hi < 60 && hi - lo < 20); };
+    const offer = h => hex(h) && !plain(h);
+    const primary = hex(c.color) ? `#${c.color}` : null;
+    const secondary = offer(c.alt) ? `#${c.alt}` : offer(c.third) ? `#${c.third}` : null;
+    const base = ok(c.color) ? c.color : ok(c.alt) ? c.alt : null;
+    if (!base) { if (primary || secondary) _shareColors[team] = { primary, secondary }; return; }
+    const n = parseInt(base, 16), rgb = [n >> 16, n >> 8 & 255, n & 255], l = shareLum(base), k = l > 110 ? 110 / l : 1;
+    const deepRgb = rgb.map(v => Math.round(v * k));
+    _shareColors[team] = { rgb, deepRgb, deep: `rgb(${deepRgb.join(",")})`, primary, secondary };
 }
 
 // Logo image for the canvas: cbb-logos file (dark variant if asked and present), else ESPN's.
@@ -6763,6 +6773,9 @@ function shareSyncOptions() {
     opts.querySelector('[data-o="sub"]').checked = s.sub;
     opts.querySelector('[data-o="flair"]').checked = s.flair;
     $("share-head-color").value = s.headColor;
+    const flairColors = s.model?.flair ? _shareColors[s.model.flair] : null;
+    $("share-head-color").querySelectorAll("option").forEach(o => {
+        if (o.value === "primary" || o.value === "secondary") o.disabled = !flairColors?.[o.value]; });
     $("share-custom").hidden = s.nameMode !== "custom";
     $("share-title-input").hidden = !s.sub;
     const tabs = shareSeasonTabs(s.season);
@@ -6801,13 +6814,13 @@ async function shareRender() {
     if (s.layout !== "list" && SHARE_LIST_ONLY_SIZES.includes(s.size)) s.size = "portrait";
     const m = shareModel();
     s.model = m;
+    if (m?.flair) shareEnsureColor(m.flair);
     shareSyncOptions();
     const cap = document.getElementById("share-caption");
     if (!m) {
         cap.textContent = s.src === "tool" ? (s.toolError ? `Couldn't load the UserRank order (${s.toolError}).` : "Loading the UserRank order…") : "No ballot.";
         return;
     }
-    if (m.flair) shareEnsureColor(m.flair);
     const token = ++_shareRenderToken;
     const imgs = await shareImages(m);
     if (token !== _shareRenderToken || _share !== s) return;
