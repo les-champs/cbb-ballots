@@ -8589,9 +8589,9 @@ function trimPickerGames(games) {
     return games.filter(g => !drop.has(g));
 }
 
-// Fixed column widths (CSS table-layout: fixed, total = the table's 884px width in style.css), sized
+// Fixed column widths (CSS table-layout: fixed, total = the table's 948px width in style.css), sized
 // for the widest content (8 pips + "+N", "12-10", 17-char names; longer names wrap), so the window
-// doesn't change width as teams are added or searched. Recent Games: PICKER_GAMES (5) × 60px chips + 4 × 4px gaps + padding.
+// doesn't change width as teams are added or searched. Recent Games: PICKER_GAMES (5) × 72px chips + 4 × 4px gaps + padding.
 function buildPickerTableHtml(season, data, error) {
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const qd = _quadsData[season];
@@ -8599,8 +8599,8 @@ function buildPickerTableHtml(season, data, error) {
     const quadTip = qd?.source === "net" ? "Quadrant record" : "Quadrant record (BPI, unofficial)";
     const head = `<colgroup>
         <col style="width:26px"><col style="width:28px"><col style="width:108px">
-        <col style="width:40px"><col style="width:34px"><col style="width:40px">
-        ${"<col style=\"width:38px\">".repeat(4)}<col style="width:52px"><col style="width:52px"><col style="width:328px"><col style="width:24px">
+        <col style="width:40px"><col style="width:34px"><col style="width:44px">
+        ${"<col style=\"width:38px\">".repeat(4)}<col style="width:52px"><col style="width:52px"><col style="width:388px"><col style="width:24px">
     </colgroup><thead><tr>
         <th>#</th><th></th><th class="team-col">Team</th><th>W-L</th>
         <th title="Strength of Record rank">SOR</th>

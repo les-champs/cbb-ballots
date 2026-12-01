@@ -895,7 +895,7 @@ kbd {
 #season-stats-box:has(#season-stats-table.season-teampicker) {
     max-height: 75vh; min-height: min(380px, 75vh); scrollbar-gutter: stable; box-sizing: border-box;
 }
-#season-stats-table.season-teampicker { table-layout: fixed; width: 884px; }
+#season-stats-table.season-teampicker { table-layout: fixed; width: 948px; }
 #season-stats-table.season-teampicker > thead > tr > th,
 #season-stats-table.season-teampicker > tbody > tr > td { padding-left: 4px; padding-right: 4px; }
 #season-stats-box h2 {
@@ -1061,6 +1061,8 @@ kbd {
 /* W / L: one bar per win / loss (sevPipsHtml, winPipsHtml); the numbers are in the tooltip */
 #season-stats-table.season-records td.records-bestw,
 #season-stats-table.season-records td.records-sev { text-align: left; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+#season-stats-table.season-records > thead > tr > th.records-bestw-col,
+#season-stats-table.season-records > thead > tr > th.records-sev-col { text-align: left; padding-left: 4px; }
 .sev-pips { display: inline-flex; align-items: center; gap: 2px; height: 12px; vertical-align: -1px; }
 .sev-pip { display: block; width: 3px; height: 12px; border-radius: 1px; }
 .sev-pip-bad { background: var(--color-loss); }
@@ -1119,7 +1121,7 @@ kbd {
 #season-stats-table.season-teampicker > thead > tr > th.tp-wins-col { text-align: left; padding-left: 8px; }
 #season-stats-table.season-teampicker > tbody > tr > td.tp-wins { text-align: left; white-space: nowrap; font-size: var(--text-xs); line-height: 1.3; padding: 2px 4px 2px 8px; }
 #season-stats-table.season-teampicker .ws-res-list { display: flex; flex-wrap: nowrap; gap: 3px 4px; }
-#season-stats-table.season-teampicker .ws-opp { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; flex: 0 0 60px; width: 60px; min-width: 0; }
+#season-stats-table.season-teampicker .ws-opp { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; flex: 0 0 72px; width: 72px; min-width: 0; }
 #season-stats-table.season-teampicker .ws-opp.ws-win .ws-opp-score { color: var(--color-win); }
 #season-stats-table.season-teampicker .ws-opp.ws-loss .ws-opp-score { color: var(--color-loss); }
 #season-stats-table.season-teampicker .ws-opp-score { margin-left: 1px; font-variant-numeric: tabular-nums; }
@@ -10009,8 +10011,8 @@ const COLS=14;
 const quadTip=qd?.source==="net"?"Quadrant record":"Quadrant record (BPI, unofficial)";
 const head=`<colgroup>
         <col style="width:26px"><col style="width:28px"><col style="width:108px">
-        <col style="width:40px"><col style="width:34px"><col style="width:40px">
-        ${"<col style=\"width:38px\">".repeat(4)}<col style="width:52px"><col style="width:52px"><col style="width:328px"><col style="width:24px">
+        <col style="width:40px"><col style="width:34px"><col style="width:44px">
+        ${"<col style=\"width:38px\">".repeat(4)}<col style="width:52px"><col style="width:52px"><col style="width:388px"><col style="width:24px">
     </colgroup><thead><tr>
         <th>#</th><th></th><th class="team-col">Team</th><th>W-L</th>
         <th title="Strength of Record rank">SOR</th>
