@@ -6133,9 +6133,9 @@ function loadHtml2canvas() {
 // Source: a published ballot (any voter / week of the season) or the Tool draft (pickerTop25(),
 // current season only). Drawn with Canvas 2D, not html2canvas (fixed layouts, same in every
 // browser, no CDN script): layouts Grid (default) / List, sizes 4:5 / 1:1 (+ 9:16 / 16:9 for List),
-// themes Light (the site's light colours, white Grid tiles), Gray (light gray, white text, white Grid tiles), Dark, Team 1 (8% tint of the flair
-// team's ESPN colour, white Grid tiles), Team 2 (that colour where white text just overtakes black;
-// see shareMidColor), Team 3 (that colour, darkened for white text; white Grid tiles). Look options are saved in localStorage shareImage;
+// themes Light (the site's light colours, white Grid tiles), Gray (light gray, white text, white Grid tiles), Dark, Team 1–4 (a scale
+// on the flair team's ESPN colour, white Grid tiles: Team 1 an 8% tint, Team 2 / Team 3 30% / 65% of the Team 4 colour,
+// Team 4 that colour darkened for white text; Team 3 takes white text from 3:1 contrast, else dark, see sharePalette). Look options are saved in localStorage shareImage;
 // the viewer's own voter name (the Tool draft's flair + previous ballot) in shareMe.
 // Movement follows the site's rule: a team missing from the compared ballot counts from #26 (NEW).
 // Copy link puts the ballot (or the Tool draft's 25 teams) and options in the URL hash
@@ -6144,8 +6144,8 @@ const SHARE_FIRST_YEAR = 2025;
 const SHARE_SIZES = { portrait: [1080, 1350, "4:5"], square: [1080, 1080, "1:1"], story: [1080, 1920, "9:16"], wide: [1600, 900, "16:9"] };
 const SHARE_LIST_ONLY_SIZES = ["story", "wide"];   // 9:16 and 16:9 are List layout only
 const SHARE_LAYOUTS = [["grid", "Grid"], ["list", "List"]];
-const SHARE_THEMES = [["light", "Light"], ["gray", "Gray"], ["dark", "Dark"], ["team1", "Team 1"], ["team2", "Team 2"], ["team3", "Team 3"]];
-const shareThemeKey = v => v === "team" ? "team3" : v;   // links / saved looks from before Team 1 and Team 3
+const SHARE_THEMES = [["light", "Light"], ["gray", "Gray"], ["dark", "Dark"], ["team1", "Team 1"], ["team2", "Team 2"], ["team3", "Team 3"], ["team4", "Team 4"]];
+const shareThemeKey = v => v === "team" ? "team4" : v;   // links / saved looks from before Team 1
 const SHARE_SHOW = [["rec", "Record"], ["conf", "Conference"], ["move", "Movement"], ["out", "Dropped teams"], ["tally", "Conference count"], ["brand", "Site name"]];
 const SHARE_EXPORT_SCALE = 2;
 const SHARE_RADIUS = 56;
@@ -6153,7 +6153,12 @@ const SHARE_SITE = "userpoll-landscape.com";
 const SHARE_FONT_URL = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600;700&display=swap";
 const SHARE_COND = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const SHARE_TEXT = 'Barlow, "Helvetica Neue", Arial, sans-serif';
-const SHARE_LOOK_DEFAULTS = { layout: "grid", theme: "light", size: "portrait", sub: true, flair: true,
+// Header (name) text colour; Primary / Secondary are the flair team's ESPN colours, Light logo the main
+// colour of its light logo (shareLogoColor); Default when missing.
+const SHARE_HEAD_COLORS = [["default", "Default"], ["white", "White"], ["black", "Black"], ["primary", "Primary"], ["secondary", "Secondary"], ["logo", "Light logo"]];
+// Flair logo variant: Auto follows the theme (sharePalette flairDark); Light / Dark force it.
+const SHARE_FLAIR_MODES = [["auto", "Auto flair"], ["light", "Light flair"], ["dark", "Dark flair"]];
+const SHARE_LOOK_DEFAULTS = { layout: "grid", theme: "light", size: "portrait", sub: true, flair: true, headColor: "default", flairMode: "auto",
     show: { rec: true, conf: false, move: true, out: true, tally: false, brand: true } };
 let _share = null;                 // the open window's state
 let _shareLast = null;             // {weekId, voter} last shared, for Shift+I
@@ -6176,12 +6181,14 @@ function shareLoadLook() {
         theme: pick(shareThemeKey(saved.theme), SHARE_THEMES, SHARE_LOOK_DEFAULTS.theme),
         size: SHARE_SIZES[saved.size] ? saved.size : SHARE_LOOK_DEFAULTS.size,
         sub: saved.sub !== false, flair: saved.flair !== false,
+        headColor: pick(saved.headColor, SHARE_HEAD_COLORS, SHARE_LOOK_DEFAULTS.headColor),
+        flairMode: pick(saved.flairMode, SHARE_FLAIR_MODES, SHARE_LOOK_DEFAULTS.flairMode),
         show: { ...SHARE_LOOK_DEFAULTS.show, ...(saved.show || {}) },
     };
 }
 function shareSaveLook() {
-    const { layout, theme, size, sub, flair, show } = _share;
-    try { localStorage.setItem("shareImage", JSON.stringify({ layout, theme, size, sub, flair, show })); } catch { }
+    const { layout, theme, size, sub, flair, headColor, flairMode, show } = _share;
+    try { localStorage.setItem("shareImage", JSON.stringify({ layout, theme, size, sub, flair, headColor, flairMode, show })); } catch { }
 }
 function shareMe() { try { return localStorage.getItem("shareMe") || ""; } catch { return ""; } }
 function setShareMe(v) { try { v ? localStorage.setItem("shareMe", v) : localStorage.removeItem("shareMe"); } catch { } }
@@ -6308,26 +6315,15 @@ function shareEnsureColor(team) {
         const j = await _espnJson(`${ESPN_CORE_BASE}/teams/${id}`);
         return { color: j.color || null, alt: j.alternateColor || null };
     }).then(c => {
-        const ok = h => /^[0-9a-f]{6}$/i.test(h || "") && shareLum(h) < 235;
+        const hex = h => /^[0-9a-f]{6}$/i.test(h || "");
+        const ok = h => hex(h) && shareLum(h) < 235;
         const base = ok(c.color) ? c.color : ok(c.alt) ? c.alt : null;
-        if (!base) return;
+        if (!base) { if (hex(c.color) || hex(c.alt)) { _shareColors[team] = { primary: hex(c.color) ? `#${c.color}` : null, secondary: hex(c.alt) ? `#${c.alt}` : null }; if (_share) shareRender(); } return; }
         const n = parseInt(base, 16), rgb = [n >> 16, n >> 8 & 255, n & 255], l = shareLum(base), k = l > 110 ? 110 / l : 1;
-        _shareColors[team] = { rgb, deep: `rgb(${rgb.map(v => Math.round(v * k)).join(",")})`, mid: shareMidColor(rgb) };
+        const deepRgb = rgb.map(v => Math.round(v * k));
+        _shareColors[team] = { rgb, deepRgb, deep: `rgb(${deepRgb.join(",")})`, primary: hex(c.color) ? `#${c.color}` : null, secondary: hex(c.alt) ? `#${c.alt}` : null };
         if (_share) shareRender();
     }, () => {});
-}
-
-// Team 2 background: the team colour at the strength where white text just overtakes black
-// (WCAG luminance ≈ 0.179, equal contrast with both; aim just under it). Walks white → colour → black,
-// so a light colour (gold, yellow) gets darkened past full strength to reach it.
-function shareMidColor(rgb) {
-    const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-    const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-    const at = t => rgb.map(v => t <= 1 ? 255 + (v - 255) * t : v * (2 - t));
-    const target = 0.172;
-    let lo = 0, hi = 2;
-    for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; lum(at(m)) > target ? lo = m : hi = m; }
-    return `rgb(${at(hi).map(Math.round).join(",")})`;
 }
 
 // Logo image for the canvas: cbb-logos file (dark variant if asked and present), else ESPN's.
@@ -6456,8 +6452,20 @@ function sharePalette(theme, color) {
     const light = { ink: "#111111", mute: "#6b6b6b", up: "#1f8f1f", dn: "#c40000", acc: "#111111" };
     if (theme === "dark") return { bg: "#141518", ink: "#f3f3f3", mute: "#9b9ea4", soft: "#26282d", tile: "#26282d", up: "#59d659", dn: "#ff6060", acc: "#f3f3f3", tileInk: null, logoDark: true, flairDark: true };
     if (theme === "gray") return { bg: "#8e9096", ink: "#ffffff", mute: "rgba(255,255,255,0.88)", soft: "rgba(255,255,255,0.28)", tile: "#ffffff", up: "#d2ffd4", dn: "#ffe2e2", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
-    if (theme === "team2") return { bg: color?.mid || "#6e7178", ink: "#ffffff", mute: "rgba(255,255,255,0.85)", soft: "rgba(255,255,255,0.22)", tile: "#ffffff", up: "#c4ffc6", dn: "#ffe0e0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
-    if (theme === "team3") return { bg: color?.deep || "#2b2f36", ink: "#ffffff", mute: "rgba(255,255,255,0.72)", soft: "rgba(255,255,255,0.14)", tile: "#ffffff", up: "#9dffa0", dn: "#ffd0d0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
+    if (theme === "team2" || theme === "team3") {
+        // Steps between Team 1 and Team 4 on the white → Team 4 colour line. Ink (and the Auto flair)
+        // flips to white once white text reaches 3:1 WCAG contrast (large-text AA; luminance ≤ 0.3),
+        // favouring white on saturated mid-tones; only light colours keep black. Team 2 stays black in practice.
+        const p = theme === "team2" ? 0.3 : 0.65;
+        const rgb = color ? color.deepRgb.map(v => Math.round(255 + (v - 255) * p)) : theme === "team2" ? [214, 215, 218] : [150, 152, 158];
+        const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+        const lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+        const bg = `rgb(${rgb.join(",")})`;
+        if (1.05 / (lum + 0.05) >= 3) return { bg, ink: "#ffffff", mute: "rgba(255,255,255,0.82)", soft: "rgba(255,255,255,0.18)", tile: "#ffffff", up: "#c4ffc6", dn: "#ffe0e0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
+        const soft = `rgb(${rgb.map(v => Math.round(v * 0.88)).join(",")})`;
+        return { ...light, bg, soft, mute: theme === "team2" ? "#4a4a4a" : "#2e2e2e", up: "#0f6b0f", dn: "#9a0000", tile: "#ffffff", tileInk: theme === "team2" ? null : light, logoDark: false, flairDark: false };
+    }
+    if (theme === "team4") return { bg: color?.deep || "#2b2f36", ink: "#ffffff", mute: "rgba(255,255,255,0.72)", soft: "rgba(255,255,255,0.14)", tile: "#ffffff", up: "#9dffa0", dn: "#ffd0d0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
     if (theme === "light") return { ...light, ink: "#1d1d1f", acc: "#1d1d1f", mute: "#636368", up: "#2a9d2a", dn: "#cc0000", bg: "#f8f8f8", soft: "#e8e8e8", tile: "#ffffff", tileInk: null, logoDark: false, flairDark: false };
     return { ...light, bg: color ? mix(color.rgb, 0.08) : "#ffffff", soft: color ? mix(color.rgb, 0.16) : "#ececec", tile: "#ffffff", tileInk: null, logoDark: false, flairDark: false };
 }
@@ -6493,7 +6501,11 @@ function shareDraw(ctx, m, imgs) {
     const s = _share;
     const [W, H] = SHARE_SIZES[s.size];
     const sq = s.size === "square", wide = s.size === "wide", compact = sq || wide;
-    const P = sharePalette(s.theme, m.flair ? _shareColors[m.flair] : null);
+    const teamColor = m.flair ? _shareColors[m.flair] : null;
+    const P = sharePalette(s.theme, teamColor?.rgb ? teamColor : null);
+    const headInk = { white: "#ffffff", black: "#111111", primary: teamColor?.primary, secondary: teamColor?.secondary, logo: imgs.flairColor }[s.headColor] || null;
+    // The subheading follows a chosen name colour, a little faded (the theme's mute otherwise).
+    const subInk = headInk ? `rgba(${[1, 3, 5].map(i => parseInt(headInk.slice(i, i + 2), 16)).join(",")},${headInk === "#111111" ? 0.68 : 0.8})` : P.mute;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
     shareRoundRect(ctx, 0, 0, W, H, SHARE_RADIUS);
@@ -6514,11 +6526,11 @@ function shareDraw(ctx, m, imgs) {
     if (flairImg) { shareDrawLogo(ctx, flairImg, padX, top + (headH - flairS) / 2, flairS, flairS); tx += flairS + 24; }
     const ty = top + (headH - textH) / 2;
     ctx.textAlign = "left";
-    ctx.fillStyle = P.ink;
+    ctx.fillStyle = headInk || P.ink;
     ctx.font = `800 ${nameS}px ${SHARE_COND}`;
     ctx.fillText(shareFit(ctx, m.name.toUpperCase(), W - padX - tx), tx, ty + nameH / 2 + nameS * 0.04);
     if (s.sub) {
-        ctx.fillStyle = P.mute;
+        ctx.fillStyle = subInk;
         ctx.font = `600 ${subS}px ${SHARE_TEXT}`;
         ctx.fillText(shareFit(ctx, m.sub, W - padX - tx), tx, ty + nameH + 8 + subS * 0.6);
     }
@@ -6636,12 +6648,45 @@ function shareDraw(ctx, m, imgs) {
 }
 
 async function shareImages(m) {
-    const P = sharePalette(_share.theme, null);
+    // Same palette as shareDraw (team colour included), so Auto flair flips light → dark exactly
+    // where the header ink flips black → white (Team 2 / Team 3 luminance threshold).
+    const teamColor = m.flair ? _shareColors[m.flair] : null;
+    const P = sharePalette(_share.theme, teamColor?.rgb ? teamColor : null), fm = _share.flairMode;
     const [teams, flair] = await Promise.all([
         Promise.all(m.items.map(x => shareLogo(x.t, P.logoDark))),
-        m.flair ? shareLogo(m.flair, P.flairDark) : null,
+        m.flair ? shareLogo(m.flair, fm === "auto" ? P.flairDark : fm === "dark") : null,
     ]);
-    return { teams, flair };
+    const flairColor = m.flair && _share.headColor === "logo" ? shareLogoColor(await shareLogo(m.flair, false)) : null;
+    return { teams, flair, flairColor };
+}
+// Main colour of a logo as #rrggbb: the most common colour among opaque pixels, skipping near-white.
+// Prefers real colours (chroma ≥ 35% of the brightest channel) over grays / silvers, then near-black.
+// Cached on the image; null if the image can't be read (tainted canvas) or is empty.
+function shareLogoColor(img) {
+    if (!img || !img.naturalWidth) return null;
+    if ("_shareColor" in img) return img._shareColor;
+    let out = null;
+    try {
+        const n = 64, c = document.createElement("canvas");
+        c.width = c.height = n;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, n, n);
+        const d = ctx.getImageData(0, 0, n, n).data;
+        const tiers = [new Map(), new Map(), new Map()];   // colour, gray, near-black
+        for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 200) continue;
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            if (Math.min(r, g, b) > 225) continue;
+            const key = (r >> 4) << 8 | (g >> 4) << 4 | b >> 4;
+            const mx = Math.max(r, g, b), map = tiers[mx < 40 ? 2 : mx - Math.min(r, g, b) < 0.35 * mx ? 1 : 0];
+            const e = map.get(key) || map.set(key, [0, 0, 0, 0]).get(key);
+            e[0] += r; e[1] += g; e[2] += b; e[3]++;
+        }
+        const best = [...(tiers.find(t => t.size) || []).values()].sort((a, b) => b[3] - a[3])[0];
+        if (best) out = "#" + best.slice(0, 3).map(v => Math.round(v / best[3]).toString(16).padStart(2, "0")).join("");
+    } catch { }
+    img._shareColor = out;
+    return out;
 }
 
 function shareTextBallot(m) {
@@ -6679,6 +6724,8 @@ function shareOptionsHtml() {
       <label class="share-ck"><input type="checkbox" data-o="sub"> Subheading</label>
       <form class="input-form"><input type="text" id="share-title-input" class="share-input" maxlength="40" aria-label="Subheading title"></form>
       <label class="share-ck"><input type="checkbox" data-o="flair"> Flair logo</label>
+      <select id="share-head-color" class="settings-select" aria-label="Name color">${SHARE_HEAD_COLORS.map(([v, l]) => `<option value="${v}">Name color: ${l}</option>`).join("")}</select>
+      ${seg("flairMode", SHARE_FLAIR_MODES)}
     </div>
     <div class="share-group"><h3 class="settings-group"><label for="share-cmp">Change Since</label></h3>
       <select id="share-cmp" class="settings-select"></select>
@@ -6715,6 +6762,7 @@ function shareSyncOptions() {
     opts.querySelectorAll("[data-s]").forEach(c => { c.checked = !!s.show[c.dataset.s]; });
     opts.querySelector('[data-o="sub"]').checked = s.sub;
     opts.querySelector('[data-o="flair"]').checked = s.flair;
+    $("share-head-color").value = s.headColor;
     $("share-custom").hidden = s.nameMode !== "custom";
     $("share-title-input").hidden = !s.sub;
     const tabs = shareSeasonTabs(s.season);
@@ -6791,6 +6839,8 @@ function shareLink() {
     p.set("s", SHARE_SHOW.filter(([k]) => s.show[k]).map(([k]) => k).join("."));
     if (!s.sub) p.set("sub", "0");
     if (!s.flair) p.set("fl", "0");
+    if (s.headColor !== "default") p.set("hc", s.headColor);
+    if (s.flairMode !== "auto") p.set("fm", s.flairMode);
     p.set("c", s.cmp);
     if (s.cmp === "other") { p.set("cw", shareTab(s.cmpWeekId).dataset.weeknum); p.set("cv", s.cmpVoter); }
     if (s.nameMode === "custom" && s.custom.trim()) p.set("n", s.custom.trim());
@@ -6904,6 +6954,8 @@ async function shareOpenFromHash() {
     if (show) look.show = show;
     if (p.get("sub") === "0") look.sub = false;
     if (p.get("fl") === "0") look.flair = false;
+    if (SHARE_HEAD_COLORS.some(([k]) => k === p.get("hc"))) look.headColor = p.get("hc");
+    if (SHARE_FLAIR_MODES.some(([k]) => k === p.get("fm"))) look.flairMode = p.get("fm");
     if (["prev", "other", "cons", "none"].includes(p.get("c"))) look.cmp = p.get("c");
     if (p.get("cw")) { look.cmpWeekId = `week-${season}-${p.get("cw")}`; look.cmpVoter = p.get("cv") || ""; }
     const base = { season, custom: p.get("n") || "", title: p.get("t") || "", look };
@@ -6935,7 +6987,7 @@ async function shareOpenFromHash() {
                 const ballots = shareWeekBallots(s.weekId);
                 s.voter = ballots[s.me] ? s.me : Object.keys(ballots).filter(v => ballots[v].official).sort(shareByName)[0] || "";
             }
-            if (["layout", "theme", "size"].includes(k)) shareSaveLook();
+            if (["layout", "theme", "size", "flairMode"].includes(k)) shareSaveLook();
             shareRender();
             return;
         }
@@ -6951,6 +7003,7 @@ async function shareOpenFromHash() {
             if (s.src === "tool") { s.me = t.value; setShareMe(t.value); }
             else { s.voter = t.value; s.cmpVoter = s.cmpVoter || t.value; }
         }
+        else if (t.id === "share-head-color") { s.headColor = t.value; shareSaveLook(); }
         else if (t.id === "share-week") s.weekId = t.value;
         else if (t.id === "share-cmp") s.cmp = t.value;
         else if (t.id === "share-cmp-week") s.cmpWeekId = t.value;
