@@ -1,22 +1,28 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<title>Userpoll Landscape</title>
 <meta charset="UTF-8">
+<title>Userpoll Landscape</title>
 <meta name="viewport" content="width=1200, user-scalable=yes">
+<meta name="description" content="Landscape view of r/collegebasketball userpoll ballots.">
+<link rel="canonical" href="https://www.userpoll-landscape.com/">
+<meta name="theme-color" content="#f8f8f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1a1a" media="(prefers-color-scheme: dark)">
 <link id="favicon" rel="icon" type="image/png" href="data:,">
 <!-- Open Graph / link preview -->
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://www.userpoll-landscape.com/">
+<meta property="og:site_name" content="Userpoll Landscape">
 <meta property="og:title" content="Userpoll Landscape">
 <meta property="og:description" content="Landscape view of r/collegebasketball userpoll ballots.">
-<meta property="og:image" content="https://les-champs.github.io/cbb-ballots/thumbnail.png">
+<meta property="og:image" content="https://www.userpoll-landscape.com/thumbnail.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <!-- Twitter/X card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Userpoll Landscape">
 <meta name="twitter:description" content="Landscape view of r/collegebasketball userpoll ballots.">
-<meta name="twitter:image" content="https://les-champs.github.io/cbb-ballots/thumbnail.png">
+<meta name="twitter:image" content="https://www.userpoll-landscape.com/thumbnail.png">
 <style>
 /* ─── Design tokens ──────────────────────────────────────── */
 :root {
@@ -403,55 +409,46 @@ body.hide-veteran-tags .veteran-tag,
 
 .pin-btn, .similar-btn, .voter-menu-btn {
     display: none;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    font-size: var(--text-xs);
     flex-shrink: 0;
+    color: var(--color-heading);
     opacity: 0.45;
-    filter: grayscale(100%);
     user-select: none;
-    transition: opacity 0.1s, filter 0.1s;
+    transition: opacity 0.1s;
 }
+.pin-btn svg, .similar-btn svg, .voter-menu-btn svg { display: block; }
+.pin-btn .icon-fill { fill: none; }
+.pin-btn.pinned .icon-fill { fill: currentColor; }
 
 .pin-btn:hover, .similar-btn:hover, .voter-menu-btn:hover {
     opacity: 0.7;
 }
 
-.pin-btn.pinned {
-    opacity: 1;
-    filter: grayscale(100%) brightness(0.2);
-}
+.pin-btn.pinned { opacity: 1; }
 
 /* 📌 and ⋯ appear on hover; ⋯ stays while its menu is open, and always on touch screens */
 .voter-row.voter-cell-hover .pin-btn,
 .voter-row.voter-cell-hover .voter-menu-btn,
 .voter-row.voter-menu-open .voter-menu-btn {
-    display: inline;
+    display: inline-flex;
 }
 @media (hover: none) {
-    .voter-row .voter-menu-btn { display: inline; }
+    .voter-row .voter-menu-btn { display: inline-flex; }
 }
 
-.voter-menu-btn {
-    font-size: 13px;
-    font-weight: bold;
-    line-height: 1;
-    padding: 0 2px;
-    color: var(--color-heading);
-}
+.voter-menu-btn { padding: 0 1px; }
 .voter-row.voter-menu-open .voter-menu-btn { opacity: 0.85; }
 
 /* ≈ marks the reference voter of the Similar sort (started from the ⋯ menu) */
-.similar-btn {
-    font-weight: bold;
-}
-
 body.sort-similar .similar-btn.active {
-    display: inline;
+    display: inline-flex;
     opacity: 1;
 }
 
 .voter-row.row-pinned .pin-btn {
-    display: inline;
+    display: inline-flex;
 }
 
 .row-pinned-agg {
@@ -1485,9 +1482,6 @@ body.dark {
     --shadow-window:  0 24px 64px rgba(0,0,0,0.6);
 }
 
-body.dark .pin-btn.pinned {
-    filter: grayscale(100%) brightness(5);
-}
 
 /* Stats › Week tab: chart switcher + chart above the stats table */
 /* Same width as the chart SVG, so the switcher can sit inside the plot's top-right corner:
@@ -1643,6 +1637,86 @@ body.dark .pin-btn.pinned {
 /* Values popover: the chosen mode / comparison poll; Rankings popover: the shown rows */
 .settings-item.active, .settings-item.active:hover { background: var(--color-bg-tab-active); color: var(--color-tab-active); }
 .settings-item:disabled { cursor: default; }
+/* Inside menus and Settings, items are flat rows like the Menu's (Share keeps the bordered
+   buttons). Flyout items (.menu-popover) show a ✓ for the active choice instead of a fill. */
+.menu-popover .settings-list, #voter-menu .settings-list, #settings-box .settings-list { gap: 1px; }
+.menu-popover .settings-item, #voter-menu .settings-item, #settings-box .settings-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-item);
+    background: transparent;
+    font-size: var(--text-md);
+    color: var(--color-ink);
+}
+.menu-popover .settings-item:hover, #voter-menu .settings-item:hover, #settings-box .settings-item:hover,
+.menu-popover .settings-item:focus-visible, #voter-menu .settings-item:focus-visible, #settings-box .settings-item:focus-visible {
+    background: var(--color-hover);
+}
+.menu-popover .settings-item { padding-left: 4px; }
+.menu-popover .settings-item::before {
+    content: "";
+    flex: 0 0 18px;
+    height: 14px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+    visibility: hidden;
+}
+.menu-popover .settings-item.active::before { visibility: visible; }
+.menu-popover .settings-item.active, .menu-popover .settings-item.active:hover { color: var(--color-ink); }
+.menu-popover .settings-item.active:not(:hover):not(:focus-visible) { background: transparent; }
+.menu-popover .settings-item[data-hint]::after { margin-left: auto; float: none; }
+.menu-popover .settings-select {
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-item);
+    background: var(--color-field);
+    font-size: var(--text-md);
+    color: var(--color-ink);
+}
+.menu-popover .settings-group, #settings-box .settings-group, #voter-menu .settings-group {
+    margin: 10px 10px 4px;
+    opacity: 1;
+    letter-spacing: 0.05em;
+    color: var(--color-muted);
+}
+#settings-title + .settings-group, .menu-popover > .settings-group:first-child { margin-top: 2px; }
+#settings-box { padding: 14px 8px 10px; }
+#settings-box .window-title { margin-left: 10px; }
+.menu-popover, #voter-menu { padding: 6px; }
+#voter-menu-title { margin: 4px 10px 6px; }
+
+/* Settings › Display switches (role="switch"; refreshSettingsLabels() sets aria-checked) */
+.settings-switch > span:first-child { flex: 1; }
+.settings-switch .switch {
+    position: relative;
+    flex: 0 0 28px;
+    height: 16px;
+    border-radius: 8px;
+    background: var(--color-pressed);
+    transition: background-color 0.15s ease;
+}
+.settings-switch .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+    transition: transform 0.15s ease;
+}
+.settings-switch[aria-checked="true"] .switch { background: var(--color-ink); }
+.settings-switch[aria-checked="true"] .switch::after { transform: translateX(12px); }
+body.dark .settings-switch[aria-checked="true"] .switch::after { background: #1d1d1f; }
+
 /* Dev stays dimmed until the PIN is entered (still clickable unless locked out) */
 .settings-item.dimmed, .settings-item.dimmed:hover { opacity: 0.35; }
 
@@ -2578,12 +2652,12 @@ body.dark {
     <h2 id="settings-title" class="window-title">Settings</h2>
     <h3 class="settings-group">Display</h3>
     <ul class="settings-list">
-      <li><button class="settings-item" data-action="avgLines">Avg Lines ON</button></li>
-      <li><button class="settings-item" data-action="compactTable">Compact Table</button></li>
-      <li><button class="settings-item" data-action="darkMode">Dark Mode</button></li>
-      <li><button class="settings-item" data-action="highlightMode">Glow Highlights</button></li>
-      <li><button class="settings-item" data-action="weekArrows">Nav Arrows ON</button></li>
-      <li><button class="settings-item" data-action="weightedConsensus">Weighted Consensus ON</button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="avgLines"><span>Average Lines</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="compactTable"><span>Compact Table</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="darkMode"><span>Dark Mode</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="highlightMode"><span>Glow Highlights</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="weekArrows"><span>Week Arrows</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="weightedConsensus"><span>Weighted Consensus</span><span class="switch" aria-hidden="true"></span></button></li>
     </ul>
     <h3 class="settings-group">Other</h3>
     <ul class="settings-list">
@@ -3244,28 +3318,17 @@ circleStroke:dark?"#1a1a1a":"#fff",
 };
 }
 function refreshSettingsLabels(root=document){
-root.querySelectorAll('.settings-item[data-action="darkMode"]').forEach(o=>{
-o.textContent=isDarkMode()?'Light Mode':'Dark Mode';
-});
-const dimOn=document.body.classList.contains('highlight-dim');
-root.querySelectorAll('.settings-item[data-action="highlightMode"]').forEach(o=>{
-o.textContent=dimOn?'Glow Highlights':'Dim Highlights';
-});
-const compactOn=document.body.classList.contains('compact-table');
-root.querySelectorAll('.settings-item[data-action="compactTable"]').forEach(o=>{
-o.textContent=compactOn?'Standard Table':'Compact Table';
-});
-const arrowsOn=document.body.classList.contains('show-week-arrows');
-root.querySelectorAll('.settings-item[data-action="weekArrows"]').forEach(o=>{
-o.textContent=arrowsOn?'Nav Arrows OFF':'Nav Arrows ON';
-});
-const avgLinesOn=document.body.classList.contains('show-avg-lines');
-root.querySelectorAll('.settings-item[data-action="avgLines"]').forEach(o=>{
-o.textContent=avgLinesOn?'Avg Lines OFF':'Avg Lines ON';
-});
-const weightedOn=document.body.classList.contains('weighted-consensus');
-root.querySelectorAll('.settings-item[data-action="weightedConsensus"]').forEach(o=>{
-o.textContent=weightedOn?'Weighted Consensus OFF':'Weighted Consensus ON';
+const on=c=>document.body.classList.contains(c);
+const states={
+avgLines:on('show-avg-lines'),
+compactTable:on('compact-table'),
+darkMode:isDarkMode(),
+highlightMode:!on('highlight-dim'),
+weekArrows:on('show-week-arrows'),
+weightedConsensus:on('weighted-consensus'),
+};
+Object.entries(states).forEach(([action,isOn])=>{
+root.querySelectorAll(`.settings-switch[data-action="${action}"]`).forEach(o=>o.setAttribute('aria-checked',isOn?'true':'false'));
 });
 let devUnlocked=false;
 try{
@@ -4583,6 +4646,11 @@ if(d!==Infinity)addVoterLabel(r,`${Math.round(d)}`);
 return;
 }
 }
+const ICONS={
+pin:'<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path class="icon-fill" d="M6 2h4l-.5 4 2.5 2.5v1H4v-1L6.5 6z"/><path d="M8 9.5V14"/></svg>',
+more:'<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="12.5" cy="8" r="1.4"/></svg>',
+similar:'<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6.2c1.6-1.6 3.4-1.6 5.5 0s3.9 1.6 5.5 0M2.5 10.6c1.6-1.6 3.4-1.6 5.5 0s3.9 1.6 5.5 0"/></svg>',
+};
 function bindVoterCells(root){
 (root||document).querySelectorAll(".voter-cell").forEach(cell=>{
 if(cell.dataset.bound)return;
@@ -4590,7 +4658,7 @@ cell.dataset.bound="1";
 if(!cell.querySelector(".pin-btn")){
 const pin=document.createElement("span");
 pin.className="pin-btn";
-pin.textContent="📌";
+pin.innerHTML=ICONS.pin;
 pin.addEventListener("click",e=>{
 e.stopPropagation();
 const row=cell.closest("tr");
@@ -4603,7 +4671,7 @@ const simRow=cell.closest("tr");
 if(!cell.querySelector(".similar-btn")&&voterMenuCanSimilar(simRow)){
 const sim=document.createElement("span");
 sim.className="similar-btn";
-sim.textContent="≈";
+sim.innerHTML=ICONS.similar;
 sim.title="Stop similarity sort";
 sim.addEventListener("click",e=>{
 e.stopPropagation();
@@ -4614,7 +4682,7 @@ cell.appendChild(sim);
 if(!cell.querySelector(".voter-menu-btn")){
 const more=document.createElement("span");
 more.className="voter-menu-btn";
-more.textContent="⋯";
+more.innerHTML=ICONS.more;
 more.addEventListener("click",e=>{
 e.stopPropagation();
 toggleVoterMenu(more);

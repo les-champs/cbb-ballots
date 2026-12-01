@@ -383,55 +383,46 @@ body.hide-veteran-tags .veteran-tag,
 
 .pin-btn, .similar-btn, .voter-menu-btn {
     display: none;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    font-size: var(--text-xs);
     flex-shrink: 0;
+    color: var(--color-heading);
     opacity: 0.45;
-    filter: grayscale(100%);
     user-select: none;
-    transition: opacity 0.1s, filter 0.1s;
+    transition: opacity 0.1s;
 }
+.pin-btn svg, .similar-btn svg, .voter-menu-btn svg { display: block; }
+.pin-btn .icon-fill { fill: none; }
+.pin-btn.pinned .icon-fill { fill: currentColor; }
 
 .pin-btn:hover, .similar-btn:hover, .voter-menu-btn:hover {
     opacity: 0.7;
 }
 
-.pin-btn.pinned {
-    opacity: 1;
-    filter: grayscale(100%) brightness(0.2);
-}
+.pin-btn.pinned { opacity: 1; }
 
 /* 📌 and ⋯ appear on hover; ⋯ stays while its menu is open, and always on touch screens */
 .voter-row.voter-cell-hover .pin-btn,
 .voter-row.voter-cell-hover .voter-menu-btn,
 .voter-row.voter-menu-open .voter-menu-btn {
-    display: inline;
+    display: inline-flex;
 }
 @media (hover: none) {
-    .voter-row .voter-menu-btn { display: inline; }
+    .voter-row .voter-menu-btn { display: inline-flex; }
 }
 
-.voter-menu-btn {
-    font-size: 13px;
-    font-weight: bold;
-    line-height: 1;
-    padding: 0 2px;
-    color: var(--color-heading);
-}
+.voter-menu-btn { padding: 0 1px; }
 .voter-row.voter-menu-open .voter-menu-btn { opacity: 0.85; }
 
 /* ≈ marks the reference voter of the Similar sort (started from the ⋯ menu) */
-.similar-btn {
-    font-weight: bold;
-}
-
 body.sort-similar .similar-btn.active {
-    display: inline;
+    display: inline-flex;
     opacity: 1;
 }
 
 .voter-row.row-pinned .pin-btn {
-    display: inline;
+    display: inline-flex;
 }
 
 .row-pinned-agg {
@@ -1465,9 +1456,6 @@ body.dark {
     --shadow-window:  0 24px 64px rgba(0,0,0,0.6);
 }
 
-body.dark .pin-btn.pinned {
-    filter: grayscale(100%) brightness(5);
-}
 
 /* Stats › Week tab: chart switcher + chart above the stats table */
 /* Same width as the chart SVG, so the switcher can sit inside the plot's top-right corner:
@@ -1623,6 +1611,86 @@ body.dark .pin-btn.pinned {
 /* Values popover: the chosen mode / comparison poll; Rankings popover: the shown rows */
 .settings-item.active, .settings-item.active:hover { background: var(--color-bg-tab-active); color: var(--color-tab-active); }
 .settings-item:disabled { cursor: default; }
+/* Inside menus and Settings, items are flat rows like the Menu's (Share keeps the bordered
+   buttons). Flyout items (.menu-popover) show a ✓ for the active choice instead of a fill. */
+.menu-popover .settings-list, #voter-menu .settings-list, #settings-box .settings-list { gap: 1px; }
+.menu-popover .settings-item, #voter-menu .settings-item, #settings-box .settings-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-item);
+    background: transparent;
+    font-size: var(--text-md);
+    color: var(--color-ink);
+}
+.menu-popover .settings-item:hover, #voter-menu .settings-item:hover, #settings-box .settings-item:hover,
+.menu-popover .settings-item:focus-visible, #voter-menu .settings-item:focus-visible, #settings-box .settings-item:focus-visible {
+    background: var(--color-hover);
+}
+.menu-popover .settings-item { padding-left: 4px; }
+.menu-popover .settings-item::before {
+    content: "";
+    flex: 0 0 18px;
+    height: 14px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+    visibility: hidden;
+}
+.menu-popover .settings-item.active::before { visibility: visible; }
+.menu-popover .settings-item.active, .menu-popover .settings-item.active:hover { color: var(--color-ink); }
+.menu-popover .settings-item.active:not(:hover):not(:focus-visible) { background: transparent; }
+.menu-popover .settings-item[data-hint]::after { margin-left: auto; float: none; }
+.menu-popover .settings-select {
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-item);
+    background: var(--color-field);
+    font-size: var(--text-md);
+    color: var(--color-ink);
+}
+.menu-popover .settings-group, #settings-box .settings-group, #voter-menu .settings-group {
+    margin: 10px 10px 4px;
+    opacity: 1;
+    letter-spacing: 0.05em;
+    color: var(--color-muted);
+}
+#settings-title + .settings-group, .menu-popover > .settings-group:first-child { margin-top: 2px; }
+#settings-box { padding: 14px 8px 10px; }
+#settings-box .window-title { margin-left: 10px; }
+.menu-popover, #voter-menu { padding: 6px; }
+#voter-menu-title { margin: 4px 10px 6px; }
+
+/* Settings › Display switches (role="switch"; refreshSettingsLabels() sets aria-checked) */
+.settings-switch > span:first-child { flex: 1; }
+.settings-switch .switch {
+    position: relative;
+    flex: 0 0 28px;
+    height: 16px;
+    border-radius: 8px;
+    background: var(--color-pressed);
+    transition: background-color 0.15s ease;
+}
+.settings-switch .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+    transition: transform 0.15s ease;
+}
+.settings-switch[aria-checked="true"] .switch { background: var(--color-ink); }
+.settings-switch[aria-checked="true"] .switch::after { transform: translateX(12px); }
+body.dark .settings-switch[aria-checked="true"] .switch::after { background: #1d1d1f; }
+
 /* Dev stays dimmed until the PIN is entered (still clickable unless locked out) */
 .settings-item.dimmed, .settings-item.dimmed:hover { opacity: 0.35; }
 

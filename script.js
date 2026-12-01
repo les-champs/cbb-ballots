@@ -53,30 +53,20 @@ function svgColors() {
 }
 
 // Settings items live in the Settings window (#settings-modal, opened from Menu › Settings).
-// Labels name what clicking does (e.g. "Nav Arrows ON" turns them on), so refresh them whenever it changes.
+// Settings › Display switches: refresh their on/off state (aria-checked) whenever a setting changes.
 function refreshSettingsLabels(root = document) {
-    root.querySelectorAll('.settings-item[data-action="darkMode"]').forEach(o => {
-        o.textContent = isDarkMode() ? 'Light Mode' : 'Dark Mode';
-    });
-    const dimOn = document.body.classList.contains('highlight-dim');
-    root.querySelectorAll('.settings-item[data-action="highlightMode"]').forEach(o => {
-        o.textContent = dimOn ? 'Glow Highlights' : 'Dim Highlights';
-    });
-    const compactOn = document.body.classList.contains('compact-table');
-    root.querySelectorAll('.settings-item[data-action="compactTable"]').forEach(o => {
-        o.textContent = compactOn ? 'Standard Table' : 'Compact Table';
-    });
-    const arrowsOn = document.body.classList.contains('show-week-arrows');
-    root.querySelectorAll('.settings-item[data-action="weekArrows"]').forEach(o => {
-        o.textContent = arrowsOn ? 'Nav Arrows OFF' : 'Nav Arrows ON';
-    });
-    const avgLinesOn = document.body.classList.contains('show-avg-lines');
-    root.querySelectorAll('.settings-item[data-action="avgLines"]').forEach(o => {
-        o.textContent = avgLinesOn ? 'Avg Lines OFF' : 'Avg Lines ON';
-    });
-    const weightedOn = document.body.classList.contains('weighted-consensus');
-    root.querySelectorAll('.settings-item[data-action="weightedConsensus"]').forEach(o => {
-        o.textContent = weightedOn ? 'Weighted Consensus OFF' : 'Weighted Consensus ON';
+    // Display switches: constant labels, state in aria-checked (the switch's look follows it)
+    const on = c => document.body.classList.contains(c);
+    const states = {
+        avgLines: on('show-avg-lines'),
+        compactTable: on('compact-table'),
+        darkMode: isDarkMode(),
+        highlightMode: !on('highlight-dim'),  // "Glow Highlights": on when not dimmed
+        weekArrows: on('show-week-arrows'),
+        weightedConsensus: on('weighted-consensus'),
+    };
+    Object.entries(states).forEach(([action, isOn]) => {
+        root.querySelectorAll(`.settings-switch[data-action="${action}"]`).forEach(o => o.setAttribute('aria-checked', isOn ? 'true' : 'false'));
     });
     // Dev is dimmed unless the locked keybinds are unlocked today. Reads storage directly
     // because this can run before the PIN-lock section (and its `let`s) near the end of the file.
@@ -1713,6 +1703,13 @@ function applyTableSort(sort, keepPicker = false) {
 
 }
 
+// Small inline SVG icons (currentColor), used by bindVoterCells()
+const ICONS = {
+    pin: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path class="icon-fill" d="M6 2h4l-.5 4 2.5 2.5v1H4v-1L6.5 6z"/><path d="M8 9.5V14"/></svg>',
+    more: '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="12.5" cy="8" r="1.4"/></svg>',
+    similar: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6.2c1.6-1.6 3.4-1.6 5.5 0s3.9 1.6 5.5 0M2.5 10.6c1.6-1.6 3.4-1.6 5.5 0s3.9 1.6 5.5 0"/></svg>',
+};
+
 function bindVoterCells(root) {
     (root || document).querySelectorAll(".voter-cell").forEach(cell => {
         if (cell.dataset.bound) return;
@@ -1722,7 +1719,7 @@ function bindVoterCells(root) {
         if (!cell.querySelector(".pin-btn")) {
             const pin = document.createElement("span");
             pin.className = "pin-btn";
-            pin.textContent = "📌";
+            pin.innerHTML = ICONS.pin;
             pin.addEventListener("click", e => {
                 e.stopPropagation();
                 const row = cell.closest("tr");
@@ -1738,7 +1735,7 @@ function bindVoterCells(root) {
         if (!cell.querySelector(".similar-btn") && voterMenuCanSimilar(simRow)) {
             const sim = document.createElement("span");
             sim.className = "similar-btn";
-            sim.textContent = "≈";
+            sim.innerHTML = ICONS.similar;
             sim.title = "Stop similarity sort";
             sim.addEventListener("click", e => {
                 e.stopPropagation();
@@ -1751,7 +1748,7 @@ function bindVoterCells(root) {
         if (!cell.querySelector(".voter-menu-btn")) {
             const more = document.createElement("span");
             more.className = "voter-menu-btn";
-            more.textContent = "⋯";
+            more.innerHTML = ICONS.more;
             more.addEventListener("click", e => {
                 e.stopPropagation();
                 toggleVoterMenu(more);

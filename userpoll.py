@@ -1727,24 +1727,30 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
     bpi_files_js = json.dumps(get_bpi_files())
     profile_files_js = json.dumps(get_profile_files())
     return f"""<!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<title>Userpoll Landscape</title>
 <meta charset="UTF-8">
+<title>Userpoll Landscape</title>
 <meta name="viewport" content="width=1200, user-scalable=yes">
+<meta name="description" content="Landscape view of r/collegebasketball userpoll ballots.">
+<link rel="canonical" href="https://www.userpoll-landscape.com/">
+<meta name="theme-color" content="#f8f8f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1a1a" media="(prefers-color-scheme: dark)">
 <link id="favicon" rel="icon" type="image/png" href="data:,">
 <!-- Open Graph / link preview -->
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://www.userpoll-landscape.com/">
+<meta property="og:site_name" content="Userpoll Landscape">
 <meta property="og:title" content="Userpoll Landscape">
 <meta property="og:description" content="Landscape view of r/collegebasketball userpoll ballots.">
-<meta property="og:image" content="https://les-champs.github.io/cbb-ballots/thumbnail.png">
+<meta property="og:image" content="https://www.userpoll-landscape.com/thumbnail.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <!-- Twitter/X card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Userpoll Landscape">
 <meta name="twitter:description" content="Landscape view of r/collegebasketball userpoll ballots.">
-<meta name="twitter:image" content="https://les-champs.github.io/cbb-ballots/thumbnail.png">
+<meta name="twitter:image" content="https://www.userpoll-landscape.com/thumbnail.png">
 <style>
 {CSS}
 </style>
@@ -1834,12 +1840,12 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
     <h2 id="settings-title" class="window-title">Settings</h2>
     <h3 class="settings-group">Display</h3>
     <ul class="settings-list">
-      <li><button class="settings-item" data-action="avgLines">Avg Lines ON</button></li>
-      <li><button class="settings-item" data-action="compactTable">Compact Table</button></li>
-      <li><button class="settings-item" data-action="darkMode">Dark Mode</button></li>
-      <li><button class="settings-item" data-action="highlightMode">Glow Highlights</button></li>
-      <li><button class="settings-item" data-action="weekArrows">Nav Arrows ON</button></li>
-      <li><button class="settings-item" data-action="weightedConsensus">Weighted Consensus ON</button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="avgLines"><span>Average Lines</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="compactTable"><span>Compact Table</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="darkMode"><span>Dark Mode</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="highlightMode"><span>Glow Highlights</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="weekArrows"><span>Week Arrows</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="weightedConsensus"><span>Weighted Consensus</span><span class="switch" aria-hidden="true"></span></button></li>
     </ul>
     <h3 class="settings-group">Other</h3>
     <ul class="settings-list">
@@ -2091,6 +2097,7 @@ def build_ap_html(week_tabs_html, week_data_html, fragment_years=None, ap_tenure
     # Update title and meta
     full_html = full_html.replace("<title>Userpoll Landscape</title>", "<title>Associated Press Landscape</title>")
     full_html = full_html.replace('content="Userpoll Landscape"', 'content="Associated Press Landscape"')
+    full_html = full_html.replace('https://www.userpoll-landscape.com/"', 'https://www.userpoll-landscape.com/ap-ballots.html"')
     full_html = full_html.replace(
         'content="Landscape view of r/collegebasketball userpoll ballots."',
         'content="Landscape view of AP Top 25 individual voter ballots."'
