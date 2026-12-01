@@ -896,8 +896,8 @@ kbd {
 .records-view:first-child { margin-left: 0; }
 .records-view.active { opacity: 1; cursor: default; }
 .records-view:not(.active):hover { opacity: 0.65; }
-/* Picker: "Score BPI Record" after the view switch (what the Recent Games chips show); submenu size, like .week-chart-switch */
-.tp-show-switch { margin-left: 0.55em; font-size: 14px; }
+/* Picker: "Score BPI Record Quad" in the Recent Games header (what its chips show) */
+.tp-show-switch { margin-left: 1.2em; }
 .records-note { font-size: 11px; opacity: 0.6; }
 #season-stats-title:has(.records-title-note) { display: flex; align-items: baseline; gap: 16px; }
 .records-title-note { margin-left: auto; font-weight: normal; white-space: nowrap; }
@@ -921,7 +921,7 @@ kbd {
 #season-stats-table.season-records > thead > tr > th, #season-stats-table.season-records > tbody > tr > td { border-right: none; }
 #season-stats-table.season-records > thead > tr > th:nth-child(6):not(:last-child), #season-stats-table.season-records > tbody > tr > td:nth-child(6):not(:last-child) { border-right: 1px solid var(--color-border-nth); }
 #season-stats-table.season-records tr.records-team-row { cursor: pointer; }
-/* No hover highlight in the Records views (Userpoll / Conferences / Tool); the MM + P12 report keeps it */
+/* No hover highlight in the Records views (Team Stats / UserRank); the MM + P12 report keeps it */
 #season-stats-table.season-mmp12 tr.records-team-row:hover > td,
 #season-stats-table.season-records tr.records-team-row.expanded > td { background: var(--color-bg-spread-hover); }
 /* Expanded game list (Records row click) */
@@ -968,7 +968,7 @@ kbd {
     text-align: left; font-weight: bold; font-size: 12px; color: var(--color-modal-h2);
     padding-top: 12px; border-right: none;
 }
-/* Conferences view: conference dropdown above the table */
+/* Team Stats view: votes / conference dropdown above the table */
 #season-stats-table.season-records caption.records-conf-caption { caption-side: top; text-align: left; padding: 0 0 8px; }
 .records-conf-dd { position: relative; display: inline-block; }
 .records-conf-btn { display: inline-block; width: auto; min-width: 180px; text-align: left; padding-right: 22px; position: relative; }
@@ -1049,7 +1049,7 @@ kbd {
 #season-stats-table .logo-sm.logo-filler { display: inline-flex; font-size: 11px; }
 /* Records › Picker: drag-to-reorder rows (initPickerDrag); # stays with the position */
 #season-stats-table.season-teampicker tbody.tp-body { user-select: none; -webkit-user-select: none; }
-#season-stats-table.season-teampicker tr.tp-row { cursor: grab; }
+#season-stats-table.season-teampicker tr.tp-row { cursor: default; }
 #season-stats-table.season-teampicker tr.tp-row td.tp-handle { touch-action: none; }
 #season-stats-table.season-teampicker tbody.tp-drag-active,
 #season-stats-table.season-teampicker tbody.tp-drag-active tr.tp-row { cursor: grabbing; }

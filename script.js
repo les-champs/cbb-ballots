@@ -7908,13 +7908,14 @@ const resumeMarkHeads = () => `<th class="records-bestw-col" title="${WIN_TIP}">
     + `<th class="records-sev-col" title="${SEV_TIP}">L</th>`;
 
 // ── Records tab (Year window) ───────────────────────────────────────────────
-// Uses the ESPN data layer above. Sub-views: "week" = teams receiving votes in the
-// active week, in points order; "all" = every D1 team grouped by conference (ours for
-// 2025+, ESPN's before). Clicking a team row expands its game list (fetchTeamSchedule);
-// expanded teams are remembered in _recordsExpanded across re-renders.
-let _recordsView = "week";  // "week" | "all"
-// Conferences view: the conference picked in the dropdown above the table; null or a name
-// the season doesn't have falls back to the first conference (alphabetical).
+// Uses the ESPN data layer above. Sub-views: "all" (tab "Team Stats") = a dropdown picks either
+// "Week WW Userpoll Votes" (default: teams receiving votes in the active week, in points order)
+// or one conference (ours for 2025+, ESPN's before); "picker" (tab "UserRank"). Clicking a team
+// row expands its game list (fetchTeamSchedule); expanded teams are remembered in
+// _recordsExpanded across re-renders.
+let _recordsView = "all";  // "all" | "picker"
+// Team Stats dropdown: the conference picked; null / "" (or a name the season doesn't have)
+// means the default "Week WW Userpoll Votes" list.
 let _recordsConf = null;
 let _recordsRenderToken = 0;
 const _recordsExpanded = new Set();   // `${season}:${espnId}`
@@ -7923,19 +7924,14 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
     const modal = document.getElementById("season-stats-modal");
     const title = document.getElementById("season-stats-title");
     const table = document.getElementById("season-stats-table");
-    // Title: "YYYY Records — Userpoll Conferences Tool", the switch styled like the Week window's tabs.
+    // Title: "YYYY Records — Team Stats UserRank", the switch styled like the Week window's tabs.
     // Picker only where it has its data (pickerAvailable()).
     const hasPicker = pickerAvailable(currentYear);
-    if (_recordsView === "picker" && !hasPicker) _recordsView = "week";
-    const views = [["week", "Userpoll"], ["all", "Conferences"], ...(hasPicker ? [["picker", "UserRank"]] : [])];
+    if (_recordsView !== "picker" || !hasPicker) _recordsView = "all";
+    const views = [["all", "Team Stats"], ...(hasPicker ? [["picker", "UserRank"]] : [])];
     const switcher = `<span class="records-switch">${views.map(([k, l]) =>
         `<span class="records-view${_recordsView === k ? " active" : ""}" data-view="${k}">${l}</span>`).join("")}</span>`;
-    // Picker adds a small "Score BPI Record Quad" switch (what the Recent Games chips show, pickerShowMode()).
-    const showSwitch = _recordsView === "picker"
-        ? `<span class="records-switch tp-show-switch">${PICKER_SHOW.map(([k, l]) =>
-            `<span class="records-view${pickerShowMode() === k ? " active" : ""}" data-show="${k}">${l}</span>`).join("")}</span>`
-        : "";
-    title.innerHTML = `<span class="records-title-main">${currentYear}${isApMode ? " AP" : ""} Records — ${switcher}${showSwitch}</span>`
+    title.innerHTML = `<span class="records-title-main">${currentYear}${isApMode ? " AP" : ""} Records — ${switcher}</span>`
         + `<span class="records-note records-title-note"></span>`;
     title.querySelectorAll(".records-view[data-view]").forEach(el => el.addEventListener("click", () => {
         if (el.classList.contains("active")) return;
@@ -7951,7 +7947,8 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
     const weekTab = isApMode
         ? getSortedApTabs().find(t => t.dataset.week === weekId) || activeTab
         : activeTab;
-    const weekLabel = weekTextLabel(weekTab) || `Week ${displayWeekNum(weekTab)}`;
+    const weekLabel = `Week ${String(displayWeekNum(weekTab)).padStart(2, "0")}`;
+    const votesLabel = `${weekLabel} ${isApMode ? "AP" : "Userpoll"} Votes`;
 
     const token = ++_recordsRenderToken;
     let last = [null, null];   // latest ESPN result, so the quad data can re-render with it
@@ -7965,7 +7962,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         if (isPicker && search && document.activeElement === search) { _pickerSearchRefocus = true; _pickerSearchText = search.value; }
         const html = isPicker
             ? buildPickerTableHtml(currentYear, data, error)
-            : buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error);
+            : buildRecordsTableHtml(currentYear, weekId, weekLabel, votesLabel, data, error);
         // UserRank: keep the existing search caption (its box keeps focus and listeners) and swap
         // the rest. Replacing the box and refocusing the new one made every add slow in Safari,
         // which analyses each newly focused text box (see buildPickerTableHtml()'s <form>).
@@ -8001,6 +7998,12 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         table.querySelector(".records-retry")?.addEventListener("click", () =>
             showSeasonRecords(currentYear, isApMode, activeTab));
         initRecordsLogos(table);
+        // UserRank's "Score BPI Record Quad" switch in the Recent Games header (new each render).
+        table.querySelectorAll(".records-view[data-show]").forEach(el => el.addEventListener("click", () => {
+            if (el.classList.contains("active")) return;
+            setPickerShowMode(el.dataset.show);
+            render(...last);
+        }));
         if (!data) return;
         const tbody = table.querySelector("tbody");
         if (isPicker) {
@@ -8044,13 +8047,6 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
             if (_recordsExpanded.has(`${currentYear}:${tr.dataset.espn}`)) toggleTeamGames(tr, currentYear, data, true);
         });
     };
-
-    title.querySelectorAll(".records-view[data-show]").forEach(el => el.addEventListener("click", () => {
-        if (el.classList.contains("active")) return;
-        setPickerShowMode(el.dataset.show);
-        title.querySelectorAll(".records-view[data-show]").forEach(x => x.classList.toggle("active", x === el));
-        render(...last);
-    }));
 
     const cached = espnCachedData(`records:${currentYear}`);
     render(cached, null);   // cached data (or a loading row) right away
@@ -8244,9 +8240,8 @@ function recordsNoteHtml(currentYear, data) {
 }
 
 const RECORDS_NAME_MAX = 17;   // longest display name kept as is ("Mississippi State")
-function buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error) {
+function buildRecordsTableHtml(currentYear, weekId, weekLabel, votesLabel, data, error) {
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const view = _recordsView;
     // Quad columns after Conf when the season has NET / quad data (fetchQuads()): NET rank
     // ESPN SOR + SOS ranks (from quads-YEAR.json, RESUME_FROM_SEASON onwards; left of the
     // line after Conf), then NET rank (once NET is out), then ESPN BPI score + offense +
@@ -8330,16 +8325,32 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error) {
             <td class="team-col"${name !== fullName ? ` title="${esc(fullName)}"` : ""}>${esc(name)}</td>${cells}</tr>`;
     };
 
-    // Poll points in the active week (official ballots) set the Week view's order.
-    const ballots = Object.entries(buildDeltaData(true)[weekId] || {})
-        .filter(([u]) => u !== "Official Overall" && u !== "AP Overall")
-        .map(([, ts]) => ts.slice(0, 25));
-    const pts = {};
-    ballots.forEach(b => b.forEach((t, i) => { if (t) pts[t] = (pts[t] || 0) + (25 - i); }));
+    // Dropdown above the table: "Week WW Userpoll Votes" (default, value "") then the conferences.
+    // Our conferences for 2025+ (same as Shift+K); ESPN's grouping for earlier seasons.
+    const ours = conferenceTable(currentYear);
+    const groups = ours
+        ? Object.entries(ours).map(([name, teams]) => ({ name, members: teams.map(t => [t, espnIdFor(t)]) }))
+        : data.confs.map(c => ({ name: c.name, members: c.ids.map(id => [keyOf(id), id]) }));
+    groups.sort((a, b) => a.name.localeCompare(b.name));
+    const pick = (_recordsConf && groups.find(g => g.name === _recordsConf)) || null;   // null = votes
+    // A button + a short scrolling list (a native <select>'s open list can't be height-limited),
+    // wired by initRecordsConfDropdown().
+    const opts = [{ value: "", label: votesLabel, g: null }, ...groups.map(g => ({ value: g.name, label: g.name, g }))];
+    const caption = `<caption class="records-conf-caption"><span class="records-conf-dd">`
+        + `<button type="button" class="settings-select records-conf-btn" aria-haspopup="listbox" aria-expanded="false">${esc(pick ? pick.name : votesLabel)}</button>`
+        + `<span class="records-conf-list" role="listbox" aria-label="Teams" hidden>${opts.map(o =>
+            `<button type="button" role="option" class="records-conf-opt${o.g === pick ? " active" : ""}" data-conf="${esc(o.value)}"`
+            + ` aria-selected="${o.g === pick}">${esc(o.label)}</button>`).join("")}</span></span></caption>`;
 
-    let body = "", caption = "";
-    if (view === "week") {
-        // Same order as Official Overall / the Stats tab (points desc, ties in ballot order)
+    let body = "";
+    if (!pick) {
+        // Poll points in the active week (official ballots); same order as Official Overall /
+        // the Stats tab (points desc, ties in ballot order).
+        const ballots = Object.entries(buildDeltaData(true)[weekId] || {})
+            .filter(([u]) => u !== "Official Overall" && u !== "AP Overall")
+            .map(([, ts]) => ts.slice(0, 25));
+        const pts = {};
+        ballots.forEach(b => b.forEach((t, i) => { if (t) pts[t] = (pts[t] || 0) + (25 - i); }));
         const order = Object.entries(pts).sort((a, b) => b[1] - a[1]).map(([t]) => t);
         if (!order.length) {
             body = `<tr><td colspan="${COLS}" class="records-msg">No ballots for ${esc(weekLabel)}.</td></tr>`;
@@ -8348,41 +8359,25 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error) {
             body += row(i + 1, team, espnIdFor(team), i === 24 && order.length > 25 ? "records-t25-end" : "");
         });
     } else {
-        // Our conferences for 2025+ (same as Shift+K); ESPN's grouping for earlier seasons.
-        const ours = conferenceTable(currentYear);
-        const groups = ours
-            ? Object.entries(ours).map(([name, teams]) => ({ name, members: teams.map(t => [t, espnIdFor(t)]) }))
-            : data.confs.map(c => ({ name: c.name, members: c.ids.map(id => [keyOf(id), id]) }));
-        groups.sort((a, b) => a.name.localeCompare(b.name));
-        // Dropdown above the table picks the conference shown: a button + a short scrolling list
-        // (a native <select>'s open list can't be height-limited), wired by initRecordsConfDropdown().
-        const pick = groups.find(g => g.name === _recordsConf) || groups[0];
-        caption = `<caption class="records-conf-caption"><span class="records-conf-dd">`
-            + `<button type="button" class="settings-select records-conf-btn" aria-haspopup="listbox" aria-expanded="false">${esc(pick?.name || "")}</button>`
-            + `<span class="records-conf-list" role="listbox" aria-label="Conference" hidden>${groups.map(g =>
-                `<button type="button" role="option" class="records-conf-opt${g === pick ? " active" : ""}" data-conf="${esc(g.name)}"`
-                + ` aria-selected="${g === pick}">${esc(g.name)}</button>`).join("")}</span></span></caption>`;
         const confPct = r => {
             const m = /^(\d+)-(\d+)/.exec(r?.confRecord || "");
             return m && +m[1] + +m[2] ? +m[1] / (+m[1] + +m[2]) : -1;
         };
-        (pick ? [pick] : []).forEach(g => {
-            const members = g.members.slice().sort(([, a], [, b]) => {
-                const ra = data.byId[a], rb = data.byId[b];
-                return (confPct(rb) - confPct(ra)) || ((rb?.pct ?? -1) - (ra?.pct ?? -1))
-                    || ((rb?.wins ?? 0) - (ra?.wins ?? 0));
-            });
-            members.forEach(([team, id], i) => {
-                body += row(i + 1, team, id);
-            });
+        const members = pick.members.slice().sort(([, a], [, b]) => {
+            const ra = data.byId[a], rb = data.byId[b];
+            return (confPct(rb) - confPct(ra)) || ((rb?.pct ?? -1) - (ra?.pct ?? -1))
+                || ((rb?.wins ?? 0) - (ra?.wins ?? 0));
+        });
+        members.forEach(([team, id], i) => {
+            body += row(i + 1, team, id);
         });
     }
     return `${caption}${head}<tbody>${body}</tbody>`;
 }
 
-// Conferences view dropdown (buildRecordsTableHtml's caption): the button opens a short scrolling
-// list; picking a conference calls onPick(name). Outside click / Escape closes it. Keyboard (list open,
-// or button focused): typing letters jumps to the first conference starting with them (typed within
+// Team Stats dropdown (buildRecordsTableHtml's caption): the button opens a short scrolling list;
+// picking an entry calls onPick(name) ("" = the votes list). Outside click / Escape closes it. Keyboard (list open,
+// or button focused): typing letters jumps to the first entry starting with them (typed within
 // RECORDS_CONF_TYPE_MS of each other they build up, e.g. "big" → Big 12), ↑/↓ move, Enter picks.
 const RECORDS_CONF_TYPE_MS = 800;
 function initRecordsConfDropdown(table, onPick) {
@@ -8413,7 +8408,7 @@ function initRecordsConfDropdown(table, onPick) {
             const now = Date.now();
             typed = (now - typedAt < RECORDS_CONF_TYPE_MS ? typed : "") + e.key.toLowerCase();
             typedAt = now;
-            const starts = q => opts.filter(o => o.dataset.conf.toLowerCase().startsWith(q));
+            const starts = q => opts.filter(o => o.textContent.toLowerCase().startsWith(q));
             // Repeating one letter cycles through the conferences starting with it.
             const same = typed.length > 1 && [...typed].every(c => c === typed[0]);
             const hits = starts(typed);
@@ -8475,7 +8470,7 @@ const PICKER_GAMES = 5;
 const PICKER_SEARCH_MAX = 8;    // search results shown at once
 let _pickerSearchRefocus = false, _pickerSearchText = "";   // search focus + text to restore after a re-render
 const _pickerRecent = {};   // season → {espnId: [game]} finished since the quads snapshot
-// What the Recent Games chips show after the opponent logo (small title switch "Score BPI Record Quad"):
+// What the Recent Games chips show after the opponent logo (switch "Score BPI Record Quad" in the column header):
 // the game score, the opponent's current BPI rating, the opponent's current W-L, or the game's quadrant.
 // Saved per viewer in localStorage pickerShow.
 const PICKER_SHOW = [["score", "Score"], ["bpi", "BPI"], ["record", "Record"], ["quad", "Quad"]];
@@ -8619,7 +8614,8 @@ function buildPickerTableHtml(season, data, error) {
         <th title="Strength of Record rank">SOR</th>
         <th title="Pts above avg D1 team per 70 poss.">BPI</th>
         ${[1, 2, 3, 4].map(q => `<th class="records-quad-col${q === 1 ? " records-q1-col" : ""}${q === 4 ? " records-q4-col" : ""}" title="${quadTip}">Q${q}</th>`).join("")}${resumeMarkHeads()}
-        <th class="records-opps-col tp-wins-col">Recent Games</th><th></th>
+        <th class="records-opps-col tp-wins-col">Recent Games<span class="records-switch tp-show-switch">${PICKER_SHOW.map(([k, l]) =>
+            `<span class="records-view${pickerShowMode() === k ? " active" : ""}" data-show="${k}">${l}</span>`).join("")}</span></th><th></th>
     </tr></thead>`;
     const msg = text => `${head}<tbody><tr><td colspan="${COLS}" class="records-msg">${text}</td></tr></tbody>`;
     if (!data) return msg(error ? `Couldn't load records from ESPN (${esc(error)}). <span class="records-retry">Retry</span>` : "Loading");
@@ -9852,6 +9848,12 @@ function showMmP12Report() {
             render(...last);
         }));
         initRecordsLogos(table);
+        // UserRank's "Score BPI Record Quad" switch in the Recent Games header (new each render).
+        table.querySelectorAll(".records-view[data-show]").forEach(el => el.addEventListener("click", () => {
+            if (el.classList.contains("active")) return;
+            setPickerShowMode(el.dataset.show);
+            render(...last);
+        }));
         if (!data) return;
         const tbody = table.querySelector("tbody");
         tbody.addEventListener("click", e => {
