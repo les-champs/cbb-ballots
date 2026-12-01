@@ -4057,7 +4057,7 @@ function updateFavicon(n) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     do {
-        ctx.font = `bold ${fontSize}px sans-serif`;
+        ctx.font = `bold ${fontSize}px system-ui, -apple-system, sans-serif`;
         fontSize--;
     } while (ctx.measureText(label).width > size * 0.88 && fontSize > 4);
 

@@ -156,6 +156,14 @@ Local testing: `python3 -m http.server 8000` → http://localhost:8000. Opening 
 - ap-ballots.html: **Associated Press ↔ Data Ballots**.
 - AP-aware functions detect AP mode via `weekId.startsWith("week-ap-")` or `_apCurrentYear !== null` and use `getSortedApTabs()` instead of `getSortedTabs()`.
 
+### Design foundation (style.css, 2026-12-01)
+
+- **Font:** `--font-ui` (system-ui stack: SF Pro / Segoe UI) on `body`, the N/A overlay and the favicon canvas. Share images keep Barlow.
+- **Type scale for UI chrome:** `--text-xs` 11 / `--text-sm` 12 / `--text-md` 13 / `--text-lg` 15 / `--text-xl` 18 px. Every former 11px/12px size uses the tokens; the ballot table keeps its own literal sizes (13px names, 22px logos, 180px first column).
+- **State and shape tokens** (light in `:root`, dark in `body.dark`): `--color-ink`, `--color-muted`, `--color-hover`, `--color-pressed`, `--color-field`, `--color-hairline` (8%), `--color-edge` (12%), `--color-focus`, `--color-cell-hover`; `--radius-sm/item/md/menu/lg` (4/6/8/10/12); `--shadow-popover` (menus, voter menu, Records conference dropdown) and `--shadow-window` (all windows). Grayscale only: the highlight colors and green/red carry meaning, so no accent color.
+- **Hover = background, never scaling text.** Title parts, year/week picker buttons, the Menu toggle and voter name cells get a soft pill drawn with `background` + a `box-shadow` spread, so nothing changes width (fitPicker() measures the h1). Only `.team-logo` still scales on hover. One `:focus-visible` ring for all controls; `prefers-reduced-motion` turns transitions off.
+- Voter names are weight 600 (was bold).
+
 ### ap-ballots.html differences
 
 - AP weeks are the primary `.week-tab`s (IDs `week-YEAR-N`, no `data-poll`), so standard JS paths work with `_apCurrentYear === null`.

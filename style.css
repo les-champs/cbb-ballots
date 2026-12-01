@@ -51,10 +51,36 @@
     --color-border-kbd:      #ccc;
     --color-border-kbd-bot:  #bbb;
     --color-border-spread:   #bbb;
+
+    /* Foundation (2026-12): one font, a small type scale, and shared state colors,
+       radii and shadows for the UI chrome (menus, windows, buttons). The ballot table
+       keeps its own sizes. Grayscale only: highlight colors and green/red carry meaning. */
+    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --text-xs: 11px;
+    --text-sm: 12px;
+    --text-md: 13px;
+    --text-lg: 15px;
+    --text-xl: 18px;
+    --color-ink:             #1d1d1f;
+    --color-muted:           #636368;
+    --color-hover:           #ededf0;
+    --color-pressed:         #e3e3e8;
+    --color-field:           #f2f2f5;
+    --color-hairline:        rgba(0,0,0,0.08);
+    --color-edge:            rgba(0,0,0,0.12);
+    --color-focus:           #1d1d1f;
+    --color-cell-hover:      rgba(0,0,0,0.06);
+    --radius-sm:   4px;
+    --radius-item: 6px;
+    --radius-md:   8px;
+    --radius-menu: 10px;
+    --radius-lg:   12px;
+    --shadow-popover: 0 12px 32px rgba(0,0,0,0.14), 0 2px 6px rgba(0,0,0,0.06);
+    --shadow-window:  0 24px 64px rgba(0,0,0,0.22), 0 2px 8px rgba(0,0,0,0.08);
 }
 
 body {
-    font-family: sans-serif;
+    font-family: var(--font-ui);
     margin: 20px;
     background-color: var(--color-bg);
     overflow-x: auto;
@@ -79,12 +105,18 @@ h1 span {
     cursor: pointer;
     color: var(--color-heading);
     display: inline-block;
-    transition: transform 0.1s ease;
 }
 
-
-h1 span:hover {
-    transform: scale(1.02);
+/* Title parts (Official Ballots / year / week) get a soft pill on hover. The pill is
+   drawn with background + box-shadow spread, so it adds no width (fitPicker() measures
+   the h1). */
+#toggle-text, #year-text, #week-text {
+    border-radius: var(--radius-md);
+    transition: background-color 0.12s ease, box-shadow 0.12s ease;
+}
+#toggle-text:hover, #year-text:hover, #week-text:hover {
+    background: var(--color-hover);
+    box-shadow: 0 0 0 5px var(--color-hover);
 }
 
 
@@ -122,10 +154,11 @@ body.show-week-arrows .modal-week-arrows {
     background: none;
     color: var(--color-heading);
     cursor: pointer;
-    transition: transform 0.1s ease;
+    border-radius: var(--radius-md);
+    transition: background-color 0.12s ease;
 }
 .week-arrow:hover {
-    transform: scale(1.15);
+    background: var(--color-hover);
 }
 .week-arrow:focus:not(:focus-visible) {
     outline: none;
@@ -159,11 +192,13 @@ body.show-week-arrows .modal-week-arrows {
     padding: 0;
     margin-right: var(--picker-gap, 0.4em);
     font-family: inherit;
-    transition: transform 0.1s ease;
+    border-radius: var(--radius-md);
+    transition: background-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .picker-btn:hover {
-    transform: scale(1.05);
+    background: var(--color-hover);
+    box-shadow: 0 0 0 4px var(--color-hover);
 }
 
 /* "…" buttons shown when a picker is collapsed to fit the table width */
@@ -281,9 +316,8 @@ td.logo-cell .logo {
 .voter-name {
     display: inline-block;
     cursor: pointer;
-    transition: transform 0.1s ease;
     font-size: 13px;
-    font-weight: bold;
+    font-weight: 600;
     margin-left: 6px;
     white-space: nowrap;
     overflow: hidden;
@@ -292,8 +326,14 @@ td.logo-cell .logo {
     flex: 0 1 auto;
 }
 
-.voter-cell:hover .voter-name {
-    transform: scale(1.05);
+/* Hovering a voter's name cell tints it (background + spread shadow: no layout change) */
+.voter-cell {
+    border-radius: var(--radius-item);
+    transition: background-color 0.12s ease, box-shadow 0.12s ease;
+}
+.voter-cell:hover {
+    background: var(--color-cell-hover);
+    box-shadow: 0 0 0 3px var(--color-cell-hover);
 }
 
 .veteran-tag {
@@ -319,7 +359,7 @@ body.hide-veteran-tags .veteran-tag,
     margin-left: auto;
     padding-left: 4px;
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: normal;
     font-variant-numeric: tabular-nums;
     color: var(--color-consensus-dist);
@@ -343,7 +383,7 @@ body.hide-veteran-tags .veteran-tag,
 .pin-btn, .similar-btn, .voter-menu-btn {
     display: none;
     cursor: pointer;
-    font-size: 11px;
+    font-size: var(--text-xs);
     flex-shrink: 0;
     opacity: 0.45;
     filter: grayscale(100%);
@@ -414,7 +454,7 @@ body.sort-similar .similar-btn.active {
 .delta-label,
 .avg-label {
     display: none;
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: bold;
     line-height: 1;
     min-height: 11px;
@@ -454,11 +494,13 @@ body.delta-cons .delta-label { display: none; }
 .voters-toggle {
     cursor: pointer;
     display: inline-block;
-    transition: transform 0.1s ease;
+    border-radius: var(--radius-item);
+    transition: background-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .voters-toggle:hover {
-    transform: scale(1.05);
+    background: var(--color-hover);
+    box-shadow: 0 0 0 4px var(--color-hover);
 }
 
 .sort-picker {
@@ -587,7 +629,7 @@ body:has([id$="-modal"].open) {
 #keybind-legend-box {
     background: var(--color-bg-modal);
     border-radius: 8px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    box-shadow: var(--shadow-window);
     max-width: 520px;
     width: 95vw;
     max-height: 88vh;
@@ -612,7 +654,7 @@ body:has([id$="-modal"].open) {
 #pin-box {
     background: var(--color-bg-modal);
     border-radius: 8px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    box-shadow: var(--shadow-window);
     padding: 20px 24px;
     text-align: center;
 }
@@ -667,14 +709,14 @@ kbd {
     border-radius: 4px;
     padding: 1px 6px;
     font-family: inherit;
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--color-kbd);
     line-height: 1.5;
 }
 #voter-history-box {
     background: var(--color-bg-modal);
     border-radius: 8px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    box-shadow: var(--shadow-window);
     max-width: 95vw;
     max-height: 88vh;
     overflow: auto;
@@ -692,7 +734,7 @@ kbd {
     width: auto;
 }
 #voter-history-table th {
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: normal;
     padding: 2px 4px;
     text-align: center;
@@ -706,7 +748,7 @@ kbd {
     width: 1px;
 }
 #voter-history-table td.week-label {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--color-history-td-week);
     text-align: left;
     white-space: nowrap;
@@ -726,7 +768,7 @@ kbd {
 }
 #voter-history-table td.no-ballot {
     color: var(--color-history-noblt);
-    font-size: 11px;
+    font-size: var(--text-xs);
     letter-spacing: 1px;
 }
 
@@ -738,7 +780,7 @@ kbd {
     table-layout: auto;
 }
 #voter-history-table .week-stats-table th {
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: normal;
     padding: 4px 8px;
     text-align: center;
@@ -754,10 +796,10 @@ kbd {
     white-space: nowrap;
     overflow: hidden;
 }
-#voter-history-table .week-stats-table td:first-child { font-size: 11px; }
-#voter-history-table .week-stats-table td.team-col { text-align: left; font-size: 12px; color: var(--color-table-team-col); white-space: normal; overflow: visible; min-width: 80px; }
+#voter-history-table .week-stats-table td:first-child { font-size: var(--text-xs); }
+#voter-history-table .week-stats-table td.team-col { text-align: left; font-size: var(--text-sm); color: var(--color-table-team-col); white-space: normal; overflow: visible; min-width: 80px; }
 #voter-history-table .week-stats-table .logo-sm { height: 20px; width: 20px; object-fit: contain; vertical-align: middle; }
-#voter-history-table .week-stats-table tr.rv-divider td { padding: 6px 0 2px; color: var(--color-divider-text); font-size: 11px; text-align: left; border-bottom: none; }
+#voter-history-table .week-stats-table tr.rv-divider td { padding: 6px 0 2px; color: var(--color-divider-text); font-size: var(--text-xs); text-align: left; border-bottom: none; }
 #voter-history-table .week-stats-table th:nth-child(5), #voter-history-table .week-stats-table td:nth-child(5),
 #voter-history-table .week-stats-table th:nth-child(6), #voter-history-table .week-stats-table td:nth-child(6),
 #voter-history-table .week-stats-table th:nth-child(7), #voter-history-table .week-stats-table td:nth-child(7),
@@ -770,7 +812,7 @@ kbd {
 #voter-history-table .week-stats-table th:nth-child(12), #voter-history-table .week-stats-table td:nth-child(12),
 #voter-history-table .week-stats-table th:nth-child(14), #voter-history-table .week-stats-table td:nth-child(14) { border-right: 1px solid var(--color-border-strong); }
 /* W / L (last two columns): opponents beaten / lost to since the previous poll (fillWeekResults() in script.js) */
-#voter-history-table .week-stats-table .ws-rec { white-space: nowrap; font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
+#voter-history-table .week-stats-table .ws-rec { white-space: nowrap; font-size: var(--text-xs); opacity: 0.6; font-variant-numeric: tabular-nums; }
 /* Centered under the chart and as wide as it (.week-chart-panel): every column but W / L
    shrinks to its content (width: 1px + nowrap), so W and L take up the remaining width.
    Weeks without W / L keep the content-width table, still centered. */
@@ -779,7 +821,7 @@ kbd {
 #voter-history-table .week-stats-table:not(.ws-no-results) th:not(.ws-res),
 #voter-history-table .week-stats-table:not(.ws-no-results) td:not(.ws-res) { width: 1px; }
 #voter-history-table .week-stats-table:not(.ws-no-results) td.team-col { white-space: nowrap; }
-#voter-history-table .week-stats-table td.ws-res { white-space: normal; text-align: left; font-size: 11px; line-height: 1.3; padding: 2px 6px; }
+#voter-history-table .week-stats-table td.ws-res { white-space: normal; text-align: left; font-size: var(--text-xs); line-height: 1.3; padding: 2px 6px; }
 #voter-history-table .week-stats-table th.ws-res { text-align: left; padding-left: 6px; }
 #voter-history-table .week-stats-table .ws-res-list { display: flex; flex-wrap: wrap; gap: 3px 9px; justify-content: flex-start; }
 /* Game chip: site (vs / @ / N) + 16px logo + score. Every chip is the same width,
@@ -797,15 +839,15 @@ kbd {
 
 
 /* Stats › Week › Conference tab (buildConferenceView() in script.js) */
-.conf-view { position: relative; width: min(833px, 94vw); margin: 0 auto; font-size: 12px; }
+.conf-view { position: relative; width: min(833px, 94vw); margin: 0 auto; font-size: var(--text-sm); }
 /* Window ~10% shorter than its content (839px → 755px); the rest scrolls inside the box */
 #voter-history-box:has(.conf-view) { max-height: min(755px, 79vh); }
 .conf-empty { padding: 40px 0; text-align: center; color: var(--color-section-title); }
 .conf-section { margin-bottom: 14px; }
 /* Two equal halves; the pie is centered in the left one (right half reserved for a second chart) */
-.conf-stats-table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 12px; font-variant-numeric: tabular-nums; }
+.conf-stats-table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 #voter-history-table .conf-stats-table th, #voter-history-table .conf-stats-table td { border-right: none; }
-#voter-history-table .conf-stats-table th { font-size: 11px; font-weight: normal; padding: 4px 6px; text-align: center; white-space: nowrap; vertical-align: bottom; }
+#voter-history-table .conf-stats-table th { font-size: var(--text-xs); font-weight: normal; padding: 4px 6px; text-align: center; white-space: nowrap; vertical-align: bottom; }
 #voter-history-table .conf-stats-table td { padding: 3px 6px; text-align: center; border-bottom: 1px solid var(--color-border-subtle); white-space: nowrap; vertical-align: middle; }
 #voter-history-table .conf-stats-table .conf-teams { text-align: left; white-space: normal; line-height: 0; padding-top: 2px; padding-bottom: 2px; }
 #voter-history-table .conf-stats-table th.conf-teams { line-height: normal; }
@@ -835,7 +877,7 @@ kbd {
 #season-stats-box {
     background: var(--color-bg-modal);
     border-radius: 8px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    box-shadow: var(--shadow-window);
     width: max-content;
     max-width: 95vw;
     max-height: 88vh;
@@ -863,7 +905,7 @@ kbd {
     table-layout: auto;
 }
 #season-stats-table th {
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: normal;
     padding: 4px 8px;
     text-align: center;
@@ -877,18 +919,18 @@ kbd {
     white-space: nowrap;
     vertical-align: middle;
 }
-#season-stats-table td.team-col { text-align: left; font-size: 12px; color: var(--color-table-team-col); white-space: normal; min-width: 80px; }
-#season-stats-table td:first-child { font-size: 11px; }
+#season-stats-table td.team-col { text-align: left; font-size: var(--text-sm); color: var(--color-table-team-col); white-space: normal; min-width: 80px; }
+#season-stats-table td:first-child { font-size: var(--text-xs); }
 #season-stats-table .logo-sm { height: 20px; width: 20px; object-fit: contain; vertical-align: middle; }
 #season-stats-table:not(.season-voters):not(.season-records):not(.season-vp) th:nth-child(5), #season-stats-table:not(.season-voters):not(.season-records):not(.season-vp) td:nth-child(5) { border-right: none; }
 #season-stats-table:not(.season-voters):not(.season-records):not(.season-vp) th:nth-child(8), #season-stats-table:not(.season-voters):not(.season-records):not(.season-vp) td:nth-child(8) { border-right: none; }
 #season-stats-table:not(.season-voters):not(.season-records):not(.season-vp) th:nth-child(7), #season-stats-table:not(.season-voters):not(.season-records):not(.season-vp) td:nth-child(7) { border-right: 1px solid var(--color-border-nth); }
 #season-stats-table.season-voters th:nth-child(5), #season-stats-table.season-voters td:nth-child(5) { border-right: 1px solid var(--color-border-nth); }
-#season-stats-table td.fan-col { text-align: left; font-size: 12px; padding-left: 10px; }
+#season-stats-table td.fan-col { text-align: left; font-size: var(--text-sm); padding-left: 10px; }
 #season-stats-table th.fan-col { text-align: left; padding-left: 10px; }
 #season-stats-table .fan-tie { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
 #season-stats-table .fan-low-sample { font-style: italic; opacity: 0.75; }
-#season-stats-table .fan-dev { font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
+#season-stats-table .fan-dev { font-size: var(--text-xs); opacity: 0.6; font-variant-numeric: tabular-nums; }
 
 /* Year window › Records tab */
 .records-switch { user-select: none; white-space: nowrap; }
@@ -898,11 +940,11 @@ kbd {
 .records-view:not(.active):hover { opacity: 0.65; }
 /* Picker: "Score BPI Record Quad" in the Recent Games header (what its chips show) */
 .tp-show-switch { margin-left: 1.2em; }
-.records-note { font-size: 11px; opacity: 0.6; }
+.records-note { font-size: var(--text-xs); opacity: 0.6; }
 #season-stats-title:has(.records-title-note) { display: flex; align-items: baseline; gap: 16px; }
 .records-title-note { margin-left: auto; font-weight: normal; white-space: nowrap; }
 #season-stats-title:has(.vp-title-controls) { align-items: center; }
-.vp-title-controls { display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--color-avg-label); }
+.vp-title-controls { display: flex; align-items: center; gap: 16px; font-size: var(--text-sm); color: var(--color-avg-label); }
 .vp-title-controls > span:not(.vp-zoom) { display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
 /* Zoom: round − / + around the fence glyph (_vpZoomGlyph()) */
 .vp-zoom { display: inline-flex; align-items: center; gap: 6px; align-self: center; }
@@ -935,11 +977,11 @@ kbd {
     #season-stats-table.season-records > tbody > tr:nth-child(even of :not(.records-games-row)) { background-color: var(--color-bg-row-alt); }
 }
 #season-stats-table.season-records tr.records-games-row > td { padding: 2px 8px 8px 16px; text-align: left; border-right: none; white-space: normal; }
-.records-games-msg { font-size: 11px; opacity: 0.7; padding: 4px 0; }
-.records-splits { font-size: 11px; display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 2px 0 3px; opacity: 0.85; }
+.records-games-msg { font-size: var(--text-xs); opacity: 0.7; padding: 4px 0; }
+.records-splits { font-size: var(--text-xs); display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 2px 0 3px; opacity: 0.85; }
 .records-split b { font-weight: bold; }
 /* Fixed column widths so every team's schedule lines up the same, whatever its opponents, quads or notes */
-#season-stats-table .records-games-table { border-collapse: collapse; font-size: 12px; table-layout: fixed; width: 690px; }
+#season-stats-table .records-games-table { border-collapse: collapse; font-size: var(--text-sm); table-layout: fixed; width: 690px; }
 #season-stats-table .records-games-table col.rg-c-date { width: 46px; }
 #season-stats-table .records-games-table col.rg-c-site { width: 24px; }
 #season-stats-table .records-games-table col.rg-c-opp { width: 230px; }
@@ -949,14 +991,14 @@ kbd {
 #season-stats-table .records-games-table col.rg-c-note { width: 240px; }
 #season-stats-table .records-games-table td.rg-opp { overflow: hidden; text-overflow: ellipsis; }
 #season-stats-table .records-games-table td {
-    padding: 1px 6px 1px 0; border: none; text-align: left; font-size: 12px; line-height: 1.3; white-space: nowrap; vertical-align: middle;
+    padding: 1px 6px 1px 0; border: none; text-align: left; font-size: var(--text-sm); line-height: 1.3; white-space: nowrap; vertical-align: middle;
 }
-#season-stats-table .records-games-table td.rg-date { opacity: 0.6; font-size: 11px; min-width: 0; }
-#season-stats-table .records-games-table td.rg-site { opacity: 0.6; font-size: 11px; min-width: 0; }
+#season-stats-table .records-games-table td.rg-date { opacity: 0.6; font-size: var(--text-xs); min-width: 0; }
+#season-stats-table .records-games-table td.rg-site { opacity: 0.6; font-size: var(--text-xs); min-width: 0; }
 #season-stats-table .records-games-table td.rg-res { min-width: 0; font-weight: bold; }
-#season-stats-table .records-games-table td.rg-note { font-size: 11px; opacity: 0.55; white-space: normal; }
+#season-stats-table .records-games-table td.rg-note { font-size: var(--text-xs); opacity: 0.55; white-space: normal; }
 #season-stats-table .records-games-table tr.records-game-pending td { opacity: 0.55; }
-#season-stats-table .records-games-table tr.records-game-pending td.rg-res { font-weight: normal; font-size: 11px; }
+#season-stats-table .records-games-table tr.records-game-pending td.rg-res { font-weight: normal; font-size: var(--text-xs); }
 .records-games-logo { display: inline-block; height: 16px; width: 16px; object-fit: contain; vertical-align: middle; margin-right: 4px; }
 .rg-rank { font-size: 10px; opacity: 0.65; margin-right: 3px; }
 .rg-opp-rec { font-size: 10px; opacity: 0.55; margin-left: 3px; }
@@ -965,7 +1007,7 @@ kbd {
 #season-stats-table.season-records td.records-wl { font-weight: bold; }
 #season-stats-table.season-records tr.records-t25-end td { border-bottom: 1px solid var(--color-border-nth); }
 #season-stats-table.season-records tr.records-conf-row td {
-    text-align: left; font-weight: bold; font-size: 12px; color: var(--color-modal-h2);
+    text-align: left; font-weight: bold; font-size: var(--text-sm); color: var(--color-modal-h2);
     padding-top: 12px; border-right: none;
 }
 /* Team Stats view: votes / conference dropdown above the table */
@@ -978,25 +1020,25 @@ kbd {
     position: absolute; top: calc(100% + 2px); left: 0; z-index: 5;
     min-width: 100%; max-height: 228px; overflow-y: auto; overscroll-behavior: contain;
     padding: 2px; border: 1px solid var(--color-border-tab); border-radius: 4px;
-    background: var(--color-bg-modal); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    background: var(--color-bg-modal); box-shadow: var(--shadow-popover);
 }
 .records-conf-list[hidden] { display: none; }
 .records-conf-opt {
-    display: block; width: 100%; font: inherit; font-size: 12px; text-align: left; white-space: nowrap;
+    display: block; width: 100%; font: inherit; font-size: var(--text-sm); text-align: left; white-space: nowrap;
     height: 24px; padding: 0 8px; border: none; border-radius: 3px; background: none; color: var(--color-heading); cursor: pointer;
 }
 .records-conf-opt:hover, .records-conf-opt:focus-visible, .records-conf-opt.kb { background: var(--color-bg-tab-hover); outline: none; }
 .records-conf-opt.active, .records-conf-opt.active.kb { background: var(--color-bg-tab-active); color: var(--color-tab-active); }
-#season-stats-table.season-records td.records-msg { padding: 24px 8px; font-size: 12px; opacity: 0.8; border-right: none; }
-#season-stats-table.season-records td.records-missing { font-size: 11px; opacity: 0.55; }
+#season-stats-table.season-records td.records-msg { padding: 24px 8px; font-size: var(--text-sm); opacity: 0.8; border-right: none; }
+#season-stats-table.season-records td.records-missing { font-size: var(--text-xs); opacity: 0.55; }
 #season-stats-table.season-records td.records-missing:not(:last-child) { border-right: 1px solid var(--color-border-nth); }
 .records-retry { cursor: pointer; text-decoration: underline; }
 /* NET/BPI rank + Q1–Q4 columns (fetchQuads); a vertical line after Q4 when more columns follow */
-#season-stats-table.season-records td.records-quad-rank { font-size: 11px; opacity: 0.7; }
-#season-stats-table.season-records td.records-quad { font-size: 12px; }
-#season-stats-table.season-records td.records-bpi { font-size: 12px; font-variant-numeric: tabular-nums; }
+#season-stats-table.season-records td.records-quad-rank { font-size: var(--text-xs); opacity: 0.7; }
+#season-stats-table.season-records td.records-quad { font-size: var(--text-sm); }
+#season-stats-table.season-records td.records-bpi { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 /* SOR / SOS ranks (2027+) sit right after Conf: the line after Conf moves to after SOS */
-#season-stats-table.season-records td.records-resume { font-size: 12px; font-variant-numeric: tabular-nums; }
+#season-stats-table.season-records td.records-resume { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 #season-stats-table.season-records > thead > tr > th:nth-child(6):has(+ th.records-resume-col),
 #season-stats-table.season-records > tbody > tr > td:nth-child(6):has(+ td.records-resume),
 #season-stats-table.season-records > tbody > tr > td.records-missing:has(+ td.records-resume) { border-right: none; }
@@ -1010,7 +1052,7 @@ kbd {
 #season-stats-table.season-records > thead > tr > th.records-sev-col:not(:last-child),
 #season-stats-table.season-records > tbody > tr > td.records-sev:not(:last-child) { border-right: 1px solid var(--color-border-nth); }
 #season-stats-table.season-records td.records-bestw,
-#season-stats-table.season-records td.records-sev { font-size: 12px; font-variant-numeric: tabular-nums; }
+#season-stats-table.season-records td.records-sev { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .sev-bad { color: var(--color-loss); font-weight: bold; }
 .win-great { color: var(--color-win); font-weight: bold; }
 /* W / L: one bar per win / loss (sevPipsHtml, winPipsHtml); the numbers are in the tooltip */
@@ -1031,14 +1073,14 @@ kbd {
 #season-stats-table.season-records > tbody > tr > td.records-bpi + td.records-q1 { border-left: 1px solid var(--color-border-nth); }
 /* Per-game quadrant tag in the expanded game list */
 #season-stats-table .records-games-table td.rg-quad { min-width: 0; }
-#season-stats-table .records-games-table td.rg-mark { min-width: 0; text-align: center; padding: 1px 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
+#season-stats-table .records-games-table td.rg-mark { min-width: 0; text-align: center; padding: 1px 3px; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .rg-star { color: var(--color-modal-h2); }
 .rg-star + .rg-win { margin-left: 2px; }
 .rg-quad-tag { font-size: 9px; letter-spacing: 0.03em; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; }
 /* Voted view: Won / Lost opponent logos (fillRecordsOpponents) */
 #season-stats-table.season-records > thead > tr > th.records-opps-col { text-align: left; padding-left: 10px; }
 .records-opp-logo { display: block; width: 16px; height: 16px; object-fit: contain; }
-.records-opps-msg { font-size: 11px; opacity: 0.45; }
+.records-opps-msg { font-size: var(--text-xs); opacity: 0.45; }
 /* Filler for schools with no logo (logoFillerHtml): dashed circle with the initial */
 .logo-filler {
     display: inline-flex; align-items: center; justify-content: center;
@@ -1046,7 +1088,7 @@ kbd {
     font-size: 9px; font-weight: bold; line-height: 1; color: var(--color-heading); opacity: 0.7;
 }
 .records-opp-logo.logo-filler { display: flex; }
-#season-stats-table .logo-sm.logo-filler { display: inline-flex; font-size: 11px; }
+#season-stats-table .logo-sm.logo-filler { display: inline-flex; font-size: var(--text-xs); }
 /* Records › Picker: drag-to-reorder rows (initPickerDrag); # stays with the position */
 #season-stats-table.season-teampicker tbody.tp-body { user-select: none; -webkit-user-select: none; }
 #season-stats-table.season-teampicker tr.tp-row { cursor: default; }
@@ -1072,7 +1114,7 @@ kbd {
 #season-stats-table.season-teampicker > tbody > tr.tp-row.tp-dragging.tp-dragging > td { background: var(--color-bg-drag); box-shadow: none; }
 /* Recent Games: Week Stats Games chips, one line per row so rows keep the same height while dragging */
 #season-stats-table.season-teampicker > thead > tr > th.tp-wins-col { text-align: left; padding-left: 8px; }
-#season-stats-table.season-teampicker > tbody > tr > td.tp-wins { text-align: left; white-space: nowrap; font-size: 11px; line-height: 1.3; padding: 2px 4px 2px 8px; }
+#season-stats-table.season-teampicker > tbody > tr > td.tp-wins { text-align: left; white-space: nowrap; font-size: var(--text-xs); line-height: 1.3; padding: 2px 4px 2px 8px; }
 #season-stats-table.season-teampicker .ws-res-list { display: flex; flex-wrap: nowrap; gap: 3px 4px; }
 #season-stats-table.season-teampicker .ws-opp { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; flex: 0 0 60px; width: 60px; min-width: 0; }
 #season-stats-table.season-teampicker .ws-opp.ws-win .ws-opp-score { color: var(--color-win); }
@@ -1083,7 +1125,7 @@ kbd {
 /* Tool: remove button at the end of each row */
 #season-stats-table.season-teampicker > tbody > tr > td.tp-remove-cell { padding: 0 4px 0 0; text-align: center; }
 .tp-remove {
-    font: inherit; font-size: 11px; line-height: 1; width: 20px; height: 20px; padding: 0;
+    font: inherit; font-size: var(--text-xs); line-height: 1; width: 20px; height: 20px; padding: 0;
     border: none; border-radius: 50%; background: none; color: var(--color-heading); opacity: 0.35; cursor: pointer;
 }
 .tp-remove:hover, .tp-remove:focus-visible { opacity: 1; background: var(--color-bg-tab-hover); outline: none; }
@@ -1092,22 +1134,22 @@ kbd {
 /* Tool: team search above the table (initPickerSearch); results reuse the conference list's box */
 .tp-search { position: relative; display: inline-block; }
 .tp-search-input {
-    width: 220px; box-sizing: border-box; font: inherit; font-size: 12px; padding: 5px 8px;
+    width: 220px; box-sizing: border-box; font: inherit; font-size: var(--text-sm); padding: 5px 8px;
     border: 1px solid var(--color-border-tab); border-radius: 4px;
     background: var(--color-bg-modal); color: var(--color-heading);
 }
 .tp-search-input:focus { outline: none; border-color: var(--color-modal-h2); }
 .tp-search-list { min-width: 260px; max-height: none; }
 /* After a pasted-list import: the lines that matched no team (setPickerImportNote) */
-.tp-import-note { margin-top: 4px; font-size: 12px; font-weight: normal; text-align: left; opacity: 0.8; }
+.tp-import-note { margin-top: 4px; font-size: var(--text-sm); font-weight: normal; text-align: left; opacity: 0.8; }
 .tp-import-close { margin-left: 6px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; opacity: 0.6; }
 .tp-import-close:hover { opacity: 1; }
 .tp-search-opt { display: flex; align-items: center; gap: 6px; height: 28px; }
 .tp-search-opt .logo-sm { flex: 0 0 auto; }
 .tp-search-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
-.tp-search-meta { flex: 0 0 auto; font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
+.tp-search-meta { flex: 0 0 auto; font-size: var(--text-xs); opacity: 0.6; font-variant-numeric: tabular-nums; }
 .tp-search-opt[disabled] { opacity: 0.45; cursor: default; background: none; }
-.tp-search-none { display: block; padding: 5px 8px; font-size: 12px; opacity: 0.7; }
+.tp-search-none { display: block; padding: 5px 8px; font-size: var(--text-sm); opacity: 0.7; }
 @media (hover: none) { .tp-search-input { font-size: 16px; } .tp-remove { opacity: 0.6; } }
 
 #tenure-modal {
@@ -1125,7 +1167,7 @@ kbd {
 #tenure-box {
     background: var(--color-bg-modal);
     border-radius: 8px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    box-shadow: var(--shadow-window);
     max-width: 440px;
     width: 95vw;
     max-height: 88vh;
@@ -1144,7 +1186,7 @@ kbd {
     table-layout: auto;
 }
 #tenure-table th {
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: normal;
     padding: 4px 8px;
     text-align: center;
@@ -1159,7 +1201,7 @@ kbd {
     vertical-align: middle;
 }
 #tenure-table td.name-col { text-align: left; }
-#tenure-table td:first-child { font-size: 11px; }
+#tenure-table td:first-child { font-size: var(--text-xs); }
 
 body.year-loading::after {
     content: "Loading…";
@@ -1237,7 +1279,7 @@ body.year-loading::after {
 #heatmap-box {
     background: var(--color-bg-modal);
     border-radius: 8px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.28);
+    box-shadow: var(--shadow-window);
     max-width: 96vw;
     max-height: 92vh;
     overflow: hidden;
@@ -1258,7 +1300,7 @@ body.year-loading::after {
 }
 .heatmap-table {
     border-collapse: collapse;
-    font-size: 11px;
+    font-size: var(--text-xs);
     white-space: nowrap;
 }
 .heatmap-table thead th {
@@ -1283,7 +1325,7 @@ body.year-loading::after {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--color-heatmap-team);
     vertical-align: middle;
     text-align: left;
@@ -1306,7 +1348,7 @@ body.year-loading::after {
     text-align: center;
     padding: 0;
     font-weight: 700;
-    font-size: 11px;
+    font-size: var(--text-xs);
     border-top: 1px solid rgba(255,255,255,0.18);
     border-bottom: 1px solid rgba(255,255,255,0.18);
     border-left: none;
@@ -1391,7 +1433,7 @@ td.logo-cell.outlier-low::after { background: var(--color-loss); }
     border: 1px solid var(--color-border-tab);
     border-radius: 6px;
     padding: 5px 9px;
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--color-keybind-row);
     box-shadow: 0 2px 8px rgba(0,0,0,0.18);
     z-index: 9999;
@@ -1454,6 +1496,18 @@ body.dark {
     --color-border-kbd:      #555;
     --color-border-kbd-bot:  #444;
     --color-border-spread:   #626262;
+
+    --color-ink:             #ececee;
+    --color-muted:           #a1a1a6;
+    --color-hover:           #353538;
+    --color-pressed:         #3d3d41;
+    --color-field:           #1f1f21;
+    --color-hairline:        rgba(255,255,255,0.08);
+    --color-edge:            rgba(255,255,255,0.12);
+    --color-focus:           #ececee;
+    --color-cell-hover:      rgba(255,255,255,0.07);
+    --shadow-popover: 0 12px 32px rgba(0,0,0,0.5);
+    --shadow-window:  0 24px 64px rgba(0,0,0,0.6);
 }
 
 body.dark .pin-btn.pinned {
@@ -1526,7 +1580,7 @@ body.dark .pin-btn.pinned {
 }
 
 #no-ballots-overlay span {
-    font-family: sans-serif;
+    font-family: var(--font-ui);
     font-weight: bold;
     line-height: 1;
     white-space: nowrap;
@@ -1547,7 +1601,7 @@ body.dark .pin-btn.pinned {
 #season-stats-table.season-mmp12 th.mm-sortable:hover { color: var(--color-heading); text-decoration: underline dotted; text-underline-offset: 2px; }
 #season-stats-table.season-mmp12 th.mm-sorted { font-weight: bold; }
 /* Cells: one size and weight throughout, like the Records metric columns (W-L bold, as in Records). */
-#season-stats-table.season-mmp12 > tbody > tr > td:not(:first-child):not(.team-col) { font-size: 12px; font-weight: normal; }
+#season-stats-table.season-mmp12 > tbody > tr > td:not(:first-child):not(.team-col) { font-size: var(--text-sm); font-weight: normal; }
 #season-stats-table.season-mmp12 > tbody > tr > td.mm-wl b { font-weight: bold; }
 #season-stats-table.season-mmp12 td.mm-confName { text-align: left; }
 /* Tighter than Records' 6–8px side padding: this table has many more columns. */
@@ -1578,7 +1632,7 @@ body.dark .pin-btn.pinned {
 #settings-box, #reports-box, #voter-menu, .menu-popover {
     background: var(--color-bg-modal);
     border-radius: 8px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    box-shadow: var(--shadow-window);
     width: calc(100vw - 32px);
     max-width: 280px;
     max-height: 80vh;
@@ -1591,7 +1645,7 @@ body.dark .pin-btn.pinned {
     display: block;
     width: 100%;
     font: inherit;
-    font-size: 12px;
+    font-size: var(--text-sm);
     text-align: left;
     padding: 6px 9px;
     border: 1px solid var(--color-border-tab);
@@ -1603,7 +1657,7 @@ body.dark .pin-btn.pinned {
 .settings-item:hover, .settings-item:focus-visible, .report-item:hover, .report-item:focus-visible { background: var(--color-bg-tab-hover); outline: none; }
 .report-item.placeholder { opacity: 0.45; cursor: default; }
 .report-lock { display: block; }
-.settings-group { margin: 10px 0 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; color: var(--color-heading); }
+.settings-group { margin: 10px 0 4px; font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; color: var(--color-heading); }
 #settings-title + .settings-group, .menu-popover > .settings-group:first-child { margin-top: 0; }
 .settings-group[hidden], .settings-list[hidden], .settings-select[hidden] { display: none; }
 .settings-group label { cursor: inherit; }
@@ -1612,7 +1666,7 @@ body.dark .pin-btn.pinned {
     display: block;
     width: 100%;
     font: inherit;
-    font-size: 12px;
+    font-size: var(--text-sm);
     padding: 5px 6px;
     border: 1px solid var(--color-border-tab);
     border-radius: 4px;
@@ -1641,6 +1695,7 @@ body.dark .pin-btn.pinned {
     padding: 10px 10px 9px;
 }
 #voter-menu.open, .menu-popover.open { display: block; }
+#voter-menu, .menu-popover { box-shadow: var(--shadow-popover); border: 1px solid var(--color-edge); }
 #voter-menu:focus, .menu-popover:focus { outline: none; }
 #voter-menu-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -1658,7 +1713,7 @@ body.dark .pin-btn.pinned {
 #conference-box {
     background: var(--color-bg-modal);
     border-radius: 8px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    box-shadow: var(--shadow-window);
     width: 95vw;
     max-width: 770px;
     max-height: 80vh;
@@ -1676,7 +1731,7 @@ body.dark .pin-btn.pinned {
 #conference-years { display: flex; gap: 4px; }
 .conference-year {
     font: inherit;
-    font-size: 11px;
+    font-size: var(--text-xs);
     padding: 2px 7px;
     border: 1px solid var(--color-border-tab);
     border-radius: 4px;
@@ -1734,6 +1789,30 @@ body.dark .pin-btn.pinned {
 body.data-ballot-dragging, body.data-ballot-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 .voter-row.row-dragging > td { background: var(--color-bg-tab-hover); }
 
+/* ─── Foundation: focus, motion, numbers ─────────────────── */
+/* One keyboard-focus ring for everything interactive. Rules that mark focus with a
+   background instead (menu items, settings rows) set outline: none and win on specificity. */
+:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+[tabindex="-1"]:focus-visible { outline: none; }
+
+/* Data in windows lines up in columns */
+#season-stats-table td, #tenure-table td, #voter-history-table td, #conference-body td {
+    font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+    }
+    .team-logo:hover { transform: none; }
+}
+
 /* Clickable elements: don't select text on rapid/double clicks (or flash on mobile taps).
    Covers every cursor:pointer rule above plus JS/SVG elements given an inline pointer
    cursor or onclick. Add new clickable selectors here. */
@@ -1767,9 +1846,9 @@ body.dark {
 .ballot-times-svg .bt-grid { stroke: var(--color-bt-grid); stroke-width: 1; }
 .ballot-times-svg .bt-grid-day { stroke: var(--color-bt-grid-day); }
 .ballot-times-svg .bt-axis-line { stroke: var(--color-heading); stroke-width: 1; }
-.ballot-times-svg .bt-axis { fill: var(--color-avg-label); font-size: 11px; }
+.ballot-times-svg .bt-axis { fill: var(--color-avg-label); font-size: var(--text-xs); }
 .ballot-times-svg .bt-axis-minor { fill: var(--color-section-title); }
-.ballot-times-svg .bt-legend { fill: var(--color-heading); font-size: 12px; }
+.ballot-times-svg .bt-legend { fill: var(--color-heading); font-size: var(--text-sm); }
 .ballot-times-svg .bt-deadline { stroke: var(--color-loss); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .ballot-times-svg .bt-line { fill: none; stroke-width: 2; }
 .ballot-times-svg .bt-line.bt-official { stroke: var(--color-bt-official); }
@@ -1783,7 +1862,7 @@ body.dark {
 .ballot-times-svg .bt-season-active { stroke: var(--color-bt-official); stroke-width: 2.5; }
 .ballot-times-svg .bt-season-label-active { fill: var(--color-bt-official); font-weight: bold; }
 .ballot-times-note, .ballot-times-empty {
-    text-align: center; font-size: 12px; color: var(--color-avg-label); margin: 6px auto 0; max-width: 860px; white-space: normal;
+    text-align: center; font-size: var(--text-sm); color: var(--color-avg-label); margin: 6px auto 0; max-width: 860px; white-space: normal;
 }
 .ballot-times-empty { padding: 40px 0; font-size: 14px; }
 .ballot-times-table { border-collapse: collapse; margin: 14px auto 0; font-size: 13px; color: var(--color-heading); }
@@ -1831,12 +1910,12 @@ body.dark {
 .pf-view { width: min(920px, 88vw); display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: var(--color-heading); }
 .pf-empty { padding: 40px 0; text-align: center; color: var(--color-section-title); font-size: 14px; }
 .pf-note { padding: 8px 10px; border-radius: 6px; background: var(--color-pf-band); color: var(--color-avg-label); }
-.pf-cap { font-size: 12px; color: var(--color-avg-label); line-height: 1.45; }
+.pf-cap { font-size: var(--text-sm); color: var(--color-avg-label); line-height: 1.45; }
 .pf-sub { font-weight: 600; font-size: 14px; margin-top: 6px; }
 .pf-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; }
 .pf-traits { display: flex; flex-wrap: wrap; gap: 6px; }
-.pf-trait { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--color-pf-grid); background: var(--color-pf-band); }
-.pf-facts { display: flex; align-items: baseline; gap: 16px; font-size: 12px; color: var(--color-avg-label); font-variant-numeric: tabular-nums; }
+.pf-trait { font-size: var(--text-sm); padding: 2px 9px; border-radius: 999px; border: 1px solid var(--color-pf-grid); background: var(--color-pf-band); }
+.pf-facts { display: flex; align-items: baseline; gap: 16px; font-size: var(--text-sm); color: var(--color-avg-label); font-variant-numeric: tabular-nums; }
 .pf-facts b { color: var(--color-heading); font-size: 14px; }
 /* Hide Outliers / Show Outliers: plain text in the facts line, so it shares its baseline */
 .pf-link { font: inherit; color: var(--color-heading); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--color-pf-grid); text-underline-offset: 3px; }
@@ -1850,13 +1929,13 @@ body.dark {
 .pf-lbl b { font-weight: 600; }
 .pf-lbl span { font-size: 11.5px; color: var(--color-avg-label); line-height: 1.35; }
 .pf-plot { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.pf-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--color-section-title); }
+.pf-ends { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--color-section-title); }
 .pf-val { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-variant-numeric: tabular-nums; }
 .pf-num { font-size: 18px; font-weight: 600; line-height: 1.1; }
-.pf-num small { font-size: 11px; font-weight: normal; color: var(--color-avg-label); }
+.pf-num small { font-size: var(--text-xs); font-weight: normal; color: var(--color-avg-label); }
 .pf-pct { font-size: 11.5px; color: var(--color-avg-label); }
 
-.pf-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--color-avg-label); align-items: center; }
+.pf-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--text-sm); color: var(--color-avg-label); align-items: center; }
 .pf-legend i { display: inline-block; margin-right: 5px; vertical-align: -1px; }
 .pf-sw-tick { width: 2px; height: 12px; background: var(--color-section-title); }
 .pf-sw-line { width: 18px; height: 2px; background: var(--color-heading); vertical-align: 3px; }
@@ -1866,7 +1945,7 @@ body.dark {
 .vp-charts { grid-template-columns: 1fr; }
 .pf-chart { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .pf-view svg { display: block; overflow: visible; font-family: inherit; }
-.pf-view svg text { fill: var(--color-avg-label); font-size: 11px; }
+.pf-view svg text { fill: var(--color-avg-label); font-size: var(--text-xs); }
 .pf-view .pf-tick { fill: var(--color-section-title); font-variant-numeric: tabular-nums; }
 .pf-view .pf-halo { paint-order: stroke; stroke: var(--color-bg-modal); stroke-width: 4px; stroke-linejoin: round; }
 .pf-view .pf-grid { stroke: var(--color-pf-grid); stroke-width: 1; }
@@ -1905,21 +1984,21 @@ body.dark {
 .pf-view .pf-hit { fill: transparent; }
 .pf-view .pf-hit:hover { fill: var(--color-pf-grid); fill-opacity: 0.5; }
 .pf-view .pf-hit-quiet:hover { fill: transparent; }
-.pf-view .pf-num { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--color-bg-modal); stroke-width: 3px; stroke-linejoin: round; }
+.pf-view .pf-num { font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--color-bg-modal); stroke-width: 3px; stroke-linejoin: round; }
 .pf-view .pf-num-solo { font-size: 14px; }
 .pf-view .pf-cons-dot { fill: var(--color-section-title); }
 .pf-view .pf-bd-row:nth-child(even) .pf-num { stroke: var(--color-pf-band); }
 .pf-view .pf-num-me { fill: var(--color-heading); color: var(--color-heading); }
 .pf-view .pf-num-bpi { fill: var(--color-pf-bpi); color: var(--color-pf-bpi); }
 .pf-view .pf-num-sor { fill: var(--color-pf-sor); color: var(--color-pf-sor); }
-.pf-view .pf-lg-num { font-size: 11px; font-weight: 700; margin-right: 4px; }
+.pf-view .pf-lg-num { font-size: var(--text-xs); font-weight: 700; margin-right: 4px; }
 .pf-view .pf-span { stroke: var(--color-pf-field); stroke-width: 2; }
 .pf-view .pf-cons { stroke: var(--color-section-title); stroke-width: 2; stroke-linecap: round; }
 
 .pf-sep { width: 75%; margin: 4px auto; border: 0; border-top: 1px solid var(--color-section-title); opacity: 0.5; }
 .pf-bd-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 6px 12px; }
 .pf-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--color-pf-band); border: 1px solid var(--color-pf-grid); }
-.pf-seg button { font: inherit; font-size: 12px; color: var(--color-avg-label); background: transparent; border: 0; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
+.pf-seg button { font: inherit; font-size: var(--text-sm); color: var(--color-avg-label); background: transparent; border: 0; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
 .pf-seg button[aria-pressed="true"] { background: var(--color-bg-modal); color: var(--color-heading); font-weight: 600; }
 .pf-bd { display: flex; flex-direction: column; }
 .pf-bd-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 26px; }
@@ -1930,13 +2009,13 @@ body.dark {
 .pf-bd-plot { min-width: 0; }
 
 .pf-table-wrap { overflow: auto; max-height: 420px; border-top: 1px solid var(--color-pf-grid); }
-.pf-table { border-collapse: collapse; width: max-content; min-width: 100%; table-layout: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pf-table { border-collapse: collapse; width: max-content; min-width: 100%; table-layout: auto; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .pf-table thead th { position: sticky; top: 0; background: var(--color-bg-modal); z-index: 1; }
 #voter-history-table .pf-table th, #voter-history-table .pf-table td,
-#season-stats-table .pf-table th, #season-stats-table .pf-table td { padding: 4px 8px; text-align: right; border: 0; border-bottom: 1px solid var(--color-pf-grid); white-space: nowrap; font-size: 12px; color: inherit; }
+#season-stats-table .pf-table th, #season-stats-table .pf-table td { padding: 4px 8px; text-align: right; border: 0; border-bottom: 1px solid var(--color-pf-grid); white-space: nowrap; font-size: var(--text-sm); color: inherit; }
 #voter-history-table .pf-table th:first-child, #voter-history-table .pf-table td:first-child,
 #season-stats-table .pf-table th:first-child, #season-stats-table .pf-table td:first-child { text-align: left; }
-.pf-table th button { font: inherit; font-weight: 600; font-size: 11px; color: var(--color-avg-label); background: none; border: 0; padding: 0; cursor: pointer; }
+.pf-table th button { font: inherit; font-weight: 600; font-size: var(--text-xs); color: var(--color-avg-label); background: none; border: 0; padding: 0; cursor: pointer; }
 .pf-table th button[data-dir]::after { content: " ↓"; color: var(--color-heading); }
 .pf-table th button[data-dir="asc"]::after { content: " ↑"; }
 .pf-table tbody tr { cursor: pointer; }
@@ -1961,7 +2040,7 @@ body.dark {
 #season-stats-table .pf-table th.vp-team { text-align: left; }
 .vp-table .records-logo { width: 18px; height: 18px; object-fit: contain; vertical-align: middle; margin-right: 6px; }
 .vp-table .vp-nologo { display: inline-block; width: 18px; margin-right: 6px; }
-.vp-table .fan-dev { font-size: 11px; opacity: 0.6; }
+.vp-table .fan-dev { font-size: var(--text-xs); opacity: 0.6; }
 
 @media (max-width: 700px) {
     .pf-strip { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
@@ -1987,7 +2066,7 @@ body.dark {
     --share-h: min(90vh, 760px);
     background: var(--color-bg-modal);
     border-radius: 8px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    box-shadow: var(--shadow-window);
     width: min(780px, calc(100vw - 32px));
     height: var(--share-h);
     box-sizing: border-box;
@@ -1999,14 +2078,14 @@ body.dark {
 #share-opts [hidden] { display: none !important; }
 #share-preview { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 #share-canvas { display: block; width: 100%; height: calc(var(--share-h) - 80px); object-fit: contain; }
-#share-caption { font-size: 11px; color: var(--color-section-title); text-align: center; overflow-wrap: anywhere; }
+#share-caption { font-size: var(--text-xs); color: var(--color-section-title); text-align: center; overflow-wrap: anywhere; }
 .share-group .settings-group { margin-top: 10px; }
 .share-group:first-child .settings-group { margin-top: 0; }
 .share-seg { display: flex; border: 1px solid var(--color-border-tab); border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
 .share-seg button {
     flex: 1 1 auto;
     font: inherit;
-    font-size: 12px;
+    font-size: var(--text-sm);
     padding: 5px 6px;
     border: 0;
     background: var(--color-bg-tab);
@@ -2025,7 +2104,7 @@ body.dark {
     width: 100%;
     box-sizing: border-box;
     font: inherit;
-    font-size: 12px;
+    font-size: var(--text-sm);
     padding: 5px 6px;
     margin-bottom: 4px;
     border: 1px solid var(--color-border-tab);
@@ -2033,13 +2112,13 @@ body.dark {
     background: var(--color-bg-tab);
     color: var(--color-heading);
 }
-.share-ck { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-heading); padding: 2px 0; cursor: pointer; }
+.share-ck { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--color-heading); padding: 2px 0; cursor: pointer; }
 .share-ck input { margin: 0; }
-.share-hint { font-size: 11px; color: var(--color-section-title); margin-bottom: 4px; }
+.share-hint { font-size: var(--text-xs); color: var(--color-section-title); margin-bottom: 4px; }
 .share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 10px; }
 .share-actions .settings-item { text-align: center; }
 .share-actions .share-primary, .share-actions .share-primary:hover { background: var(--color-bg-tab-active); color: var(--color-tab-active); border-color: var(--color-border-tab-act); }
-#share-status { font-size: 11px; color: var(--color-section-title); min-height: 15px; margin-top: 6px; }
+#share-status { font-size: var(--text-xs); color: var(--color-section-title); min-height: 15px; margin-top: 6px; }
 @media (hover: none) { .share-input, #share-opts .settings-select { font-size: 16px; } }
 @media (max-width: 640px) {
     #share-main { grid-template-columns: minmax(0, 1fr); }
