@@ -1298,6 +1298,7 @@ APP_MENU_HTML = (
     + _menu_item("results", "Results")
     + _menu_item("voters", "Voters", badge="beta", hint="⇧W")
     + "<div class='app-menu-sep'></div>"
+    + _menu_item("palette", "Search…", hint="⌘K")
     + _menu_item("settings", "Settings…")
     + "<div class='app-menu-sep'></div>"
     + "<p class='app-menu-credits'>Poll results from <a href='https://www.cbbpoll.net' target='_blank' rel='noopener'>cbbpoll.net</a>. "
@@ -1780,40 +1781,18 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
 <div id="keybind-legend-modal" class="window-modal">
   <div id="keybind-legend-box" class="window">
     <h2 class="window-title">Keybinds</h2>
-    <div class="keybind-section">
-      <div class="keybind-section-title">Navigation</div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>→</kbd> / <kbd>←</kbd></span><span>Next / Previous Week</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>↑</kbd> / <kbd>↓</kbd></span><span>Next / Previous Year</span></div>
-    </div>
-    <div class="keybind-section">
-      <div class="keybind-section-title">Views</div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>O</kbd></span><span>Toggle Outlier Highlighting</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>L</kbd></span><span>Toggle Overall Row</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>E</kbd></span><span>Values: Off / Movement / vs Consensus</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>1</kbd> – <kbd>9</kbd></span><span>Values: Compare With 1–9 Polls Back</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>R</kbd></span><span>Reports Menu</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>W</kbd></span><span>Voters (beta)</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>I</kbd></span><span>Share ballot</span></div>
-    </div>
-    <div class="keybind-section">
-      <div class="keybind-section-title">Sorting</div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>A</kbd></span><span>Sort Alphabetically</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>C</kbd></span><span>Sort by Consensus</span></div>
-    </div>
-    <div class="keybind-section" id="keybind-locked-section">
-      <div class="keybind-section-title">Locked</div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>D</kbd></span><span>Jump to Data Ballots</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>X</kbd></span><span>Toggle AP Ballots</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>T</kbd></span><span>Tenure leaderboard</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>Y</kbd></span><span>Week stats table</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>G</kbd></span><span>Week stats with chart</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>U</kbd></span><span>Season statistics</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>H</kbd></span><span>Season rank heatmap</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>K</kbd></span><span>Conference table</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>S</kbd></span><span>Ballot submission times (2027+)</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>P</kbd></span><span>Save as PNG</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>?</kbd></span><span>Show legend</span></div>
-    </div>
+    <div id="keybind-legend-body"></div>
+  </div>
+</div>
+
+<div id="command-modal" class="window-modal">
+  <div id="command-box" class="window">
+    <form class="input-form" id="command-form">
+      <svg class="command-search-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+      <input id="command-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-list" aria-autocomplete="list" aria-label="Search commands" placeholder="Search views, settings and actions…" autocomplete="off" spellcheck="false">
+    </form>
+    <ul id="command-list" role="listbox" aria-label="Commands"></ul>
+    <div id="command-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> run</span><span><kbd>esc</kbd> close</span></div>
   </div>
 </div>
 

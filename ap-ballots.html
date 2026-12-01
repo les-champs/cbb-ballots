@@ -1797,6 +1797,69 @@ body.data-ballot-dragging, body.data-ballot-dragging * { cursor: grabbing !impor
 /* Heatmap's box is a flex column that doesn't scroll itself */
 #heatmap-box > .window-close { position: absolute; top: 12px; right: 12px; margin: 0; }
 
+/* ─── Command palette (#command-modal; COMMANDS in script.js) ─── */
+#command-modal { align-items: flex-start; padding-top: 14vh; }
+#command-box {
+    width: 560px;
+    max-width: calc(100vw - 32px);
+    max-height: 62vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: var(--text-md);
+}
+#command-form { display: flex; }
+#command-box .command-search-icon { position: absolute; left: 18px; top: 19px; color: var(--color-muted); pointer-events: none; }
+#command-input {
+    width: 100%;
+    box-sizing: border-box;
+    height: 52px;
+    padding: 0 18px 0 44px;
+    border: 0;
+    border-bottom: 1px solid var(--color-hairline);
+    background: transparent;
+    font: inherit;
+    font-size: var(--text-lg);
+    color: var(--color-ink);
+    outline: none;
+}
+#command-input::placeholder { color: var(--color-muted); }
+#command-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; }
+.command-group {
+    padding: 10px 10px 4px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+.command-group:first-child { padding-top: 4px; }
+.command-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-item);
+    color: var(--color-ink);
+    cursor: pointer;
+}
+.command-item[aria-selected="true"] { background: var(--color-hover); }
+.command-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.command-state { font-size: var(--text-sm); color: var(--color-muted); }
+.command-state.on { color: var(--color-ink); font-weight: 600; }
+.command-keys { min-width: 26px; text-align: right; font-size: var(--text-sm); color: var(--color-muted); }
+.command-empty { padding: 18px 10px; text-align: center; color: var(--color-muted); }
+#command-foot {
+    display: flex;
+    gap: 16px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--color-hairline);
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+}
+#command-foot kbd { margin-right: 3px; }
+
 /* ─── Foundation: focus, motion, numbers ─────────────────── */
 /* One keyboard-focus ring for everything interactive. Rules that mark focus with a
    background instead (menu items, settings rows) set outline: none and win on specificity. */
@@ -2257,44 +2320,22 @@ body.dark {
 <div id="keybind-legend-modal" class="window-modal">
   <div id="keybind-legend-box" class="window">
     <h2 class="window-title">Keybinds</h2>
-    <div class="keybind-section">
-      <div class="keybind-section-title">Navigation</div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>→</kbd> / <kbd>←</kbd></span><span>Next / Previous Week</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>↑</kbd> / <kbd>↓</kbd></span><span>Next / Previous Year</span></div>
-    </div>
-    <div class="keybind-section">
-      <div class="keybind-section-title">Views</div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>O</kbd></span><span>Toggle Outlier Highlighting</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>L</kbd></span><span>Toggle Overall Row</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>E</kbd></span><span>Values: Off / Movement / vs Consensus</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>1</kbd> – <kbd>9</kbd></span><span>Values: Compare With 1–9 Polls Back</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>R</kbd></span><span>Reports Menu</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>W</kbd></span><span>Voters (beta)</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>I</kbd></span><span>Share ballot</span></div>
-    </div>
-    <div class="keybind-section">
-      <div class="keybind-section-title">Sorting</div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>A</kbd></span><span>Sort Alphabetically</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>C</kbd></span><span>Sort by Consensus</span></div>
-    </div>
-    <div class="keybind-section" id="keybind-locked-section">
-      <div class="keybind-section-title">Locked</div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>D</kbd></span><span>Jump to Data Ballots</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>X</kbd></span><span>Toggle AP Ballots</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>T</kbd></span><span>Tenure leaderboard</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>Y</kbd></span><span>Week stats table</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>G</kbd></span><span>Week stats with chart</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>U</kbd></span><span>Season statistics</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>H</kbd></span><span>Season rank heatmap</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>K</kbd></span><span>Conference table</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>S</kbd></span><span>Ballot submission times (2027+)</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>P</kbd></span><span>Save as PNG</span></div>
-      <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>?</kbd></span><span>Show legend</span></div>
-    </div>
+    <div id="keybind-legend-body"></div>
   </div>
 </div>
 
-<div id='app-menu' role='menu' aria-label='Menu' tabindex='-1'><div class='app-menu-section'>Table</div><button type='button' class='app-menu-item' role='menuitem' data-action='sortMenu' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Sort</span><span class='ami-value' data-value='sortMenu'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='filter' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Filter</span><span class='ami-value' data-value='filter'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><div class='app-menu-section'>Show</div><button type='button' class='app-menu-item' role='menuitem' data-action='rankings' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Rankings</span><span class='ami-value' data-value='rankings'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='expandDeltas' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Values</span><span class='ami-value' data-value='expandDeltas'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitemcheckbox' data-action='toggleOutliers' aria-checked='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Outliers</span><span class='ami-hint'>⇧O</span></button><div class='app-menu-section'>Stats</div><button type='button' class='app-menu-item' role='menuitem' data-action='dotPlot'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Week</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='yearlyStats'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Records</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='results'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Results</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='voters'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Voters<span class='ami-badge'>beta</span></span><span class='ami-hint'>⇧W</span></button><div class='app-menu-sep'></div><button type='button' class='app-menu-item' role='menuitem' data-action='settings'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Settings…</span></button><div class='app-menu-sep'></div><p class='app-menu-credits'>Poll results from <a href='https://www.cbbpoll.net' target='_blank' rel='noopener'>cbbpoll.net</a>. Thank you to the mods and voters of the r/CollegeBasketball Userpoll.</p></div>
+<div id="command-modal" class="window-modal">
+  <div id="command-box" class="window">
+    <form class="input-form" id="command-form">
+      <svg class="command-search-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+      <input id="command-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-list" aria-autocomplete="list" aria-label="Search commands" placeholder="Search views, settings and actions…" autocomplete="off" spellcheck="false">
+    </form>
+    <ul id="command-list" role="listbox" aria-label="Commands"></ul>
+    <div id="command-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> run</span><span><kbd>esc</kbd> close</span></div>
+  </div>
+</div>
+
+<div id='app-menu' role='menu' aria-label='Menu' tabindex='-1'><div class='app-menu-section'>Table</div><button type='button' class='app-menu-item' role='menuitem' data-action='sortMenu' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Sort</span><span class='ami-value' data-value='sortMenu'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='filter' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Filter</span><span class='ami-value' data-value='filter'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><div class='app-menu-section'>Show</div><button type='button' class='app-menu-item' role='menuitem' data-action='rankings' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Rankings</span><span class='ami-value' data-value='rankings'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='expandDeltas' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Values</span><span class='ami-value' data-value='expandDeltas'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitemcheckbox' data-action='toggleOutliers' aria-checked='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Outliers</span><span class='ami-hint'>⇧O</span></button><div class='app-menu-section'>Stats</div><button type='button' class='app-menu-item' role='menuitem' data-action='dotPlot'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Week</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='yearlyStats'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Records</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='results'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Results</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='voters'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Voters<span class='ami-badge'>beta</span></span><span class='ami-hint'>⇧W</span></button><div class='app-menu-sep'></div><button type='button' class='app-menu-item' role='menuitem' data-action='palette'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Search…</span><span class='ami-hint'>⌘K</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='settings'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Settings…</span></button><div class='app-menu-sep'></div><p class='app-menu-credits'>Poll results from <a href='https://www.cbbpoll.net' target='_blank' rel='noopener'>cbbpoll.net</a>. Thank you to the mods and voters of the r/CollegeBasketball Userpoll.</p></div>
 
 <div id="pin-modal" class="window-modal">
   <div id="pin-box" class="window">
@@ -3921,6 +3962,9 @@ toggleOutliers();
 break;
 case "settings":
 showSettingsModal();
+break;
+case "palette":
+openPalette();
 break;
 }
 }
@@ -11171,7 +11215,7 @@ modal.classList.remove("open");
 }
 function initWindowClose(){
 document.querySelectorAll(".window-modal > .window").forEach(box=>{
-if(box.id==="pin-box"||box.querySelector(":scope > .window-close"))return;
+if(box.id==="pin-box"||box.id==="command-box"||box.querySelector(":scope > .window-close"))return;
 const btn=document.createElement("button");
 btn.type="button";
 btn.className="window-close";
@@ -11323,12 +11367,6 @@ try{
 _keybindsUnlockedDate=localStorage.getItem("keybindsUnlockedDate");
 localStorage.removeItem("keybindsUnlocked");
 }catch(e){}
-function toggleKeybindLegend(){
-const modal=document.getElementById("keybind-legend-modal");
-const lockedSection=document.getElementById("keybind-locked-section");
-if(lockedSection)lockedSection.hidden=!isKeybindsUnlocked();
-modal.classList.toggle("open");
-}
 function isKeybindsUnlocked(){return _keybindsUnlockedDate===_localDateStr();}
 const _pinModal=document.getElementById("pin-modal");
 const _pinInput=document.getElementById("pin-input");
@@ -11394,6 +11432,7 @@ document.getElementById("conference-modal").classList.remove("open");
 document.getElementById("heatmap-modal").classList.remove("open");
 document.getElementById("reports-modal").classList.remove("open");
 document.getElementById("settings-modal").classList.remove("open");
+closePalette();
 closeShareImage();
 closeMenuPopover();
 closeVoterMenu();
@@ -11687,6 +11726,236 @@ window.addEventListener("resize",()=>{
 if(_noBallotsOverlay.classList.contains("visible"))sizeNoBallotsOverlay();
 });
 scheduleNoBallotsUpdate();
+const IS_MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
+const COMMAND_GROUPS=["Views","Table","Show","Navigate","Settings"];
+const LEGEND_SECTIONS=["Navigation","Views","Sorting"];
+const LEGEND_ORDER=["nextWeek","nextYear","outliers","overallRow","valuesCycle","valuesBack","reports","voters",
+"share","sortAlpha","sortCons","data","ap","tenure","weekTable","weekChart","season","heatmap",
+"conferences","times","png","legend"];
+const _activeWeekId=()=>_apCurrentYear!==null
+?`week-ap-${_apCurrentYear}-${_apCurrentWeekNum}`
+:document.querySelector(".week-tab.active")?.dataset.week;
+const _pressShift=key=>document.dispatchEvent(new KeyboardEvent("keydown",{key,shiftKey:true,bubbles:true,cancelable:true}));
+const _bodyHas=c=>document.body.classList.contains(c);
+const COMMANDS=[
+{id:"week",label:"Week stats",group:"Views",aliases:"chart dots range spread outlook",
+run:()=>handlePickerAction("dotPlot")},
+{id:"records",label:"Records",group:"Views",aliases:"season team stats standings userrank",
+run:()=>handlePickerAction("yearlyStats")},
+{id:"results",label:"Results",group:"Views",aliases:"history overall poll",
+run:()=>handlePickerAction("results")},
+{id:"voters",label:"Voters",group:"Views",keys:"Shift+W",aliases:"beta leaderboard",
+legend:{section:"Views",label:"Voters (beta)"},run:()=>handlePickerAction("voters")},
+{id:"reports",label:"Reports",group:"Views",keys:"Shift+R",
+legend:{section:"Views",label:"Reports Menu"},run:()=>showReportsModal()},
+{id:"share",label:"Share ballot",group:"Views",keys:"Shift+I",aliases:"image instagram",
+legend:{section:"Views"},run:()=>showShareImage()},
+{id:"data",label:"Jump to Data Ballots",group:"Views",keys:"Shift+D",locked:true,
+legend:{section:"Views"},run:()=>showAggregateSection()},
+{id:"ap",label:"Toggle AP Ballots",group:"Views",keys:"Shift+X",locked:true,aliases:"associated press",
+legend:{section:"Views"},run:()=>(_apCurrentYear!==null?exitApBallots():switchToApBallots())},
+{id:"tenure",label:"Tenure leaderboard",group:"Views",keys:"Shift+T",locked:true,
+legend:{section:"Views"},run:()=>showTenureModal()},
+{id:"weekTable",label:"Week stats table",group:"Views",keys:"Shift+Y",locked:true,
+legend:{section:"Views"},run:()=>{const w=_activeWeekId();if(w)showWeekHighLowChart(w,"stats");}},
+{id:"weekChart",label:"Week stats with chart",group:"Views",keys:"Shift+G",locked:true,
+legend:{section:"Views"},run:()=>{const w=_activeWeekId();if(w)showWeekHighLowChart(w,_weekChartKind);}},
+{id:"season",label:"Season statistics",group:"Views",keys:"Shift+U",locked:true,
+legend:{section:"Views"},run:()=>showSeasonStatsModal()},
+{id:"heatmap",label:"Season rank heatmap",group:"Views",keys:"Shift+H",locked:true,
+legend:{section:"Views"},run:()=>showHeatmapModal()},
+{id:"conferences",label:"Conference table",group:"Views",keys:"Shift+K",locked:true,
+legend:{section:"Views"},run:()=>showConferenceModal()},
+{id:"times",label:"Ballot submission times",group:"Views",keys:"Shift+S",locked:true,
+legend:{section:"Views",label:"Ballot submission times (2027+)"},run:()=>showBallotTimesChart()},
+{id:"png",label:"Save as PNG",group:"Views",keys:"Shift+P",aliases:"image export screenshot download",
+legend:{section:"Views"},run:()=>saveTableAsPng()},
+{id:"legend",label:"Keybinds",group:"Views",keys:"Shift+?",aliases:"shortcuts keyboard legend help",
+legend:{section:"Views",label:"Show legend"},run:()=>toggleKeybindLegend()},
+{id:"sortAlpha",label:"Sort alphabetically",group:"Table",keys:"Shift+A",aliases:"name",
+state:()=>currentSort==="alphabetic",
+legend:{section:"Sorting",label:"Sort Alphabetically"},run:()=>applyTableSort("alphabetic")},
+{id:"sortCons",label:"Sort by consensus",group:"Table",keys:"Shift+C",
+state:()=>currentSort==="consensus",
+legend:{section:"Sorting",label:"Sort by Consensus"},run:()=>applyTableSort("consensus")},
+{id:"filterExclude",label:"Filter: Exclude outliers",group:"Table",aliases:"normpoll",
+state:()=>_ballotFilter==="exclude",run:()=>setBallotFilter("exclude")},
+{id:"filterOnly",label:"Filter: Only outliers",group:"Table",aliases:"unusupoll",
+state:()=>_ballotFilter==="only",run:()=>setBallotFilter("only")},
+{id:"filterVets",label:"Filter: Only veterans",group:"Table",aliases:"vetpoll",
+state:()=>_ballotFilter==="veterans",run:()=>setBallotFilter("veterans")},
+{id:"outliers",label:"Outlier highlighting",group:"Show",keys:"Shift+O",
+state:()=>_outliersMode,
+legend:{section:"Views",label:"Toggle Outlier Highlighting"},run:()=>toggleOutliers()},
+{id:"valuesCycle",keys:"Shift+E",legend:{section:"Views",label:"Values: Off / Movement / vs Consensus"}},
+...DELTA_MODES.map(([mode,name])=>({
+id:`values-${mode}`,label:`Values: ${name}`,group:"Show",aliases:"changes deltas movement",
+state:()=>deltaMode===mode,run:()=>setDeltaMode(mode),
+})),
+{id:"valuesBack",keys:"Shift+1–9",legend:{section:"Views",label:"Values: Compare With 1–9 Polls Back"}},
+{id:"overallRow",keys:"Shift+L",legend:{section:"Views",label:"Toggle Overall Row"}},
+...RANKING_ROWS.map(key=>({
+id:`ranking-${key}`,group:"Show",aliases:"rankings row",
+get label(){return `Ranking row: ${key==="Overall"?overallRankingLabel():key}`;},
+keys:key==="Overall"?"Shift+L":undefined,
+state:()=>_shownRankings.has(key),run:()=>toggleRanking(key),
+})),
+{id:"nextWeek",label:"Next week",group:"Navigate",keys:"Shift+→",
+legend:{section:"Navigation",label:"Next / Previous Week",keys:"Shift+→ / ←"},run:()=>navigateWeek(1)},
+{id:"prevWeek",label:"Previous week",group:"Navigate",keys:"Shift+←",run:()=>navigateWeek(-1)},
+{id:"nextYear",label:"Next year",group:"Navigate",keys:"Shift+↑",aliases:"season",
+legend:{section:"Navigation",label:"Next / Previous Year",keys:"Shift+↑ / ↓"},run:()=>_pressShift("ArrowUp")},
+{id:"prevYear",label:"Previous year",group:"Navigate",keys:"Shift+↓",aliases:"season",run:()=>_pressShift("ArrowDown")},
+{id:"avgLines",label:"Average lines",group:"Settings",state:()=>_bodyHas("show-avg-lines"),
+run:()=>setAvgLinesVisible(!_showAvgLines)},
+{id:"compact",label:"Compact table",group:"Settings",state:()=>_bodyHas("compact-table"),
+run:()=>setCompactTable(!_compactTable)},
+{id:"dark",label:"Dark mode",group:"Settings",aliases:"light theme",state:()=>isDarkMode(),
+run:()=>toggleDarkMode()},
+{id:"glow",label:"Glow highlights",group:"Settings",aliases:"dim",state:()=>!_bodyHas("highlight-dim"),
+run:()=>setHighlightDim(!_highlightDim)},
+{id:"arrows",label:"Week arrows",group:"Settings",aliases:"nav navigation",state:()=>_bodyHas("show-week-arrows"),
+run:()=>setWeekArrowsVisible(!_showWeekArrows)},
+{id:"weighted",label:"Weighted consensus",group:"Settings",state:()=>_bodyHas("weighted-consensus"),
+run:()=>setWeightedConsensus(!_weightedConsensus)},
+{id:"settings",label:"Settings…",group:"Settings",aliases:"preferences options",run:()=>showSettingsModal()},
+];
+const _keyLocked=cmd=>!!cmd.keys&&LOCKED_KEYS.has(cmd.keys.replace(/^Shift\+/,"").slice(0,1));
+const _keyParts=keys=>keys.replace(/^Shift\+/,"Shift ").replace("–"," – ").split(/\s+/).filter(Boolean);
+function renderKeybindLegend(){
+const body=document.getElementById("keybind-legend-body");
+if(!body)return;
+const unlocked=isKeybindsUnlocked();
+const sections=new Map([...LEGEND_SECTIONS,"Locked"].map(s=>[s,[]]));
+const byId=new Map(COMMANDS.map(c=>[c.id,c]));
+LEGEND_ORDER.forEach(id=>{
+const cmd=byId.get(id);
+if(!cmd?.legend)return;
+const section=_keyLocked(cmd)?"Locked":cmd.legend.section;
+sections.get(section)?.push(cmd);
+});
+const kbd=keys=>_keyParts(keys).map(k=>(k==="/"||k==="–")?` ${k} `:`<kbd>${k}</kbd>`).join("");
+body.innerHTML=[...sections].filter(([name,rows])=>rows.length&&(name!=="Locked"||unlocked))
+.map(([name,rows])=>`<div class="keybind-section"><div class="keybind-section-title">${name}</div>`
++ rows.map(cmd=>`<div class="keybind-row"><span class="keybind-keys">${kbd(cmd.legend.keys||cmd.keys)}</span>`
++ `<span>${_pfEsc(cmd.legend.label||cmd.label)}</span></div>`).join("")
++ "</div>").join("");
+}
+function toggleKeybindLegend(){
+const modal=document.getElementById("keybind-legend-modal");
+if(!modal.classList.contains("open"))renderKeybindLegend();
+modal.classList.toggle("open");
+}
+let _paletteResults=[];
+let _paletteSel=0;
+const _palette=()=>document.getElementById("command-modal");
+function paletteCommands(query){
+const unlocked=isKeybindsUnlocked();
+const words=query.toLowerCase().split(/\s+/).filter(Boolean);
+return COMMANDS.filter(cmd=>cmd.run&&cmd.label&&(!cmd.locked||unlocked)&&(!cmd.when||cmd.when()))
+.filter(cmd=>{
+const hay=`${cmd.label} ${cmd.group} ${cmd.aliases||""}`.toLowerCase();
+return words.every(w=>hay.includes(w));
+})
+.map(cmd=>{
+const l=cmd.label.toLowerCase();
+const rank=!words.length?0:l.startsWith(words[0])?0:words.every(w=>l.includes(w))?1:2;
+return{cmd,rank};
+})
+.sort((a,b)=>(words.length?a.rank - b.rank:0)
+||COMMAND_GROUPS.indexOf(a.cmd.group)- COMMAND_GROUPS.indexOf(b.cmd.group))
+.map(r=>r.cmd);
+}
+function renderPalette(){
+const input=document.getElementById("command-input");
+const list=document.getElementById("command-list");
+const q=input.value.trim();
+const unlocked=isKeybindsUnlocked();
+_paletteResults=paletteCommands(q);
+_paletteSel=Math.min(_paletteSel,Math.max(0,_paletteResults.length - 1));
+if(!_paletteResults.length){
+list.innerHTML=`<li class="command-empty" role="presentation">No matches</li>`;
+input.removeAttribute("aria-activedescendant");
+return;
+}
+let lastGroup=null;
+list.innerHTML=_paletteResults.map((cmd,i)=>{
+const head=q?(i===0?`<li class="command-group" role="presentation">Results</li>`:"")
+:(cmd.group!==lastGroup?`<li class="command-group" role="presentation">${cmd.group}</li>`:"");
+lastGroup=cmd.group;
+const st=cmd.state?`<span class="command-state${cmd.state()?" on":""}">${cmd.state()?"On":"Off"}</span>`:"";
+const keys=cmd.keys&&(!_keyLocked(cmd)||unlocked)?`<span class="command-keys">${cmd.keys.replace(/^Shift\+/,"⇧")}</span>`:"";
+return head + `<li id="cmd-${i}" class="command-item" role="option" aria-selected="${i===_paletteSel}" data-i="${i}">`
++ `<span class="command-label">${_pfEsc(cmd.label)}</span>${st}${keys}</li>`;
+}).join("");
+input.setAttribute("aria-activedescendant",`cmd-${_paletteSel}`);
+}
+function selectPaletteItem(i){
+if(!_paletteResults.length)return;
+_paletteSel=(i + _paletteResults.length)%_paletteResults.length;
+const list=document.getElementById("command-list");
+list.querySelectorAll(".command-item").forEach(el=>el.setAttribute("aria-selected",el.dataset.i==_paletteSel?"true":"false"));
+list.querySelector(`#cmd-${_paletteSel}`)?.scrollIntoView({block:"nearest"});
+document.getElementById("command-input").setAttribute("aria-activedescendant",`cmd-${_paletteSel}`);
+}
+function openPalette(){
+const modal=_palette();
+if(!modal||_pinModal.classList.contains("open"))return;
+closeAppMenu();
+closeMenuPopover();
+closeVoterMenu();
+const input=document.getElementById("command-input");
+input.value="";
+_paletteSel=0;
+renderPalette();
+modal.classList.add("open");
+input.focus();
+}
+function closePalette(){
+_palette()?.classList.remove("open");
+document.getElementById("command-input")?.blur();
+}
+function runPaletteItem(i){
+const cmd=_paletteResults[i];
+if(!cmd)return;
+closePalette();
+cmd.run();
+}
+(()=>{
+const modal=_palette();
+const input=document.getElementById("command-input");
+const list=document.getElementById("command-list");
+if(!modal||!input)return;
+input.addEventListener("input",()=>{_paletteSel=0;renderPalette();});
+input.addEventListener("keydown",e=>{
+e.stopPropagation();
+if(e.key==="Escape"){e.preventDefault();closePalette();}
+else if(e.key==="ArrowDown"){e.preventDefault();selectPaletteItem(_paletteSel + 1);}
+else if(e.key==="ArrowUp"){e.preventDefault();selectPaletteItem(_paletteSel - 1);}
+else if(e.key==="Enter"){e.preventDefault();runPaletteItem(_paletteSel);}
+else if((e.metaKey||e.ctrlKey)&&(e.key==="k"||e.key==="K")){e.preventDefault();closePalette();}
+});
+list.addEventListener("mousemove",e=>{
+const item=e.target.closest(".command-item");
+if(item&&Number(item.dataset.i)!==_paletteSel)selectPaletteItem(Number(item.dataset.i));
+});
+list.addEventListener("mousedown",e=>e.preventDefault());
+list.addEventListener("click",e=>{
+const item=e.target.closest(".command-item");
+if(item)runPaletteItem(Number(item.dataset.i));
+});
+modal.addEventListener("click",e=>{if(e.target===modal)closePalette();});
+document.addEventListener("keydown",e=>{
+if(_pinModal.classList.contains("open"))return;
+const cmdK=(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&(e.key==="k"||e.key==="K");
+const slash=e.key==="/"&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!keyOwnedByField(document.activeElement);
+if(!cmdK&&!slash)return;
+e.preventDefault();
+if(modal.classList.contains("open"))closePalette();
+else openPalette();
+});
+document.querySelectorAll("#app-menu [data-action='palette'] .ami-hint").forEach(el=>{el.textContent=IS_MAC?"⌘K":"Ctrl K";});
+})();
 
 </script>
 

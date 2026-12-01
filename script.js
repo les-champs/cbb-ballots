@@ -1433,6 +1433,9 @@ function handlePickerAction(action) {
         case "settings":
             showSettingsModal();
             break;
+        case "palette":
+            openPalette();
+            break;
     }
 }
 
@@ -10106,7 +10109,7 @@ function closeWindow(modal) {
 }
 function initWindowClose() {
     document.querySelectorAll(".window-modal > .window").forEach(box => {
-        if (box.id === "pin-box" || box.querySelector(":scope > .window-close")) return;
+        if (box.id === "pin-box" || box.id === "command-box" || box.querySelector(":scope > .window-close")) return;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "window-close";
@@ -10311,14 +10314,7 @@ try {
     _keybindsUnlockedDate = localStorage.getItem("keybindsUnlockedDate");
     localStorage.removeItem("keybindsUnlocked");  // old never-expiring unlock flag
 } catch (e) {}
-// Keybind legend (Shift+? or Menu › Legend). The Locked section only shows while
-// Dev is unlocked today; checked on every open so it follows unlocks and midnight re-locks.
-function toggleKeybindLegend() {
-    const modal = document.getElementById("keybind-legend-modal");
-    const lockedSection = document.getElementById("keybind-locked-section");
-    if (lockedSection) lockedSection.hidden = !isKeybindsUnlocked();
-    modal.classList.toggle("open");
-}
+// Keybind legend: toggleKeybindLegend() / renderKeybindLegend(), built from COMMANDS (end of file).
 
 function isKeybindsUnlocked() { return _keybindsUnlockedDate === _localDateStr(); }
 const _pinModal = document.getElementById("pin-modal");
@@ -10395,6 +10391,7 @@ document.addEventListener("keydown", e => {
         document.getElementById("heatmap-modal").classList.remove("open");
         document.getElementById("reports-modal").classList.remove("open");
         document.getElementById("settings-modal").classList.remove("open");
+        closePalette();
         closeShareImage();
         closeMenuPopover();
         closeVoterMenu();
@@ -10735,3 +10732,277 @@ window.addEventListener("resize", () => {
     if (_noBallotsOverlay.classList.contains("visible")) sizeNoBallotsOverlay();
 });
 scheduleNoBallotsUpdate();
+
+// ── Commands: one registry for the ⌘K palette and the keybind legend ─────────────
+// COMMANDS lists everything the palette can run and every row of the keybind legend
+// (Shift+? / Settings › Keybinds). Fields:
+//   id, label, group      palette row and its group heading (COMMAND_GROUPS order)
+//   keys                  shortcut shown in the palette and legend, e.g. "Shift+O"
+//   legend                {section, label?, keys?}: a legend row (section from LEGEND_SECTIONS;
+//                         a key in LOCKED_KEYS lists it under Locked instead; add its id to LEGEND_ORDER)
+//   locked                hidden from the palette unless Dev is unlocked today
+//   aliases               extra search words
+//   when()                palette shows it only when this returns true
+//   state()               true / false shows On / Off at the right
+//   run()                 what it does (rows without run() are legend-only)
+// The keydown handler above stays the source of truth for keys: a new shortcut goes there AND here.
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const COMMAND_GROUPS = ["Views", "Table", "Show", "Navigate", "Settings"];
+const LEGEND_SECTIONS = ["Navigation", "Views", "Sorting"];
+// Legend row order (ids of COMMANDS entries that have a `legend`)
+const LEGEND_ORDER = ["nextWeek", "nextYear", "outliers", "overallRow", "valuesCycle", "valuesBack", "reports", "voters",
+    "share", "sortAlpha", "sortCons", "data", "ap", "tenure", "weekTable", "weekChart", "season", "heatmap",
+    "conferences", "times", "png", "legend"];
+const _activeWeekId = () => _apCurrentYear !== null
+    ? `week-ap-${_apCurrentYear}-${_apCurrentWeekNum}`
+    : document.querySelector(".week-tab.active")?.dataset.week;
+// Year navigation lives in the keydown handler; run it from there so both stay identical
+const _pressShift = key => document.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey: true, bubbles: true, cancelable: true }));
+const _bodyHas = c => document.body.classList.contains(c);
+
+const COMMANDS = [
+    // Views
+    { id: "week", label: "Week stats", group: "Views", aliases: "chart dots range spread outlook",
+      run: () => handlePickerAction("dotPlot") },
+    { id: "records", label: "Records", group: "Views", aliases: "season team stats standings userrank",
+      run: () => handlePickerAction("yearlyStats") },
+    { id: "results", label: "Results", group: "Views", aliases: "history overall poll",
+      run: () => handlePickerAction("results") },
+    { id: "voters", label: "Voters", group: "Views", keys: "Shift+W", aliases: "beta leaderboard",
+      legend: { section: "Views", label: "Voters (beta)" }, run: () => handlePickerAction("voters") },
+    { id: "reports", label: "Reports", group: "Views", keys: "Shift+R",
+      legend: { section: "Views", label: "Reports Menu" }, run: () => showReportsModal() },
+    { id: "share", label: "Share ballot", group: "Views", keys: "Shift+I", aliases: "image instagram",
+      legend: { section: "Views" }, run: () => showShareImage() },
+    // Locked views
+    { id: "data", label: "Jump to Data Ballots", group: "Views", keys: "Shift+D", locked: true,
+      legend: { section: "Views" }, run: () => showAggregateSection() },
+    { id: "ap", label: "Toggle AP Ballots", group: "Views", keys: "Shift+X", locked: true, aliases: "associated press",
+      legend: { section: "Views" }, run: () => (_apCurrentYear !== null ? exitApBallots() : switchToApBallots()) },
+    { id: "tenure", label: "Tenure leaderboard", group: "Views", keys: "Shift+T", locked: true,
+      legend: { section: "Views" }, run: () => showTenureModal() },
+    { id: "weekTable", label: "Week stats table", group: "Views", keys: "Shift+Y", locked: true,
+      legend: { section: "Views" }, run: () => { const w = _activeWeekId(); if (w) showWeekHighLowChart(w, "stats"); } },
+    { id: "weekChart", label: "Week stats with chart", group: "Views", keys: "Shift+G", locked: true,
+      legend: { section: "Views" }, run: () => { const w = _activeWeekId(); if (w) showWeekHighLowChart(w, _weekChartKind); } },
+    { id: "season", label: "Season statistics", group: "Views", keys: "Shift+U", locked: true,
+      legend: { section: "Views" }, run: () => showSeasonStatsModal() },
+    { id: "heatmap", label: "Season rank heatmap", group: "Views", keys: "Shift+H", locked: true,
+      legend: { section: "Views" }, run: () => showHeatmapModal() },
+    { id: "conferences", label: "Conference table", group: "Views", keys: "Shift+K", locked: true,
+      legend: { section: "Views" }, run: () => showConferenceModal() },
+    { id: "times", label: "Ballot submission times", group: "Views", keys: "Shift+S", locked: true,
+      legend: { section: "Views", label: "Ballot submission times (2027+)" }, run: () => showBallotTimesChart() },
+    { id: "png", label: "Save as PNG", group: "Views", keys: "Shift+P", aliases: "image export screenshot download",
+      legend: { section: "Views" }, run: () => saveTableAsPng() },
+    { id: "legend", label: "Keybinds", group: "Views", keys: "Shift+?", aliases: "shortcuts keyboard legend help",
+      legend: { section: "Views", label: "Show legend" }, run: () => toggleKeybindLegend() },
+    // Table
+    { id: "sortAlpha", label: "Sort alphabetically", group: "Table", keys: "Shift+A", aliases: "name",
+      state: () => currentSort === "alphabetic",
+      legend: { section: "Sorting", label: "Sort Alphabetically" }, run: () => applyTableSort("alphabetic") },
+    { id: "sortCons", label: "Sort by consensus", group: "Table", keys: "Shift+C",
+      state: () => currentSort === "consensus",
+      legend: { section: "Sorting", label: "Sort by Consensus" }, run: () => applyTableSort("consensus") },
+    { id: "filterExclude", label: "Filter: Exclude outliers", group: "Table", aliases: "normpoll",
+      state: () => _ballotFilter === "exclude", run: () => setBallotFilter("exclude") },
+    { id: "filterOnly", label: "Filter: Only outliers", group: "Table", aliases: "unusupoll",
+      state: () => _ballotFilter === "only", run: () => setBallotFilter("only") },
+    { id: "filterVets", label: "Filter: Only veterans", group: "Table", aliases: "vetpoll",
+      state: () => _ballotFilter === "veterans", run: () => setBallotFilter("veterans") },
+    // Show
+    { id: "outliers", label: "Outlier highlighting", group: "Show", keys: "Shift+O",
+      state: () => _outliersMode,
+      legend: { section: "Views", label: "Toggle Outlier Highlighting" }, run: () => toggleOutliers() },
+    { id: "valuesCycle", keys: "Shift+E", legend: { section: "Views", label: "Values: Off / Movement / vs Consensus" } },
+    ...DELTA_MODES.map(([mode, name]) => ({
+        id: `values-${mode}`, label: `Values: ${name}`, group: "Show", aliases: "changes deltas movement",
+        state: () => deltaMode === mode, run: () => setDeltaMode(mode),
+    })),
+    { id: "valuesBack", keys: "Shift+1–9", legend: { section: "Views", label: "Values: Compare With 1–9 Polls Back" } },
+    { id: "overallRow", keys: "Shift+L", legend: { section: "Views", label: "Toggle Overall Row" } },
+    ...RANKING_ROWS.map(key => ({
+        id: `ranking-${key}`, group: "Show", aliases: "rankings row",
+        get label() { return `Ranking row: ${key === "Overall" ? overallRankingLabel() : key}`; },
+        keys: key === "Overall" ? "Shift+L" : undefined,
+        state: () => _shownRankings.has(key), run: () => toggleRanking(key),
+    })),
+    // Navigate
+    { id: "nextWeek", label: "Next week", group: "Navigate", keys: "Shift+→",
+      legend: { section: "Navigation", label: "Next / Previous Week", keys: "Shift+→ / ←" }, run: () => navigateWeek(1) },
+    { id: "prevWeek", label: "Previous week", group: "Navigate", keys: "Shift+←", run: () => navigateWeek(-1) },
+    { id: "nextYear", label: "Next year", group: "Navigate", keys: "Shift+↑", aliases: "season",
+      legend: { section: "Navigation", label: "Next / Previous Year", keys: "Shift+↑ / ↓" }, run: () => _pressShift("ArrowUp") },
+    { id: "prevYear", label: "Previous year", group: "Navigate", keys: "Shift+↓", aliases: "season", run: () => _pressShift("ArrowDown") },
+    // Settings
+    { id: "avgLines", label: "Average lines", group: "Settings", state: () => _bodyHas("show-avg-lines"),
+      run: () => setAvgLinesVisible(!_showAvgLines) },
+    { id: "compact", label: "Compact table", group: "Settings", state: () => _bodyHas("compact-table"),
+      run: () => setCompactTable(!_compactTable) },
+    { id: "dark", label: "Dark mode", group: "Settings", aliases: "light theme", state: () => isDarkMode(),
+      run: () => toggleDarkMode() },
+    { id: "glow", label: "Glow highlights", group: "Settings", aliases: "dim", state: () => !_bodyHas("highlight-dim"),
+      run: () => setHighlightDim(!_highlightDim) },
+    { id: "arrows", label: "Week arrows", group: "Settings", aliases: "nav navigation", state: () => _bodyHas("show-week-arrows"),
+      run: () => setWeekArrowsVisible(!_showWeekArrows) },
+    { id: "weighted", label: "Weighted consensus", group: "Settings", state: () => _bodyHas("weighted-consensus"),
+      run: () => setWeightedConsensus(!_weightedConsensus) },
+    { id: "settings", label: "Settings…", group: "Settings", aliases: "preferences options", run: () => showSettingsModal() },
+];
+
+const _keyLocked = cmd => !!cmd.keys && LOCKED_KEYS.has(cmd.keys.replace(/^Shift\+/, "").slice(0, 1));
+// "Shift+O" → ["Shift", "O"]; "Shift+→ / ←" → ["Shift", "→", "/", "←"]
+const _keyParts = keys => keys.replace(/^Shift\+/, "Shift ").replace("–", " – ").split(/\s+/).filter(Boolean);
+
+// ── Keybind legend (built from COMMANDS) ──
+function renderKeybindLegend() {
+    const body = document.getElementById("keybind-legend-body");
+    if (!body) return;
+    const unlocked = isKeybindsUnlocked();
+    const sections = new Map([...LEGEND_SECTIONS, "Locked"].map(s => [s, []]));
+    const byId = new Map(COMMANDS.map(c => [c.id, c]));
+    LEGEND_ORDER.forEach(id => {
+        const cmd = byId.get(id);
+        if (!cmd?.legend) return;
+        const section = _keyLocked(cmd) ? "Locked" : cmd.legend.section;
+        sections.get(section)?.push(cmd);
+    });
+    const kbd = keys => _keyParts(keys).map(k => (k === "/" || k === "–") ? ` ${k} ` : `<kbd>${k}</kbd>`).join("");
+    body.innerHTML = [...sections].filter(([name, rows]) => rows.length && (name !== "Locked" || unlocked))
+        .map(([name, rows]) => `<div class="keybind-section"><div class="keybind-section-title">${name}</div>`
+            + rows.map(cmd => `<div class="keybind-row"><span class="keybind-keys">${kbd(cmd.legend.keys || cmd.keys)}</span>`
+                + `<span>${_pfEsc(cmd.legend.label || cmd.label)}</span></div>`).join("")
+            + "</div>").join("");
+}
+// Shift+? or Settings › Keybinds. Rebuilt on every open so the Locked section follows
+// unlocks and midnight re-locks.
+function toggleKeybindLegend() {
+    const modal = document.getElementById("keybind-legend-modal");
+    if (!modal.classList.contains("open")) renderKeybindLegend();
+    modal.classList.toggle("open");
+}
+
+// ── Command palette (⌘K / Ctrl+K, "/", or Menu › Search…) ──
+// Only #command-list is re-rendered; the input is never replaced (CLAUDE.md rule 7).
+// Matching: every word of the query must appear in the label, group or aliases.
+let _paletteResults = [];
+let _paletteSel = 0;
+const _palette = () => document.getElementById("command-modal");
+
+function paletteCommands(query) {
+    const unlocked = isKeybindsUnlocked();
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return COMMANDS.filter(cmd => cmd.run && cmd.label && (!cmd.locked || unlocked) && (!cmd.when || cmd.when()))
+        .filter(cmd => {
+            const hay = `${cmd.label} ${cmd.group} ${cmd.aliases || ""}`.toLowerCase();
+            return words.every(w => hay.includes(w));
+        })
+        .map(cmd => {
+            const l = cmd.label.toLowerCase();
+            // Label starts with the query first, then label contains it, then alias matches
+            const rank = !words.length ? 0 : l.startsWith(words[0]) ? 0 : words.every(w => l.includes(w)) ? 1 : 2;
+            return { cmd, rank };
+        })
+        .sort((a, b) => (words.length ? a.rank - b.rank : 0)
+            || COMMAND_GROUPS.indexOf(a.cmd.group) - COMMAND_GROUPS.indexOf(b.cmd.group))
+        .map(r => r.cmd);
+}
+
+function renderPalette() {
+    const input = document.getElementById("command-input");
+    const list = document.getElementById("command-list");
+    const q = input.value.trim();
+    const unlocked = isKeybindsUnlocked();
+    _paletteResults = paletteCommands(q);
+    _paletteSel = Math.min(_paletteSel, Math.max(0, _paletteResults.length - 1));
+    if (!_paletteResults.length) {
+        list.innerHTML = `<li class="command-empty" role="presentation">No matches</li>`;
+        input.removeAttribute("aria-activedescendant");
+        return;
+    }
+    // Searching: results by relevance under one "Results" heading; empty: grouped
+    let lastGroup = null;
+    list.innerHTML = _paletteResults.map((cmd, i) => {
+        const head = q ? (i === 0 ? `<li class="command-group" role="presentation">Results</li>` : "")
+            : (cmd.group !== lastGroup ? `<li class="command-group" role="presentation">${cmd.group}</li>` : "");
+        lastGroup = cmd.group;
+        const st = cmd.state ? `<span class="command-state${cmd.state() ? " on" : ""}">${cmd.state() ? "On" : "Off"}</span>` : "";
+        const keys = cmd.keys && (!_keyLocked(cmd) || unlocked) ? `<span class="command-keys">${cmd.keys.replace(/^Shift\+/, "⇧")}</span>` : "";
+        return head + `<li id="cmd-${i}" class="command-item" role="option" aria-selected="${i === _paletteSel}" data-i="${i}">`
+            + `<span class="command-label">${_pfEsc(cmd.label)}</span>${st}${keys}</li>`;
+    }).join("");
+    input.setAttribute("aria-activedescendant", `cmd-${_paletteSel}`);
+}
+
+function selectPaletteItem(i) {
+    if (!_paletteResults.length) return;
+    _paletteSel = (i + _paletteResults.length) % _paletteResults.length;
+    const list = document.getElementById("command-list");
+    list.querySelectorAll(".command-item").forEach(el => el.setAttribute("aria-selected", el.dataset.i == _paletteSel ? "true" : "false"));
+    list.querySelector(`#cmd-${_paletteSel}`)?.scrollIntoView({ block: "nearest" });
+    document.getElementById("command-input").setAttribute("aria-activedescendant", `cmd-${_paletteSel}`);
+}
+
+function openPalette() {
+    const modal = _palette();
+    if (!modal || _pinModal.classList.contains("open")) return;
+    closeAppMenu();
+    closeMenuPopover();
+    closeVoterMenu();
+    const input = document.getElementById("command-input");
+    input.value = "";
+    _paletteSel = 0;
+    renderPalette();
+    modal.classList.add("open");
+    input.focus();
+}
+
+function closePalette() {
+    _palette()?.classList.remove("open");
+    document.getElementById("command-input")?.blur();
+}
+
+function runPaletteItem(i) {
+    const cmd = _paletteResults[i];
+    if (!cmd) return;
+    closePalette();
+    cmd.run();
+}
+
+(() => {
+    const modal = _palette();
+    const input = document.getElementById("command-input");
+    const list = document.getElementById("command-list");
+    if (!modal || !input) return;
+    input.addEventListener("input", () => { _paletteSel = 0; renderPalette(); });
+    input.addEventListener("keydown", e => {
+        e.stopPropagation();  // keep typing out of the global shortcut handler
+        if (e.key === "Escape") { e.preventDefault(); closePalette(); }
+        else if (e.key === "ArrowDown") { e.preventDefault(); selectPaletteItem(_paletteSel + 1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); selectPaletteItem(_paletteSel - 1); }
+        else if (e.key === "Enter") { e.preventDefault(); runPaletteItem(_paletteSel); }
+        else if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K")) { e.preventDefault(); closePalette(); }
+    });
+    list.addEventListener("mousemove", e => {
+        const item = e.target.closest(".command-item");
+        if (item && Number(item.dataset.i) !== _paletteSel) selectPaletteItem(Number(item.dataset.i));
+    });
+    list.addEventListener("mousedown", e => e.preventDefault());  // keep focus in the input
+    list.addEventListener("click", e => {
+        const item = e.target.closest(".command-item");
+        if (item) runPaletteItem(Number(item.dataset.i));
+    });
+    modal.addEventListener("click", e => { if (e.target === modal) closePalette(); });
+    // ⌘K / Ctrl+K anywhere; "/" when no text field has the keyboard
+    document.addEventListener("keydown", e => {
+        if (_pinModal.classList.contains("open")) return;
+        const cmdK = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K");
+        const slash = e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !keyOwnedByField(document.activeElement);
+        if (!cmdK && !slash) return;
+        e.preventDefault();
+        if (modal.classList.contains("open")) closePalette();
+        else openPalette();
+    });
+    // Menu › Search… shows this platform's shortcut
+    document.querySelectorAll("#app-menu [data-action='palette'] .ami-hint").forEach(el => { el.textContent = IS_MAC ? "⌘K" : "Ctrl K"; });
+})();
