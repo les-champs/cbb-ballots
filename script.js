@@ -2196,11 +2196,12 @@ document.getElementById("voter-history-modal").addEventListener("click", e => {
 // #voter-history-modal (chartType "profile"); week/year navigation re-renders it.
 // Userpoll only (not AP mode or ap-ballots.html), seasons >= PROFILE_FIRST_YEAR.
 const PROFILE_FIRST_YEAR = 2025;
+const PF_OUTLIER_MAX_LEVEL = 3;      // outlier zoom levels 0..3, see _pfOutlierSd()
 const PROFILE_TRAIT_PCT = 80;        // percentile at/above (or 100 - it at/below) that earns a trait chip
 const _profileFiles = {};            // season → Promise<profiles payload>
 // compare = a voter clicked on the strips / compass, tagged beside the profile voter (cleared on voter change)
 const _profile = { name: null, compare: null, token: 0,
-    hideOutliers: localStorage.getItem("pfHideOutliers") === "1" };
+    outlierLevel: Math.max(0, Math.min(PF_OUTLIER_MAX_LEVEL, parseInt(localStorage.getItem("pfHideOutliers") ?? "1", 10) || 0)) };
 
 const _pfEsc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Fixed decimals without a "−0.00": values that round to zero print unsigned
@@ -2291,13 +2292,19 @@ const _pfScale = (d0, d1, r0, r1) => v => r0 + (v - d0) / ((d1 - d0) || 1) * (r1
 const _pfMedian = xs => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 // Deterministic vertical jitter for strip dots
 const _pfJitter = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 1000 - 0.5; };
-// "Hide outliers": the same test as outlierKind(), a value OUTLIER_SD_THRESHOLD (2.5)
-// population SDs or more from the field mean is an outlier. Off = keep everything.
+// Outlier zoom (_profile.outlierLevel, localStorage pfHideOutliers; Voters page Zoom − / +):
+// 0 = keep everything; 1 (default) = the same test as outlierKind(), a value OUTLIER_SD_THRESHOLD (2.5) population
+// SDs or more from the field mean is an outlier; 2 = 1.5 SDs; 3 = 1 SD.
+// (2 SD often hid no one beyond 2.5 SD; 1.5 trims a few more voters per axis, 2025–2027;
+// 1 SD hides up to a third of an axis, by the user's choice over 1.25.)
+const PF_OUTLIER_SDS = [Infinity, OUTLIER_SD_THRESHOLD, 1.5, 1];
+const _pfOutlierSd = level => PF_OUTLIER_SDS[level];
 function _pfFence(xs) {
-    if (!_profile.hideOutliers || xs.length < 8) return () => true;
+    if (!_profile.outlierLevel || xs.length < 8) return () => true;
     const avg = xs.reduce((a, b) => a + b, 0) / xs.length;
     const sd = Math.sqrt(xs.reduce((a, x) => a + (x - avg) ** 2, 0) / xs.length);
-    return v => !(sd > 0) || Math.abs(v - avg) / sd < OUTLIER_SD_THRESHOLD;
+    const lim = _pfOutlierSd(_profile.outlierLevel);
+    return v => !(sd > 0) || Math.abs(v - avg) / sd < lim;
 }
 function _pfTicks(a, b, n) {
     const step0 = (b - a) / n || 1, mag = 10 ** Math.floor(Math.log10(step0));
@@ -2468,11 +2475,14 @@ function _pfCompassSvg(data, me, W, other) {
     const pts = both.filter(v => keepX(v.lean) && keepY(v.dist));
     const xs = pts.map(v => v.lean), ys = pts.map(v => v.dist);
     const x0 = Math.min(...xs, data.consLean ?? 0) - 0.06, x1 = Math.max(...xs, data.consLean ?? 0) + 0.06;
-    const y1 = Math.max(...ys) * 1.06;
-    const X = _pfScale(x0, x1, mg.l, W - mg.r), Y = _pfScale(0, y1, H - mg.b, mg.t);
+    // Distance axis: from 0 when zoomed out; each Zoom level raises the floor a step toward the lowest shown
+    // voter (less 6% padding), so the empty band under the field shrinks a bit per level and is gone at the max
+    const y1 = Math.max(...ys) * 1.06, yLo = Math.min(...ys);
+    const y0 = Math.max(0, yLo - (y1 - yLo) * 0.06) * _profile.outlierLevel / PF_OUTLIER_MAX_LEVEL;
+    const X = _pfScale(x0, x1, mg.l, W - mg.r), Y = _pfScale(y0, y1, H - mg.b, mg.t);
     const yMed = _pfMedian(both.map(v => v.dist));
     let s = `<svg class="pf-compass-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
-    for (const t of _pfTicks(0, y1, 5)) s += `<line class="pf-grid" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="pf-tick" x="${mg.l - 6}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
+    for (const t of _pfTicks(y0, y1, 5)) s += `<line class="pf-grid" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="pf-tick" x="${mg.l - 6}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
     for (const t of _pfTicks(x0, x1, 5)) s += `<text class="pf-tick" x="${X(t)}" y="${H - mg.b + 15}" text-anchor="middle">${_pfSigned(t, t % 1 ? (Math.abs(t * 10 % 1) > 1e-6 ? 2 : 1) : 0).replace(/^\+?0$/, "0")}</text>`;
     s += `<line class="pf-axis" x1="${mg.l}" x2="${W - mg.r}" y1="${H - mg.b}" y2="${H - mg.b}"/>`;
     s += `<text class="pf-end pf-end-bpi" x="${mg.l}" y="${H - 5}">← Closer to BPI</text>`;
@@ -2777,6 +2787,31 @@ const VP_PAIRS = [
       quads: ["Crowd, ahead", "Contrarian, early", "Crowd, following", "Contrarian, not followed"] },
 ];
 
+// Voters page Zoom glyph, between − and +: ten fixed dots and a dashed fence ring that shrinks
+// with the outlier level; dots outside the ring fade. Radii are in the 32×32 viewBox, level 0 = the ring at the edge.
+const VP_ZOOM_RADII = [14, 10.4, 7.5, 5];
+const VP_ZOOM_DOTS = [[0, 0], [3, -2], [-3, 2], [-2, -4], [5, 3], [-6, -1], [1, 7], [8, -6], [-9, 6], [10, 4]];
+let _vpZoomShown = null;   // level the glyph last showed (animates from it on the next render)
+const _vpZoomTip = level => level ? `Hiding ${_pfOutlierSd(level)}+ SD` : "All voters";
+function _vpZoomGlyph(level) {
+    const dots = VP_ZOOM_DOTS.map(([dx, dy]) => `<circle class="vp-zoom-dot" cx="${16 + dx}" cy="${16 + dy}" r="1.6"></circle>`).join("");
+    const svg = `<svg class="vp-zoom-glyph" width="32" height="32" viewBox="0 0 32 32" role="img"><title></title>${dots}` +
+        `<circle class="vp-zoom-fence" cx="16" cy="16" r="14" vector-effect="non-scaling-stroke"></circle></svg>`;
+    const tmp = document.createElement("span");
+    tmp.innerHTML = svg;
+    _vpZoomGlyphSet(tmp.firstChild, level);
+    return tmp.innerHTML;
+}
+function _vpZoomGlyphSet(svg, level) {
+    const r = VP_ZOOM_RADII[level], tip = _vpZoomTip(level);
+    svg.setAttribute("aria-label", tip);
+    svg.querySelector("title").textContent = tip;
+    const fence = svg.querySelector(".vp-zoom-fence");
+    fence.style.transform = `scale(${(r / VP_ZOOM_RADII[0]).toFixed(3)})`;
+    fence.classList.toggle("vp-zoom-off", !level);
+    svg.querySelectorAll(".vp-zoom-dot").forEach((c, i) => c.classList.toggle("vp-zoom-out", Math.hypot(...VP_ZOOM_DOTS[i]) >= r));
+}
+
 function renderVotersPage() {
     const table = _vpOpen();
     if (!table) return;
@@ -2790,14 +2825,21 @@ function renderVotersPage() {
     const logo = team => team ? `<img class="records-logo" data-team="${esc(team)}" alt="">` : "";
     const nameBtn = (v, txt) => `<button type="button" class="pf-link vp-name" data-vp-open="${esc(v.name)}" title="Profile">${esc(txt ?? v.name)}</button>`;
 
-    const outlierToggle = `<button type="button" class="pf-link" data-pf-outliers aria-pressed="${_profile.hideOutliers}" ${_profile.hideOutliers ? "" : ` title="${OUTLIER_SD_THRESHOLD}+ SD from the field average"`}>${_profile.hideOutliers ? "Show Outliers" : "Hide Outliers"}</button>`;
-    // Tagged voter + Hide/Show Outliers sit at the right end of the window title (outside the view, so they get the click handler too)
+    const lvl = _profile.outlierLevel;
+    const zoomBtn = (step, sym, dir, off) => `<button type="button" class="vp-zoom-btn" data-pf-outliers="${lvl + step}" data-vp-zoom="${dir}" aria-label="Zoom ${dir}"${off ? " disabled" : ""}>${sym}</button>`;
+    // The glyph is drawn at the level it showed last, then moved to the new one below, so the fence animates
+    const outlierToggle = `<span class="vp-zoom" role="group" aria-label="Zoom">${zoomBtn(-1, "−", "out", lvl === 0)}${_vpZoomGlyph(_vpZoomShown ?? lvl)}${zoomBtn(1, "+", "in", lvl === PF_OUTLIER_MAX_LEVEL)}</span>`;
+    // Tagged voter + the Zoom − / + (outlier levels) sit at the right end of the window title (outside the view, so they get the click handler too)
     const title = document.getElementById("season-stats-title");
     title.querySelector(".vp-title-controls")?.remove();
     const controls = document.createElement("span");
     controls.className = "records-title-note vp-title-controls";
     controls.innerHTML = `${focus ? `<span>Tagged: ${nameBtn(focus)} <button type="button" class="pf-link" data-pf-compare="">✕</button></span>` : ""}${outlierToggle}`;
     title.appendChild(controls);
+    const glyph = controls.querySelector(".vp-zoom-glyph");
+    if (_vpZoomShown !== null && _vpZoomShown !== lvl) glyph.getBoundingClientRect();   // commit the old state so the change transitions
+    _vpZoomGlyphSet(glyph, lvl);
+    _vpZoomShown = lvl;
     let html = "";
 
     // All profiled voters (sortable table, at the bottom of the page)
@@ -2860,10 +2902,17 @@ function renderVotersPage() {
     initRecordsLogos(view);
 
     const onClick = e => {
-        if (e.target.closest("[data-pf-outliers]")) {
-            _profile.hideOutliers = !_profile.hideOutliers;
-            localStorage.setItem("pfHideOutliers", _profile.hideOutliers ? "1" : "0");
+        const zoomBtn = e.target.closest("[data-pf-outliers]");
+        if (zoomBtn) {
+            const dir = zoomBtn.dataset.vpZoom, hadFocus = document.activeElement === zoomBtn;
+            _profile.outlierLevel = +zoomBtn.dataset.pfOutliers;
+            localStorage.setItem("pfHideOutliers", String(_profile.outlierLevel));
             renderVotersPage();
+            // The controls are rebuilt: keep keyboard focus on the same button (or its partner once this one hits the end)
+            if (hadFocus) {
+                const btns = [...document.querySelectorAll("#season-stats-title .vp-zoom-btn")].filter(b => !b.disabled);
+                (btns.find(b => b.dataset.vpZoom === dir) || btns[0])?.focus();
+            }
             return;
         }
         const sortBtn = e.target.closest("[data-vp-sort]");
