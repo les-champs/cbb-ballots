@@ -810,6 +810,7 @@ function syncDeltaControls() {
 // Underline Menu › Show › Values while a mode is on.
 function syncDeltasMenu(root = document) {
     root.querySelectorAll("[data-action='expandDeltas']").forEach(el => el.classList.toggle("active", deltaMode !== "off"));
+    syncAppMenu();
 }
 
 function initDeltaControls() {
@@ -1196,6 +1197,7 @@ function syncFilterMenu(root = document) {
         el.setAttribute("aria-pressed", on ? "true" : "false");
     });
     root.querySelectorAll("[data-action='filter']").forEach(el => el.classList.toggle("active", _ballotFilter !== "all"));
+    syncAppMenu();
 }
 
 function showFilterModal() {
@@ -1226,9 +1228,7 @@ function toggleOutliers() {
     _outliersMode = !_outliersMode;
     document.body.classList.toggle("outliers-on", _outliersMode);
     applyHighlightStyles();
-    document.querySelectorAll("[data-action='toggleOutliers']").forEach(el => {
-        el.classList.toggle("active", _outliersMode);
-    });
+    syncAppMenu();
     const activeTab = document.querySelector(".week-tab.active");
     let block = null;
     if (_apCurrentYear && _apCurrentWeekNum) {
@@ -1242,148 +1242,152 @@ function toggleOutliers() {
     }
 }
 
-function hideRankHeaders(block) {
-    if (!block) return;
-    block.querySelectorAll("table thead th:not(:first-child)").forEach(th => { th.style.color = "transparent"; th.style.borderRight = "none"; });
-}
-
 function showRankHeaders(block) {
     if (!block) return;
     block.querySelectorAll("table thead th:not(:first-child)").forEach(th => { th.style.color = th.dataset.consensusColor || ""; th.style.borderRight = ""; });
 }
 
-// Credits text runs on one line out to the table's right edge, shrinking its
-// font only when the full line would not fit (never grows past the picker font).
-function fitCreditsText(picker) {
-    const text = picker.querySelector(".credits-text");
-    const table = picker._toggle?.closest("table");
-    if (!text || !table) return;
-    text.style.fontSize = "";
-    // Fit to the table, not the viewport: once the table hits its minimum width
-    // and scrolls, the text stops shrinking with it.
-    const avail = table.getBoundingClientRect().right - picker.getBoundingClientRect().left;
-    const natural = text.scrollWidth;
-    if (avail > 0 && natural > avail) {
-        const base = parseFloat(getComputedStyle(text).fontSize);
-        text.style.fontSize = (base * avail / natural) + "px";
-    }
-}
-window.addEventListener("resize", () => {
-    document.querySelectorAll(".sort-picker.open.credits-mode").forEach(fitCreditsText);
-});
+// ── The Menu (#app-menu) ─────────────────────────────────────────────────
+// One dropdown per page (markup: APP_MENU_HTML in userpoll.py), opened under whichever
+// table's Menu toggle (.voters-toggle, a <button> in every table's corner) was clicked.
+// Sort / Filter / Rankings / Values open their popovers (#sort-menu etc.) beside the item
+// as flyouts (openMenuPopover(menu, {side: "right"})). Outliers toggles in place; items
+// that open a window close the menu first. Keyboard: Enter / Space / ↓ on the toggle opens
+// it; ↑ ↓ Home End move; → opens a flyout and ← (or Esc) returns from it; Esc closes the
+// menu and gives focus back to the toggle. Closes on an outside click, resize, or a page
+// scroll (scrolls within SCROLL_GRACE_MS of a click inside are ignored).
+const APP_MENU_FLYOUTS = { sortMenu: "sort-menu", filter: "filter-menu", rankings: "rankings-menu", expandDeltas: "values-menu" };
+let _appMenuToggle = null;
+let _appMenuClickAt = 0;
 
-// Tables carry only the Menu toggle; the menu itself is cloned from the
-// page's single <template id="picker-template"> on first use, then synced to
-// the current sort and Table states (later changes reach it via the page-wide
-// querySelectorAll updates in setGlobalSort, toggleOutliers and syncRankingsMenu).
-function createPicker(toggle) {
-    const tpl = document.getElementById("picker-template");
-    const picker = tpl?.content.firstElementChild?.cloneNode(true);
-    if (!picker) return null;
-    syncSortMenu(picker);
-    syncFilterMenu(picker);
-    picker.querySelectorAll("[data-action='toggleOutliers']").forEach(o => o.classList.toggle("active", _outliersMode));
-    syncRankingsMenu(picker);
-    toggle.after(picker);
-    return picker;
-}
+function appMenu() { return document.getElementById("app-menu"); }
+function appMenuOpen() { return !!appMenu()?.classList.contains("open"); }
 
-function bindVotersToggle() {
-    document.querySelectorAll(".voters-toggle").forEach(toggle => {
-        if (toggle.dataset.bound) return;
-        toggle.dataset.bound = "1";
-        toggle.addEventListener("click", e => {
-            e.stopPropagation();
-            const picker = toggle._picker || createPicker(toggle);
-            if (!picker) return;
-            toggle._picker = picker;
-            const isOpen = picker.classList.contains("open");
-            document.querySelectorAll(".sort-picker.open").forEach(p => {
-                p.classList.remove("open");
-                if (p._toggle) p._toggle.style.display = "";
-                const b = p._sourceBlock || p.closest(".week-block");
-                showRankHeaders(b);
-            });
-            const block = toggle.closest(".week-block");
-            if (!isOpen) {
-                picker._toggle = toggle;
-                if (picker.parentElement !== document.body) {
-                    picker._sourceBlock = block;
-                    document.body.appendChild(picker);
-                }
-                const rect = toggle.getBoundingClientRect();
-                const tableLeft = (toggle.closest("table") || toggle).getBoundingClientRect().left;
-                picker.style.top = rect.top + "px";
-                const th = toggle.closest("th");
-                picker._thOffsetY = th ? rect.top - th.getBoundingClientRect().top : 0;
-                picker.style.left = tableLeft + "px";
-                // Match toggle font exactly
-                const ts = getComputedStyle(toggle);
-                picker.style.font = ts.font;
-                toggle.style.display = "none";
-                picker.classList.remove("credits-mode");
-                syncDeltasMenu(picker);
-                picker.classList.add("open");
-                trackOpenSortPickers();
-                hideRankHeaders(block);
-            } else {
-                toggle.style.display = "";
-                applyTableSort("alphabetic");
-                showRankHeaders(block);
-            }
-        });
+// Values shown at the right of each flyout item, the Outliers check, and aria-expanded
+function syncAppMenu() {
+    const menu = appMenu();
+    if (!menu) return;
+    const val = (k, text) => { const el = menu.querySelector(`.ami-value[data-value='${k}']`); if (el) el.textContent = text; };
+    val("sortMenu", currentSort === "consensus" ? "Consensus" : currentSort === "zetabetique" ? "Zétabétique"
+        : currentSort === "similar" ? "Similar" : "Alphabetical");
+    val("filter", { exclude: "Exclude outliers", only: "Only outliers", veterans: "Only veterans" }[_ballotFilter] || "Off");
+    val("rankings", _shownRankings.size ? `${_shownRankings.size} shown` : "None");
+    val("expandDeltas", { move: "Movement", cons: "vs Consensus" }[deltaMode] || "Off");
+    menu.querySelector("[data-action='toggleOutliers']")?.setAttribute("aria-checked", _outliersMode ? "true" : "false");
+    menu.querySelectorAll("[aria-haspopup='menu']").forEach(el => {
+        el.setAttribute("aria-expanded", _openPopover?.id === APP_MENU_FLYOUTS[el.dataset.action] ? "true" : "false");
     });
 }
 
-// Sort option clicks via delegation — use mousedown so it fires before outside-click closes picker
-document.addEventListener("mousedown", e => {
-    const opt = e.target.closest(".sort-option");
-    if (!opt) return;
-    e.stopPropagation();
-    const sort = opt.dataset.sort;
-    const action = opt.dataset.action;
-    const picker = opt.closest(".sort-picker");
-    // Credits, Outliers, Filter and the popover items (Sort / Rankings / Values) keep the
-    // picker open until the viewer clicks outside it (or picks an item that opens a window).
-    // The row can reflow under the cursor, so swallow the click that follows this
-    // mousedown — otherwise it can land outside the picker and close it.
-    const showToggles = ["toggleOutliers"];
-    const popoverItems = { sortMenu: "sort-menu", filter: "filter-menu", rankings: "rankings-menu", expandDeltas: "values-menu" };
-    const inPlace = ["credits", ...showToggles, ...Object.keys(popoverItems)].includes(action);
-    if (inPlace) {
-        const swallow = ev => ev.stopPropagation();
-        window.addEventListener("click", swallow, { capture: true, once: true });
-        setTimeout(() => window.removeEventListener("click", swallow, true), 1000);
+function openAppMenu(toggle) {
+    const menu = appMenu();
+    if (!menu || !toggle) return;
+    closeMenuPopover();
+    closeVoterMenu();
+    if (_appMenuToggle) _appMenuToggle.setAttribute("aria-expanded", "false");
+    _appMenuToggle = toggle;
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.classList.add("open");
+    syncAppMenu();
+    menu.classList.add("open");
+    const a = toggle.getBoundingClientRect();
+    const m = menu.getBoundingClientRect();
+    let top = a.bottom + 6;
+    if (top + m.height > window.innerHeight - 8) top = Math.max(8, window.innerHeight - m.height - 8);
+    menu.style.left = `${Math.max(8, Math.min(a.left - 6, window.innerWidth - m.width - 8))}px`;
+    menu.style.top = `${top}px`;
+    menu.focus({ preventScroll: true });
+}
+
+function closeAppMenu(refocus = false) {
+    const menu = appMenu();
+    if (!menu?.classList.contains("open")) return;
+    closeMenuPopover();
+    menu.classList.remove("open");
+    if (_appMenuToggle) {
+        _appMenuToggle.setAttribute("aria-expanded", "false");
+        _appMenuToggle.classList.remove("open");
+        if (refocus) _appMenuToggle.focus({ preventScroll: true });
     }
-    if (action === "credits") {
-        picker.classList.add("credits-mode");
-        fitCreditsText(picker);
+    _appMenuToggle = null;
+}
+
+function appMenuItems() {
+    return [...appMenu().querySelectorAll(".app-menu-item")].filter(el => el.offsetParent);
+}
+
+function openAppMenuFlyout(item, focusFirst = false) {
+    const id = APP_MENU_FLYOUTS[item.dataset.action];
+    if (!id) return;
+    if (_openPopover?.id === id) { closeMenuPopover(); syncAppMenu(); return; }
+    _popoverAnchorRect = item.getBoundingClientRect();
+    _popoverSide = "right";
+    _flyoutParent = item;
+    handlePickerAction(item.dataset.action);
+    syncAppMenu();
+    if (focusFirst) _openPopover?.querySelector(".settings-item:not(:disabled)")?.focus();
+}
+
+function runAppMenuItem(item) {
+    const action = item.dataset.action;
+    _appMenuClickAt = Date.now();
+    if (APP_MENU_FLYOUTS[action]) { openAppMenuFlyout(item); return; }
+    if (action === "toggleOutliers") { closeMenuPopover(); handlePickerAction(action); syncAppMenu(); return; }
+    closeAppMenu();
+    handlePickerAction(action);
+}
+
+document.addEventListener("click", e => {
+    const toggle = e.target.closest?.(".voters-toggle");
+    if (toggle) {
+        e.stopPropagation();
+        if (appMenuOpen() && _appMenuToggle === toggle) closeAppMenu();
+        else openAppMenu(toggle);
         return;
     }
-    if (showToggles.includes(action)) {
-        handlePickerAction(action);
-        syncDeltasMenu(picker);
-        return;
-    }
-    if (popoverItems[action]) {
-        // Clicking the item of the open popover again closes it
-        if (_openPopover?.id === popoverItems[action]) { closeMenuPopover(); return; }
-        _popoverAnchorRect = opt.getBoundingClientRect();
-        handlePickerAction(action);
-        return;
-    }
-    // Show the toggle again
-    if (picker._toggle) picker._toggle.style.display = "";
-    picker.classList.remove("open");
-    // Restore rank headers when picker closes
-    const block = picker._sourceBlock || picker.closest(".week-block");
-    showRankHeaders(block);
-    if (sort) {
-        applyTableSort(sort);
-    } else if (action) {
-        handlePickerAction(action);
-    }
+    const item = e.target.closest?.("#app-menu .app-menu-item");
+    if (item) { e.stopPropagation(); runAppMenuItem(item); }
 }, true);
+
+document.addEventListener("keydown", e => {
+    const toggle = e.target.closest?.(".voters-toggle");
+    if (toggle && e.key === "ArrowDown" && !e.shiftKey) {
+        e.preventDefault();
+        openAppMenu(toggle);
+        appMenuItems()[0]?.focus();
+    }
+});
+
+appMenu()?.addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.stopPropagation(); closeAppMenu(true); return; }
+    if (e.shiftKey) return;
+    const items = appMenuItems();
+    const i = items.indexOf(document.activeElement);
+    let next = null;
+    if (e.key === "ArrowDown") next = i < 0 ? 0 : (i + 1) % items.length;
+    else if (e.key === "ArrowUp") next = i < 0 ? items.length - 1 : (i + items.length - 1) % items.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = items.length - 1;
+    else if (e.key === "ArrowRight" && i >= 0 && APP_MENU_FLYOUTS[items[i].dataset.action]) {
+        e.preventDefault();
+        if (_openPopover?.id !== APP_MENU_FLYOUTS[items[i].dataset.action]) openAppMenuFlyout(items[i], true);
+        else _openPopover.querySelector(".settings-item:not(:disabled)")?.focus();
+        return;
+    }
+    if (next === null) return;
+    e.preventDefault();
+    items[next]?.focus();
+});
+
+const _outsideAppMenu = t => appMenuOpen() && !appMenu().contains(t) && !t.closest?.(".menu-popover, .voters-toggle");
+document.addEventListener("mousedown", e => { if (_outsideAppMenu(e.target)) closeAppMenu(); }, true);
+document.addEventListener("touchstart", e => { if (_outsideAppMenu(e.target)) closeAppMenu(); }, { capture: true, passive: true });
+window.addEventListener("scroll", e => {
+    if (!appMenuOpen() || appMenu().contains(e.target) || _openPopover?.contains(e.target)) return;
+    if (Date.now() - Math.max(_appMenuClickAt, _popoverClickAt) < SCROLL_GRACE_MS) return;
+    closeAppMenu();
+}, true);
+window.addEventListener("resize", () => closeAppMenu());
 
 function handlePickerAction(action) {
     const activeTab = document.querySelector(".week-tab.active");
@@ -1490,8 +1494,7 @@ function setGlobalSort(sort) {
     const label = sort === "similar" ? `≈ ${similarTo}`
         : sort === "consensus" && _weightedConsensus ? "Consensus (W)"
         : SORT_LABELS[sort] || (sort.charAt(0).toUpperCase() + sort.slice(1));
-    // Every toggle, incl. one hidden behind its open picker, so it reads right when that closes
-    document.querySelectorAll(".voters-toggle").forEach(t => { t.textContent = label; });
+    document.querySelectorAll(".voters-toggle-label").forEach(t => { t.textContent = label; });
     syncSortMenu();
     document.body.classList.toggle("sort-similar", sort === "similar");
     document.querySelectorAll(".similar-btn").forEach(b => {
@@ -1526,17 +1529,13 @@ function syncSortMenu(root = document) {
     root.querySelectorAll("[data-action='sortMenu']").forEach(el => {
         el.classList.toggle("active", currentSort !== "alphabetic");
     });
+    syncAppMenu();
 }
 
 // keepPicker: leave the Menus open (a pick from the Sort popover).
 function applyTableSort(sort, keepPicker = false) {
     setGlobalSort(sort);
-    // Close all sort pickers
-    if (!keepPicker) document.querySelectorAll(".sort-picker.open").forEach(p => {
-        if (p._toggle) p._toggle.style.display = "";
-        showRankHeaders(p._sourceBlock || p.closest(".week-block"));
-        p.classList.remove("open");
-    });
+    if (!keepPicker) closeAppMenu();
     const activeTab = document.querySelector(".week-tab.active");
     if (!activeTab) return;
     const blockId = _apCurrentYear !== null
@@ -1546,14 +1545,9 @@ function applyTableSort(sort, keepPicker = false) {
     if (!block) return;
     if (_ballotFilter !== "all") markOutlierBallots(block);
 
-    // Show/hide rank number headers based on sort. A block whose Menu picker is
-    // still open (keepPicker) keeps them hidden; they return when the picker closes.
-    const pickerBlocks = new Set([...document.querySelectorAll(".sort-picker.open")]
-        .map(p => p._sourceBlock || p.closest(".week-block")));
     document.querySelectorAll(".ballot-section").forEach(section => {
         if (section.style.display === "none") return;
-        const wb = section.closest(".week-block");
-        if (!pickerBlocks.has(wb)) showRankHeaders(wb);
+        showRankHeaders(section.closest(".week-block"));
     });
 
     const sections = block.querySelectorAll(".ballot-section");
@@ -1982,13 +1976,21 @@ document.getElementById("voter-menu")?.addEventListener("keydown", e => {
 // browser's scroll anchoring scroll the page.
 let _openPopover = null;
 let _popoverAnchorRect = null;
+let _popoverSide = null;    // "right": a flyout beside its Menu item (openAppMenuFlyout())
+let _flyoutParent = null;   // that Menu item, focused again by ← / Esc
 let _popoverClickAt = 0;
 const SCROLL_GRACE_MS = 400;
 
-function closeMenuPopover() {
+function closeMenuPopover(refocusParent = false) {
     if (!_openPopover) return;
+    // A flyout that held focus (a pick from it) hands focus back to its Menu item
+    const hadFocus = _openPopover.contains(document.activeElement);
     _openPopover.classList.remove("open");
     _openPopover = null;
+    const parent = _flyoutParent;
+    _flyoutParent = null;
+    if ((refocusParent || hadFocus) && parent?.offsetParent) parent.focus({ preventScroll: true });
+    syncAppMenu();
 }
 
 function openMenuPopover(menu) {
@@ -1996,7 +1998,9 @@ function openMenuPopover(menu) {
     closeMenuPopover();
     closeVoterMenu();
     let a = _popoverAnchorRect;
+    const side = _popoverSide;
     _popoverAnchorRect = null;
+    _popoverSide = null;
     if (!a || !a.width) {
         const toggle = [...document.querySelectorAll(".voters-toggle")].find(t => t.offsetParent);
         a = toggle?.getBoundingClientRect() || { left: 16, top: 16, bottom: 16 };
@@ -2004,17 +2008,29 @@ function openMenuPopover(menu) {
     menu.classList.add("open");
     _openPopover = menu;
     const m = menu.getBoundingClientRect();
-    const left = Math.min(a.left - 8, window.innerWidth - m.width - 8);
-    let top = a.bottom + 4;
-    if (top + m.height > window.innerHeight - 8) top = Math.max(8, a.top - m.height - 4);
-    menu.style.left = `${Math.max(8, left)}px`;
-    menu.style.top = `${top}px`;
+    if (side === "right") {
+        // Flyout beside its Menu item: just past the Menu's right edge, flipped to the
+        // left of the Menu when there's no room; top row lines up with the item.
+        const box = appMenu()?.getBoundingClientRect() || a;
+        let left = box.right + 4;
+        if (left + m.width > window.innerWidth - 8) left = box.left - m.width - 4;
+        const top = Math.min(a.top - 7, window.innerHeight - m.height - 8);
+        menu.style.left = `${Math.max(8, left)}px`;
+        menu.style.top = `${Math.max(8, top)}px`;
+    } else {
+        _flyoutParent = null;
+        const left = Math.min(a.left - 8, window.innerWidth - m.width - 8);
+        let top = a.bottom + 4;
+        if (top + m.height > window.innerHeight - 8) top = Math.max(8, a.top - m.height - 4);
+        menu.style.left = `${Math.max(8, left)}px`;
+        menu.style.top = `${top}px`;
+    }
     // Focus the box, not an item: a focused item shows the hover gray until ↑/↓ is used
     menu.focus({ preventScroll: true });
 }
 
-// The picker's own items are skipped: clicking Sort / Rankings / Values opens one.
-const _outsidePopover = t => _openPopover && !_openPopover.contains(t) && !t.closest?.(".sort-picker");
+// The Menu's own items are skipped: clicking Sort / Rankings / Values opens (or closes) one.
+const _outsidePopover = t => _openPopover && !_openPopover.contains(t) && !t.closest?.("#app-menu");
 document.addEventListener("mousedown", e => { if (_outsidePopover(e.target)) closeMenuPopover(); }, true);
 document.addEventListener("touchstart", e => { if (_outsidePopover(e.target)) closeMenuPopover(); }, { capture: true, passive: true });
 window.addEventListener("scroll", e => {
@@ -2022,12 +2038,17 @@ window.addEventListener("scroll", e => {
     if (Date.now() - _popoverClickAt < SCROLL_GRACE_MS) return;
     closeMenuPopover();
 }, true);
-window.addEventListener("resize", closeMenuPopover);
+window.addEventListener("resize", () => closeMenuPopover());
 document.querySelectorAll(".menu-popover").forEach(menu => {
     menu.addEventListener("click", () => { _popoverClickAt = Date.now(); });
     menu.addEventListener("change", () => { _popoverClickAt = Date.now(); });
     menu.addEventListener("keydown", e => {
-        if (e.key === "Escape") { e.stopPropagation(); closeMenuPopover(); return; }
+        if (e.key === "Escape" || (e.key === "ArrowLeft" && _flyoutParent && e.target.tagName !== "SELECT")) {
+            e.stopPropagation();
+            e.preventDefault();
+            closeMenuPopover(true);
+            return;
+        }
         if (e.shiftKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
         if (e.target.tagName === "SELECT") return;  // ↑/↓ change Compare With
         const items = [...menu.querySelectorAll(".settings-item:not(:disabled)")].filter(el => el.offsetParent);
@@ -4294,6 +4315,7 @@ function syncRankingsMenu(root = document) {
     root.querySelectorAll("[data-action='rankings']").forEach(el => {
         el.classList.toggle("active", _shownRankings.size > 0);
     });
+    syncAppMenu();
 }
 
 function toggleRanking(key) {
@@ -4461,7 +4483,6 @@ async function showWeek(weekId) {
     bindTeamLogos();
     bindRankHeaders();
     bindVoterCells();
-    bindVotersToggle();
     applyTableSort(currentSort);
     updateAvgRankLines();
     if (block) { if (_outliersMode) applyOutliers(block); else clearOutliers(block); }
@@ -4518,7 +4539,6 @@ async function showApWeek(year, weekNum) {
     bindTeamLogos();
     bindRankHeaders();
     bindVoterCells();
-    bindVotersToggle();
     applyTableSort(currentSort);
     updateAvgRankLines();
     if (apBlock && _outliersMode) applyOutliers(apBlock);
@@ -5740,28 +5760,6 @@ window.addEventListener("resize", () => {
 // position:fixed on <body> and its toggle is hidden, so track the toggle's
 // <th> (sticky) using the offset recorded when it opened. Runs on scroll and
 // every frame while a picker is open, so it also follows the table when the
-// layout above it shifts (e.g. the Changes toolbar appearing/disappearing).
-function pinOpenSortPickers() {
-    const open = document.querySelectorAll(".sort-picker.open");
-    open.forEach(p => {
-        const th = p._toggle && p._toggle.closest("th");
-        if (!th || !th.isConnected) return;
-        const top = (th.getBoundingClientRect().top + (p._thOffsetY || 0)) + "px";
-        const left = (th.closest("table") || th).getBoundingClientRect().left + "px";
-        if (p.style.top !== top) p.style.top = top;
-        if (p.style.left !== left) p.style.left = left;
-    });
-    return open.length > 0;
-}
-let _sortPickerTrackRaf = 0;
-function trackOpenSortPickers() {
-    if (_sortPickerTrackRaf) return;
-    const tick = () => {
-        _sortPickerTrackRaf = pinOpenSortPickers() ? requestAnimationFrame(tick) : 0;
-    };
-    _sortPickerTrackRaf = requestAnimationFrame(tick);
-}
-document.addEventListener("scroll", pinOpenSortPickers, { passive: true });
 
 // Close pickers when clicking elsewhere (respects pinned state)
 document.addEventListener("click", e => {
@@ -5774,14 +5772,6 @@ document.addEventListener("click", e => {
         rebuildWeekPicker();
         weekPicker.classList.add("open");
         weekText.style.display = "none";
-    }
-    // Close any open sort pickers
-    if (!e.target.closest(".sort-picker, .menu-popover") && !e.target.classList.contains("voters-toggle")) {
-        document.querySelectorAll(".sort-picker.open").forEach(p => {
-            p.classList.remove("open");
-            if (p._toggle) p._toggle.style.display = "";
-            showRankHeaders(p._sourceBlock || p.closest(".week-block"));
-        });
     }
 });
 
@@ -6043,6 +6033,7 @@ function splitPngTable(doc, table, plan) {
         const head = table.tHead.cloneNode(true);
         head.querySelectorAll("th").forEach(th => { th.style.position = "static"; });
         // Only the first panel keeps the Menu/sort label.
+        head.querySelectorAll(".voters-toggle-chevron").forEach(el => el.remove());
         if (p > 0) head.querySelectorAll(".voters-toggle").forEach(el => { el.style.visibility = "hidden"; });
         const tbody = doc.createElement("tbody");
         if (split[p].repeat) plan.repeat.forEach(i => tbody.appendChild(rows[i].cloneNode(true)));
@@ -6089,6 +6080,7 @@ function saveTableAsPng() {
         // pin/history buttons.
         onclone: doc => {
             doc.body.classList.add("hide-veteran-tags");
+            doc.querySelectorAll(".voters-toggle-chevron").forEach(el => el.remove());
             doc.querySelectorAll(".voters-toggle").forEach(el => {
                 if (el.textContent.trim() === SORT_LABELS.alphabetic) el.style.visibility = "hidden";
             });
@@ -10406,6 +10398,7 @@ document.addEventListener("keydown", e => {
         closeShareImage();
         closeMenuPopover();
         closeVoterMenu();
+        closeAppMenu();
     }
     // Chord: Shift+V then X → toggle veteran tags
     if (e.shiftKey && (e.key === "V" || e.key === "v")) {

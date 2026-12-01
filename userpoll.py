@@ -1266,34 +1266,52 @@ def build_overall_row(voters, label):
     voter_cell = f'<div class="voter-cell" ><span class="voter-name">{label}</span></div>'
     return f'<tr class="voter-row"><td>{voter_cell}</td>{ballot_logo_cells}</tr>\n'
 
-# One Menu per page, in a <template>: script.js clones it next to a
-# table's Menu toggle the first time that toggle is clicked, so the ~60
-# tables in each fragment carry only the toggle instead of a full menu copy.
-PICKER_HTML = (
-    f"<span class='sort-picker'>"
-    f"<span class='picker-category'>Table</span>"
-    f"<span class='sort-option' data-action='sortMenu'>Sort</span>"
-    f"<span class='sort-option' data-action='filter'>Filter</span>"
-    f"<span class='picker-category'>Show</span>"
-    f"<span class='sort-option' data-action='rankings'>Rankings</span>"
-    f"<span class='sort-option' data-action='expandDeltas'>Values</span>"
-    f"<span class='sort-option' data-action='toggleOutliers'>Outliers</span>"
-    f"<span class='picker-category'>Stats</span>"
-    f"<span class='sort-option' data-action='dotPlot'>Week</span>"
-    f"<span class='sort-option' data-action='yearlyStats'>Records</span>"
-    f"<span class='sort-option' data-action='results'>Results</span>"
-    f"<span class='sort-option' data-action='voters'>Voters (beta)</span>"
-    f"<span class='picker-category'>&bull;</span>"
-    f"<span class='sort-option' data-action='settings'>Settings</span>"
-    f"<span class='sort-option' data-action='credits'>Credits</span>"
-    f"<span class='credits-only credits-text'>Site displays poll results from <a href='https://www.cbbpoll.net' target='_blank' rel='noopener'>cbbpoll.net</a>. Thank you to the mods and voters of the r/CollegeBasketball Userpoll.</span>"
-    f"</span>"
+# The Menu: one dropdown per page (#app-menu), opened under whichever table's Menu toggle
+# was clicked (openAppMenu() in script.js). Sort / Filter / Rankings / Values open their
+# popovers (#sort-menu etc.) beside the item as flyouts. Add menu items here.
+CHEV_RIGHT = "<svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg>"
+MENU_CHECK = "<span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span>"
+def _menu_item(action, label, *, flyout=False, value=False, hint="", check=False, badge=""):
+    role = "menuitemcheckbox" if check else "menuitem"
+    attrs = f" aria-haspopup='menu' aria-expanded='false'" if flyout else ""
+    attrs += " aria-checked='false'" if check else ""
+    return (f"<button type='button' class='app-menu-item' role='{role}' data-action='{action}'{attrs}>"
+            f"{MENU_CHECK}<span class='ami-label'>{label}"
+            + (f"<span class='ami-badge'>{badge}</span>" if badge else "")
+            + "</span>"
+            + (f"<span class='ami-value' data-value='{action}'></span>" if value else "")
+            + (f"<span class='ami-hint'>{hint}</span>" if hint else "")
+            + (CHEV_RIGHT if flyout else "")
+            + "</button>")
+APP_MENU_HTML = (
+    "<div id='app-menu' role='menu' aria-label='Menu' tabindex='-1'>"
+    "<div class='app-menu-section'>Table</div>"
+    + _menu_item("sortMenu", "Sort", flyout=True, value=True)
+    + _menu_item("filter", "Filter", flyout=True, value=True)
+    + "<div class='app-menu-section'>Show</div>"
+    + _menu_item("rankings", "Rankings", flyout=True, value=True)
+    + _menu_item("expandDeltas", "Values", flyout=True, value=True)
+    + _menu_item("toggleOutliers", "Outliers", check=True, hint="⇧O")
+    + "<div class='app-menu-section'>Stats</div>"
+    + _menu_item("dotPlot", "Week")
+    + _menu_item("yearlyStats", "Records")
+    + _menu_item("results", "Results")
+    + _menu_item("voters", "Voters", badge="beta", hint="⇧W")
+    + "<div class='app-menu-sep'></div>"
+    + _menu_item("settings", "Settings…")
+    + "<div class='app-menu-sep'></div>"
+    + "<p class='app-menu-credits'>Poll results from <a href='https://www.cbbpoll.net' target='_blank' rel='noopener'>cbbpoll.net</a>. "
+      "Thank you to the mods and voters of the r/CollegeBasketball Userpoll.</p>"
+    "</div>"
 )
 
 RANK_HEADERS = "".join(f"<th><span class='rank-header-num'>{i+1}</span></th>" for i in range(25))
 THEAD_HTML = (
     f"<thead><tr>"
-    f"<th><span class='voters-toggle'>Menu</span></th>"
+    f"<th><button type='button' class='voters-toggle' aria-haspopup='menu' aria-expanded='false'>"
+    f"<span class='voters-toggle-label'>Menu</span>"
+    f"<svg class='voters-toggle-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3 4.5l3 3 3-3'/></svg>"
+    f"</button></th>"
     f"{RANK_HEADERS}</tr></thead>"
 )
 
@@ -1799,7 +1817,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
   </div>
 </div>
 
-<template id="picker-template">{PICKER_HTML}</template>
+{APP_MENU_HTML}
 
 <div id="pin-modal" class="window-modal">
   <div id="pin-box" class="window">
@@ -1884,8 +1902,8 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
 
 <div id="sort-menu" class="menu-popover" role="menu" aria-label="Sort" tabindex="-1">
     <ul class="settings-list">
-      <li><button type="button" class="settings-item" data-sort="alphabetic">Alphabetically</button></li>
-      <li><button type="button" class="settings-item" data-sort="consensus">Consensus</button></li>
+      <li><button type="button" class="settings-item" data-sort="alphabetic" data-hint="⇧A">Alphabetically</button></li>
+      <li><button type="button" class="settings-item" data-sort="consensus" data-hint="⇧C">Consensus</button></li>
     </ul>
 </div>
 
@@ -1900,7 +1918,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
 <div id="rankings-menu" class="menu-popover" role="menu" aria-label="Rankings" tabindex="-1">
     <h3 class="settings-group">Show</h3>
     <ul class="settings-list">
-      <li><button type="button" class="settings-item" data-ranking="Overall">Official RCBB</button></li>
+      <li><button type="button" class="settings-item" data-ranking="Overall" data-hint="⇧L">Official RCBB</button></li>
       <li><button type="button" class="settings-item" data-ranking="AP 25">AP 25</button></li>
       <li><button type="button" class="settings-item" data-ranking="BPI">BPI</button></li>
       <li><button type="button" class="settings-item" data-ranking="SOR">SOR</button></li>
