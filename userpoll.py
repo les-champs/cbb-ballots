@@ -1804,7 +1804,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
 <div id="pin-modal">
   <div id="pin-box">
     <h2>Enter PIN</h2>
-    <input id="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" aria-label="9-digit PIN">
+    <form class="input-form"><input id="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" aria-label="9-digit PIN"></form>
   </div>
 </div>
 

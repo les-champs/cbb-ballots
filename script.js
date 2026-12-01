@@ -257,6 +257,13 @@ function injectVeteranTags(root) {
     });
 }
 
+// INPUT_FORM: every text <input> sits alone in a <form class="input-form"> (style.css: display: contents).
+// The first time a person focuses a text field, Safari runs its AutoFill script
+// (__InjectedScript_FormMetadata.js, even with AutoFill off), and for a field outside any <form> it
+// queries every element on the page: ~0.6 s here, with thousands of ballot rows; inside a form ~0.04 s.
+// These forms never submit (Enter in a lone text field would otherwise reload the page).
+document.addEventListener("submit", e => { if (e.target.matches?.(".input-form")) e.preventDefault(); });
+
 async function loadYear(year) {
     if (_loadedYears.has(year)) return;
     if (_loadingYears[year]) return _loadingYears[year];
@@ -6246,7 +6253,7 @@ function pickerOrder(season, cands) {
 async function pickerTop25(season) {
     const [records] = await Promise.all([fetchSeasonRecords(season), fetchQuads(season)]);
     const cands = pickerCandidates(season, records);
-    if (!cands.length) throw new Error("No Tool data yet");
+    if (!cands.length) throw new Error("No UserRank data yet");
     if (!pickerOrder(season, cands).length) throw new Error("no teams added yet");
     const byKey = new Map(cands.map(c => [c.key, c]));
     return pickerOrder(season, cands).slice(0, 25).map(k => byKey.get(k))
@@ -6649,13 +6656,13 @@ function shareOptionsHtml() {
     <div class="share-group"><h3 class="settings-group">Ballot</h3>
       ${seg("src", [["ballot", "Ballot"], ["tool", "Draft"]])}
       <div class="share-row"><select id="share-voter" class="settings-select" aria-label="Voter"></select><select id="share-week" class="settings-select" aria-label="Week"></select></div>
-      <div class="share-hint" id="share-tool-hint">Your Records › Tool order. Pick your voter name for the flair and previous ballot.</div>
+      <div class="share-hint" id="share-tool-hint">Your Records › UserRank order. Pick your voter name for the flair and previous ballot.</div>
     </div>
     <div class="share-group"><h3 class="settings-group">Name</h3>
       ${seg("nameMode", [["voter", "Voter Name"], ["custom", "Other"]])}
-      <input type="text" id="share-custom" class="share-input" maxlength="28" placeholder="Name to show" aria-label="Name to show">
+      <form class="input-form"><input type="text" id="share-custom" class="share-input" maxlength="28" placeholder="Name to show" aria-label="Name to show"></form>
       <label class="share-ck"><input type="checkbox" data-o="sub"> Subheading</label>
-      <input type="text" id="share-title-input" class="share-input" maxlength="40" aria-label="Subheading title">
+      <form class="input-form"><input type="text" id="share-title-input" class="share-input" maxlength="40" aria-label="Subheading title"></form>
       <label class="share-ck"><input type="checkbox" data-o="flair"> Flair logo</label>
     </div>
     <div class="share-group"><h3 class="settings-group"><label for="share-cmp">Change Since</label></h3>
@@ -6733,7 +6740,7 @@ async function shareRender() {
     shareSyncOptions();
     const cap = document.getElementById("share-caption");
     if (!m) {
-        cap.textContent = s.src === "tool" ? (s.toolError ? `Couldn't load the Tool order (${s.toolError}).` : "Loading the Tool order…") : "No ballot.";
+        cap.textContent = s.src === "tool" ? (s.toolError ? `Couldn't load the UserRank order (${s.toolError}).` : "Loading the UserRank order…") : "No ballot.";
         return;
     }
     if (m.flair) shareEnsureColor(m.flair);
@@ -7920,7 +7927,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
     // Picker only where it has its data (pickerAvailable()).
     const hasPicker = pickerAvailable(currentYear);
     if (_recordsView === "picker" && !hasPicker) _recordsView = "week";
-    const views = [["week", "Userpoll"], ["all", "Conferences"], ...(hasPicker ? [["picker", "Tool"]] : [])];
+    const views = [["week", "Userpoll"], ["all", "Conferences"], ...(hasPicker ? [["picker", "UserRank"]] : [])];
     const switcher = `<span class="records-switch">${views.map(([k, l]) =>
         `<span class="records-view${_recordsView === k ? " active" : ""}" data-view="${k}">${l}</span>`).join("")}</span>`;
     // Picker adds a small "Score BPI Record Quad" switch (what the Recent Games chips show, pickerShowMode()).
@@ -7956,9 +7963,22 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         // A re-render keeps the Tool search's text and focus (data arriving, a team added).
         const search = table.querySelector(".tp-search-input");
         if (isPicker && search && document.activeElement === search) { _pickerSearchRefocus = true; _pickerSearchText = search.value; }
-        table.innerHTML = isPicker
+        const html = isPicker
             ? buildPickerTableHtml(currentYear, data, error)
             : buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error);
+        // UserRank: keep the existing search caption (its box keeps focus and listeners) and swap
+        // the rest. Replacing the box and refocusing the new one made every add slow in Safari,
+        // which analyses each newly focused text box (see buildPickerTableHtml()'s <form>).
+        const oldCaption = isPicker ? [...table.children].find(n => n.matches("caption.tp-search-caption")) : null;
+        const tpl = oldCaption && document.createElement("template");
+        if (tpl) tpl.innerHTML = html;
+        const newCaption = tpl ? [...tpl.content.children].find(n => n.matches("caption.tp-search-caption")) : null;
+        if (newCaption) {
+            newCaption.remove();
+            [...table.childNodes].forEach(n => { if (n !== oldCaption) n.remove(); });
+            table.append(tpl.content);
+            _pickerSearchRefocus = false;
+        } else table.innerHTML = html;
         const noteEl = title.querySelector(".records-title-note");
         if (noteEl) {
             noteEl.innerHTML = (isPicker && data && !isApMode && Number(currentYear) >= SHARE_FIRST_YEAR
@@ -8599,10 +8619,11 @@ function buildPickerTableHtml(season, data, error) {
     const byKey = new Map(cands.map(c => [c.key, c]));
     const order = pickerOrder(season, cands);
     // Team search above the table (initPickerSearch()): a text box + a short list of matches.
-    const caption = `<caption class="records-conf-caption tp-search-caption"><span class="tp-search">`
+    // The box sits in its own <form class="input-form"> (see INPUT_FORM below): Safari AutoFill.
+    const caption = `<caption class="records-conf-caption tp-search-caption"><form class="input-form"><span class="tp-search">`
         + `<input type="text" class="tp-search-input" placeholder="Add a team…" aria-label="Add a team"`
         + ` autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list">`
-        + `<span class="records-conf-list tp-search-list" role="listbox" aria-label="Teams" hidden></span></span></caption>`;
+        + `<span class="records-conf-list tp-search-list" role="listbox" aria-label="Teams" hidden></span></span></form></caption>`;
     if (!order.length) return `${caption}${head}<tbody class="tp-body"><tr><td colspan="${COLS}" class="records-msg">No teams yet. Search above to add one.</td></tr></tbody>`;
 
     const rankLabel = qd.source === "net" ? "NET" : "BPI";
@@ -8659,17 +8680,27 @@ function initPickerSearch(table, season, data, onAdd) {
     const input = table.querySelector(".tp-search-input");
     const list = table.querySelector(".tp-search-list");
     if (!input || !list) return;
+    // A box kept across re-renders (showSeasonRecords()) is already wired: just take the new state.
+    if (input._tpSetState) { input._tpSetState(season, data, onAdd); return; }
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
         .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
-    const cands = pickerCandidates(season, data);
     const aliasesOf = {};
     Object.entries(CONFERENCE_DATA.aliases || {}).forEach(([a, k]) => { (aliasesOf[k] ||= []).push(a); });
-    const pool = cands.map((c, i) => {
-        const names = [conferenceDisplayName(c.key), c.r.name, shortTeamName(c.key), c.key, ...(aliasesOf[c.key] || [])]
-            .map(norm).filter(Boolean);
-        return { c, i, names, squashed: names.map(n => n.replace(/ /g, "")) };
-    });
+    // The pool is rebuilt only when the records or the quads data (pickerCandidates()' inputs) change.
+    let cands = [], pool = [], poolData = null, poolQuads = null;
+    input._tpSetState = (s, d, f) => {
+        season = s; onAdd = f;
+        if (d === poolData && _quadsData[s] === poolQuads) return;
+        poolData = d; poolQuads = _quadsData[s];
+        cands = pickerCandidates(season, d);
+        pool = cands.map((c, i) => {
+            const names = [conferenceDisplayName(c.key), c.r.name, shortTeamName(c.key), c.key, ...(aliasesOf[c.key] || [])]
+                .map(norm).filter(Boolean);
+            return { c, i, names, squashed: names.map(n => n.replace(/ /g, "")) };
+        });
+    };
+    input._tpSetState(season, data, onAdd);
     let hits = [];
     const matches = q => {
         const sq = q.replace(/ /g, "");

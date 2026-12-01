@@ -1031,7 +1031,7 @@ kbd {
 #season-stats-table.season-records > tbody > tr > td.records-bpi + td.records-q1 { border-left: 1px solid var(--color-border-nth); }
 /* Per-game quadrant tag in the expanded game list */
 #season-stats-table .records-games-table td.rg-quad { min-width: 0; }
-#season-stats-table .records-games-table td.rg-mark { min-width: 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+#season-stats-table .records-games-table td.rg-mark { min-width: 0; text-align: center; padding: 1px 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .rg-star { color: var(--color-modal-h2); }
 .rg-star + .rg-win { margin-left: 2px; }
 .rg-quad-tag { font-size: 9px; letter-spacing: 0.03em; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; }
@@ -1087,6 +1087,8 @@ kbd {
     border: none; border-radius: 50%; background: none; color: var(--color-heading); opacity: 0.35; cursor: pointer;
 }
 .tp-remove:hover, .tp-remove:focus-visible { opacity: 1; background: var(--color-bg-tab-hover); outline: none; }
+/* Wrapper <form> around each text input so Safari's AutoFill doesn't scan the whole page (INPUT_FORM in script.js) */
+.input-form { display: contents; }
 /* Tool: team search above the table (initPickerSearch); results reuse the conference list's box */
 .tp-search { position: relative; display: inline-block; }
 .tp-search-input {
