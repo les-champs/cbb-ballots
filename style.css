@@ -1098,6 +1098,10 @@ kbd {
 }
 .tp-search-input:focus { outline: none; border-color: var(--color-modal-h2); }
 .tp-search-list { min-width: 260px; max-height: none; }
+/* After a pasted-list import: the lines that matched no team (setPickerImportNote) */
+.tp-import-note { margin-top: 4px; font-size: 12px; font-weight: normal; text-align: left; opacity: 0.8; }
+.tp-import-close { margin-left: 6px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; opacity: 0.6; }
+.tp-import-close:hover { opacity: 1; }
 .tp-search-opt { display: flex; align-items: center; gap: 6px; height: 28px; }
 .tp-search-opt .logo-sm { flex: 0 0 auto; }
 .tp-search-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }

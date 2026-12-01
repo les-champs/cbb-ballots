@@ -7993,6 +7993,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
             noteEl.querySelector(".tp-reset")?.addEventListener("click", () => {
                 if (!confirm("Remove every team from your list?")) return;
                 pickerSaveOrder(currentYear, null);
+                setPickerImportNote(table, null);
                 render(...last);
             });
         }
@@ -8007,13 +8008,24 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
             const listed = () => [...tbody.querySelectorAll("tr.tp-row")].map(tr => tr.dataset.team);
             initPickerDrag(tbody, currentYear);
             initPickerSearch(table, currentYear, data, key => {
+                setPickerImportNote(table, null);
                 pickerSaveOrder(currentYear, [...listed().filter(k => k !== key), key]);
+                render(...last);
+            }, ({ keys, misses }) => {
+                // A pasted list replaces the current one (after a confirm when it isn't empty).
+                const n = listed().length;
+                if (n && !confirm(`Replace your ${n} team${n === 1 ? "" : "s"} with the ${keys.length} pasted ones?`)) return;
+                pickerSaveOrder(currentYear, keys);
+                setPickerImportNote(table, misses.length
+                    ? `Added ${keys.length} teams. Not found: ${misses.slice(0, 6).join(", ")}${misses.length > 6 ? ` +${misses.length - 6} more` : ""}`
+                    : null);
                 render(...last);
             });
             tbody.addEventListener("click", e => {
                 const tr = e.target.closest(".tp-remove")?.closest("tr.tp-row");
                 if (!tr) return;
                 e.stopImmediatePropagation();
+                setPickerImportNote(table, null);
                 _recordsExpanded.delete(`${currentYear}:${tr.dataset.espn}`);
                 pickerSaveOrder(currentYear, listed().filter(k => k !== tr.dataset.team));
                 render(...last);
@@ -8621,7 +8633,7 @@ function buildPickerTableHtml(season, data, error) {
     // Team search above the table (initPickerSearch()): a text box + a short list of matches.
     // The box sits in its own <form class="input-form"> (see INPUT_FORM below): Safari AutoFill.
     const caption = `<caption class="records-conf-caption tp-search-caption"><form class="input-form"><span class="tp-search">`
-        + `<input type="text" class="tp-search-input" placeholder="Add a team…" aria-label="Add a team"`
+        + `<input type="text" class="tp-search-input" placeholder="Add a team or paste a list…" aria-label="Add a team or paste a list"`
         + ` autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list">`
         + `<span class="records-conf-list tp-search-list" role="listbox" aria-label="Teams" hidden></span></span></form></caption>`;
     if (!order.length) return `${caption}${head}<tbody class="tp-body"><tr><td colspan="${COLS}" class="records-msg">No teams yet. Search above to add one.</td></tr></tbody>`;
@@ -8676,40 +8688,145 @@ function buildPickerTableHtml(season, data, error) {
 // teams (name, ESPN short name, short name or alias; best match first, then eligibility). Teams
 // already on the list show their spot and can't be picked. ↑/↓ move, Enter or a click adds the
 // highlighted team (onAdd(key)); Escape clears the box (a second Escape closes the window).
-function initPickerSearch(table, season, data, onAdd) {
+// Team-name matching shared by the Tool search and list import: lowercase, accents and
+// punctuation dropped, "&" → "and".
+const pickerNorm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+// [{c, i, names, squashed}] per candidate (eligibility order): display name, ESPN short name,
+// short name, key and aliases, normalized (squashed = without spaces).
+function pickerNamePool(cands) {
+    const aliasesOf = {};
+    Object.entries(CONFERENCE_DATA.aliases || {}).forEach(([a, k]) => { (aliasesOf[k] ||= []).push(a); });
+    return cands.map((c, i) => {
+        const names = [conferenceDisplayName(c.key), c.r.name, shortTeamName(c.key), c.key, ...(aliasesOf[c.key] || [])]
+            .map(pickerNorm).filter(Boolean);
+        return { c, i, names, squashed: names.map(n => n.replace(/ /g, "")) };
+    });
+}
+// Search ranking: 0 = a name starts with q, 1 = a word starts with q, 2 = substring ignoring spaces.
+function pickerMatchRank(p, q) {
+    const sq = q.replace(/ /g, "");
+    return p.names.some(n => n.startsWith(q)) ? 0
+        : p.names.some(n => ` ${n}`.includes(` ${q}`)) ? 1
+        : p.squashed.some(n => n.includes(sq)) ? 2 : -1;
+}
+
+// Pasted ballot → team keys in order. Handles numbered lists ("1. Duke", "#1 Duke", "1) Duke"),
+// Share "Copy as text" ballots (records, ▲3 / NEW / vs consensus marks, header and footer lines),
+// Reddit tables (| 1 | Duke | … |), mascots ("Duke Blue Devils"), and one comma-separated line.
+// A line matches an exact name first (also with St. ↔ State / Saint), then its longest run of
+// leading words that is an exact name, then a unique prefix (4+ letters). Several exact matches
+// (e.g. "Miami") go to the most eligible team. Repeats keep their first spot.
+// → {keys, misses (the unmatched lines, cleaned), count (lines that looked like teams)}.
+function parsePickedTeams(text, pool) {
+    let lines = String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length === 1 && (lines[0].match(/[,;]/g) || []).length >= 2) lines = lines[0].split(/[,;]/);
+    const exact = new Map();   // normalized name → pool entries
+    pool.forEach(p => new Set([...p.names, ...p.squashed]).forEach(n => {
+        const a = exact.get(n);
+        if (!a) exact.set(n, [p]); else if (!a.includes(p)) a.push(p);
+    }));
+    const lookup = q => {
+        for (const v of [q, q.replace(/\bst\b/g, "state"), q.replace(/\bst\b/g, "saint"),
+            q.replace(/\b(state|saint)\b/g, "st"), q.replace(/ /g, "")]) {
+            const hit = exact.get(v);
+            if (hit) return hit.reduce((a, b) => (b.i < a.i ? b : a)).c.key;
+        }
+        return null;
+    };
+    const clean = raw => {
+        let l = raw;
+        if (l.includes("|")) {
+            // Table row: the first cell that isn't a number, a record or a separator.
+            l = l.split("|").map(s => s.trim()).find(s => s && !/^[-:\s]+$/.test(s) && !/^[#\d\s.,()+\-–▲▼]+$/.test(s)) || "";
+        }
+        l = l.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")        // markdown links
+            .replace(/[*_~`]+/g, "")
+            .replace(/:[a-z0-9_-]+:/gi, " ")                  // Reddit flair
+            .replace(/^\s*(?:#?\d+\s*[.):\-–]\s*|#?\d+\s+|[-•*]\s+)/, "") // leading rank or bullet
+            .replace(/\((?:[^)]*\d[^)]*|new|nr)\)/gi, " ")     // (10-1), (12), (▲3), (NEW)
+            .replace(/[▲▼↑↓]\s*\d*/g, " ")
+            .replace(/[+−-]\s*\d+\s*vs\.?\s*consensus/gi, " ")
+            .replace(/\b(?:NEW|NR|RV)\b/g, " ")
+            .replace(/\s\d+\s*[-–]\s*\d+\b/g, " ")             // 10-1 records
+            .replace(/(?:\s+[\d,.]+)+\s*$/, "");               // trailing points / votes
+        return l.replace(/\s+/g, " ").trim();
+    };
+    const keys = [], misses = [];
+    let count = 0;
+    lines.forEach(raw => {
+        if (/^\s*(?:dropped|made with|others receiving)\b/i.test(raw.replace(/[*_]/g, ""))) return;
+        if (/^\s*\*\*[^*]+:[^*]*\*\*\s*$/.test(raw)) return;   // "**Name: Week 4 · 2026-27**"
+        const line = clean(raw);
+        const q = pickerNorm(line);
+        if (!q || !/[a-z]/.test(q)) return;
+        count++;
+        let key = lookup(q);
+        if (!key) {
+            const words = q.split(" ");
+            for (let n = words.length - 1; n >= 1 && !key; n--) key = lookup(words.slice(0, n).join(" "));
+        }
+        if (!key) {
+            // Abbreviated words ("Mich St" → Michigan State): same word count, each a prefix; unique only.
+            const qw = q.split(" ");
+            const abbr = pool.filter(p => p.names.some(n => {
+                const nw = n.split(" ");
+                return nw.length === qw.length && nw.every((w, k) => w.startsWith(qw[k]));
+            }));
+            if (abbr.length === 1) key = abbr[0].c.key;
+        }
+        if (!key && q.length >= 4) {
+            const pre = pool.filter(p => pickerMatchRank(p, q) === 0);
+            if (pre.length === 1) key = pre[0].c.key;
+        }
+        if (!key && /^(?:rank|rk|team|school|record|points|pts|votes|first place votes)$/.test(q)) { count--; return; }
+        if (!key) misses.push(line);
+        else if (!keys.includes(key)) keys.push(key);
+    });
+    return { keys, misses, count };
+}
+
+// The note under the Tool search after a list import ("Added 24 teams. Not found: …"); null clears it.
+// Lives in the kept search <caption>, so re-renders leave it alone.
+function setPickerImportNote(table, text) {
+    const cap = table.querySelector("caption.tp-search-caption");
+    let note = cap?.querySelector(".tp-import-note");
+    if (!text) { note?.remove(); return; }
+    if (!cap) return;
+    if (!note) {
+        note = document.createElement("div");
+        note.className = "tp-import-note";
+        cap.appendChild(note);
+    }
+    note.innerHTML = "";
+    note.append(text, Object.assign(document.createElement("button"), {
+        type: "button", className: "tp-import-close", textContent: "✕",
+        onclick: () => note.remove(),
+    }));
+    note.lastChild.setAttribute("aria-label", "Dismiss");
+}
+
+function initPickerSearch(table, season, data, onAdd, onImport) {
     const input = table.querySelector(".tp-search-input");
     const list = table.querySelector(".tp-search-list");
     if (!input || !list) return;
     // A box kept across re-renders (showSeasonRecords()) is already wired: just take the new state.
-    if (input._tpSetState) { input._tpSetState(season, data, onAdd); return; }
+    if (input._tpSetState) { input._tpSetState(season, data, onAdd, onImport); return; }
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
-        .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
-    const aliasesOf = {};
-    Object.entries(CONFERENCE_DATA.aliases || {}).forEach(([a, k]) => { (aliasesOf[k] ||= []).push(a); });
+    const norm = pickerNorm;
     // The pool is rebuilt only when the records or the quads data (pickerCandidates()' inputs) change.
     let cands = [], pool = [], poolData = null, poolQuads = null;
-    input._tpSetState = (s, d, f) => {
-        season = s; onAdd = f;
+    input._tpSetState = (s, d, f, g) => {
+        season = s; onAdd = f; onImport = g;
         if (d === poolData && _quadsData[s] === poolQuads) return;
         poolData = d; poolQuads = _quadsData[s];
         cands = pickerCandidates(season, d);
-        pool = cands.map((c, i) => {
-            const names = [conferenceDisplayName(c.key), c.r.name, shortTeamName(c.key), c.key, ...(aliasesOf[c.key] || [])]
-                .map(norm).filter(Boolean);
-            return { c, i, names, squashed: names.map(n => n.replace(/ /g, "")) };
-        });
+        pool = pickerNamePool(cands);
     };
-    input._tpSetState(season, data, onAdd);
+    input._tpSetState(season, data, onAdd, onImport);
     let hits = [];
-    const matches = q => {
-        const sq = q.replace(/ /g, "");
-        const rank = p => p.names.some(n => n.startsWith(q)) ? 0
-            : p.names.some(n => ` ${n}`.includes(` ${q}`)) ? 1
-            : p.squashed.some(n => n.includes(sq)) ? 2 : -1;
-        return pool.map(p => ({ p, r: rank(p) })).filter(x => x.r >= 0)
-            .sort((a, b) => a.r - b.r || a.p.i - b.p.i).slice(0, PICKER_SEARCH_MAX).map(x => x.p.c);
-    };
+    const matches = q => pool.map(p => ({ p, r: pickerMatchRank(p, q) })).filter(x => x.r >= 0)
+        .sort((a, b) => a.r - b.r || a.p.i - b.p.i).slice(0, PICKER_SEARCH_MAX).map(x => x.p.c);
     const opts = () => [...list.querySelectorAll(".tp-search-opt:not([disabled])")];
     const mark = o => {
         list.querySelectorAll(".tp-search-opt").forEach(x => x.classList.toggle("kb", x === o));
@@ -8744,6 +8861,19 @@ function initPickerSearch(table, season, data, onAdd) {
         onAdd(o.dataset.team);
     };
     input.addEventListener("input", update);
+    // A pasted list (several lines, or one line with 2+ commas) that names 2+ teams is imported
+    // instead of searched. Read the clipboard here: a one-line box would drop the line breaks.
+    input.addEventListener("paste", e => {
+        const text = e.clipboardData?.getData("text/plain") || "";
+        const multi = text.split(/\r?\n/).filter(l => l.trim()).length >= 2 || (text.match(/[,;]/g) || []).length >= 2;
+        if (!multi || !onImport || !pool.length) return;
+        const res = parsePickedTeams(text, pool);
+        if (res.keys.length < 2) return;
+        e.preventDefault();
+        input.value = "";
+        close();
+        onImport(res);
+    });
     input.addEventListener("focus", () => { if (input.value) update(); });
     input.addEventListener("blur", close);
     input.addEventListener("keydown", e => {
