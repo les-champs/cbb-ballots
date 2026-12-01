@@ -842,8 +842,13 @@ kbd {
     overflow: auto;
     padding: 20px 16px 16px;
 }
-/* Records › Tool: shorter window, so there's backdrop above and below to click out on */
-#season-stats-box:has(#season-stats-table.season-teampicker) { max-height: 75vh; }
+/* Records › Tool: shorter window, so there's backdrop above and below to click out on. One width
+   (the table's min-width covers a full list; the scrollbar's space is always kept), and tall enough
+   for all PICKER_SEARCH_MAX search results below the box; it grows taller as teams are added. */
+#season-stats-box:has(#season-stats-table.season-teampicker) {
+    max-height: 75vh; min-height: min(380px, 75vh); scrollbar-gutter: stable; box-sizing: border-box;
+}
+#season-stats-table.season-teampicker { min-width: 1100px; }
 #season-stats-box h2 {
     margin: 0 0 12px;
     font-size: 1.1rem;
@@ -1073,6 +1078,29 @@ kbd {
 #season-stats-table.season-teampicker .ws-opp-score { margin-left: 1px; font-variant-numeric: tabular-nums; }
 #season-stats-table.season-teampicker .ws-opp-site { opacity: 0.55; min-width: 13px; text-align: right; }
 #season-stats-table.season-teampicker img.records-opp-logo[data-team] { cursor: pointer; }
+/* Tool: remove button at the end of each row */
+#season-stats-table.season-teampicker > tbody > tr > td.tp-remove-cell { padding: 0 4px 0 0; text-align: center; }
+.tp-remove {
+    font: inherit; font-size: 11px; line-height: 1; width: 20px; height: 20px; padding: 0;
+    border: none; border-radius: 50%; background: none; color: var(--color-heading); opacity: 0.35; cursor: pointer;
+}
+.tp-remove:hover, .tp-remove:focus-visible { opacity: 1; background: var(--color-bg-tab-hover); outline: none; }
+/* Tool: team search above the table (initPickerSearch); results reuse the conference list's box */
+.tp-search { position: relative; display: inline-block; }
+.tp-search-input {
+    width: 220px; box-sizing: border-box; font: inherit; font-size: 12px; padding: 5px 8px;
+    border: 1px solid var(--color-border-tab); border-radius: 4px;
+    background: var(--color-bg-modal); color: var(--color-heading);
+}
+.tp-search-input:focus { outline: none; border-color: var(--color-modal-h2); }
+.tp-search-list { min-width: 260px; max-height: none; }
+.tp-search-opt { display: flex; align-items: center; gap: 6px; height: 28px; }
+.tp-search-opt .logo-sm { flex: 0 0 auto; }
+.tp-search-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.tp-search-meta { flex: 0 0 auto; font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
+.tp-search-opt[disabled] { opacity: 0.45; cursor: default; background: none; }
+.tp-search-none { display: block; padding: 5px 8px; font-size: 12px; opacity: 0.7; }
+@media (hover: none) { .tp-search-input { font-size: 16px; } .tp-remove { opacity: 0.6; } }
 
 #tenure-modal {
     display: none;

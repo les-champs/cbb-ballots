@@ -6237,20 +6237,17 @@ function shareConference(season) {
     return t => out[CONFERENCE_DATA.aliases?.[t] || t] || out[t] || null;
 }
 
-// The Tool draft's top 25 (same order as Records › Tool): [{team, rec}].
+// The viewer's Tool list in their order: the saved team keys that have data (cands).
 function pickerOrder(season, cands) {
     const byKey = new Map(cands.map(c => [c.key, c]));
-    const saved = pickerSavedOrder(season);
-    if (!saved) return cands.map(c => c.key);
-    const kept = saved.filter(k => byKey.has(k));
-    const keptSet = new Set(kept);
-    cands.forEach((c, i) => { if (!keptSet.has(c.key)) kept.splice(Math.min(i, kept.length), 0, c.key); });
-    return kept;
+    return [...new Set(pickerSavedOrder(season))].filter(k => byKey.has(k));
 }
+// The Tool draft's top 25 (same order as Records › Tool): [{team, rec}].
 async function pickerTop25(season) {
     const [records] = await Promise.all([fetchSeasonRecords(season), fetchQuads(season)]);
     const cands = pickerCandidates(season, records);
     if (!cands.length) throw new Error("No Tool data yet");
+    if (!pickerOrder(season, cands).length) throw new Error("no teams added yet");
     const byKey = new Map(cands.map(c => [c.key, c]));
     return pickerOrder(season, cands).slice(0, 25).map(k => byKey.get(k))
         .map(c => ({ team: c.key, rec: `${c.r.wins}-${c.r.losses}` }));
@@ -7956,6 +7953,9 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         last = [data, error];
         const isPicker = _recordsView === "picker";
         table.classList.toggle("season-teampicker", isPicker);
+        // A re-render keeps the Tool search's text and focus (data arriving, a team added).
+        const search = table.querySelector(".tp-search-input");
+        if (isPicker && search && document.activeElement === search) { _pickerSearchRefocus = true; _pickerSearchText = search.value; }
         table.innerHTML = isPicker
             ? buildPickerTableHtml(currentYear, data, error)
             : buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error);
@@ -7963,14 +7963,15 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         if (noteEl) {
             noteEl.innerHTML = (isPicker && data && !isApMode && Number(currentYear) >= SHARE_FIRST_YEAR
                 ? `<span class="records-retry tp-share">Share</span> · ` : "")
-                + (isPicker && pickerSavedOrder(currentYear)
-                ? `<span class="records-retry tp-reset">Reset order</span> · ` : "")
+                + (isPicker && table.querySelector("tr.tp-row")
+                ? `<span class="records-retry tp-reset">Clear</span> · ` : "")
                 + recordsNoteHtml(currentYear, data);
             noteEl.querySelector(".tp-share")?.addEventListener("click", () => {
                 document.getElementById("season-stats-modal").classList.remove("open");
                 showShareImage({ src: "tool", season: currentYear });
             });
             noteEl.querySelector(".tp-reset")?.addEventListener("click", () => {
+                if (!confirm("Remove every team from your list?")) return;
                 pickerSaveOrder(currentYear, null);
                 render(...last);
             });
@@ -7981,10 +7982,23 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         initRecordsLogos(table);
         if (!data) return;
         const tbody = table.querySelector("tbody");
-        if (isPicker) initPickerDrag(tbody, currentYear, () => {
-            // The first drag adds the Reset link to the note.
-            if (noteEl && !noteEl.querySelector(".tp-reset")) render(...last);
-        });
+        if (isPicker) {
+            // The list is the DOM's row order; add / remove save it and re-render.
+            const listed = () => [...tbody.querySelectorAll("tr.tp-row")].map(tr => tr.dataset.team);
+            initPickerDrag(tbody, currentYear);
+            initPickerSearch(table, currentYear, data, key => {
+                pickerSaveOrder(currentYear, [...listed().filter(k => k !== key), key]);
+                render(...last);
+            });
+            tbody.addEventListener("click", e => {
+                const tr = e.target.closest(".tp-remove")?.closest("tr.tp-row");
+                if (!tr) return;
+                e.stopImmediatePropagation();
+                _recordsExpanded.delete(`${currentYear}:${tr.dataset.espn}`);
+                pickerSaveOrder(currentYear, listed().filter(k => k !== tr.dataset.team));
+                render(...last);
+            });
+        }
         tbody.addEventListener("click", e => {
             // Opponent logos (Picker's Last games) highlight the team everywhere instead of opening the game list.
             const opp = e.target.closest("img.records-opp-logo[data-team]");
@@ -8413,19 +8427,21 @@ function initRecordsConfDropdown(table, onPick) {
 }
 
 // ── Records › Picker ────────────────────────────────────────────────────────
-// The PICKER_COUNT most eligible teams for a Top 25, for a voter to drag into their own order.
-// Eligibility = average of three ranks among D1 teams: ESPN SOR rank (quads-YEAR.json), BPI rank
-// (by BPI score, quads-YEAR.json) and W-L rank (ESPN standings win %, then more wins, then fewer
-// losses); lower is better, ties by SOR then BPI. Current season only, from RESUME_FROM_SEASON
-// (needs SOR). The # column is positional: dragging moves the team, the numbers stay put.
-// A dragged order is saved per viewer in localStorage for the poll it's being picked for (next
-// Monday 10 AM ET deadline, pickerPollKey()); a new week starts from the last saved order until
-// a drag saves it under the new week. Reset in the title note clears it. Teams that enter the top PICKER_COUNT later slot in at their eligibility spot.
+// The viewer's own list of teams for a Top 25: it starts empty; the search above the table
+// (initPickerSearch()) adds a team at the bottom, a row's ✕ removes it, and rows drag into order.
+// Search results rank by eligibility = average of three ranks among D1 teams: ESPN SOR rank
+// (quads-YEAR.json), BPI rank (by BPI score, quads-YEAR.json) and W-L rank (ESPN standings win %,
+// then more wins, then fewer losses); lower is better, ties by SOR then BPI. Current season only,
+// from RESUME_FROM_SEASON (needs SOR). The # column is positional: dragging moves the team, the
+// numbers stay put. The list is saved per viewer in localStorage for the poll it's being picked
+// for (next Monday 10 AM ET deadline, pickerPollKey()); a new week starts from the last saved list
+// until a change saves it under the new week. Clear in the title note empties it.
 // Last PICKER_GAMES games (wins and losses): quads-YEAR.json's completed games plus the ESPN scoreboard since that
 // snapshot (pickerFetchRecent()), as Week Stats Games chips. With more games than fit, trimPickerGames() drops
 // non-D1 wins, then Q4 wins, then Q3 wins (oldest first in each), then the oldest games left.
-const PICKER_COUNT = 100;
 const PICKER_GAMES = 7;
+const PICKER_SEARCH_MAX = 8;    // search results shown at once
+let _pickerSearchRefocus = false, _pickerSearchText = "";   // search focus + text to restore after a re-render
 const _pickerRecent = {};   // season → {espnId: [game]} finished since the quads snapshot
 // What the Last 7 Games chips show after the opponent logo (small title switch "Score BPI Record Quad"):
 // the game score, the opponent's current BPI rating, the opponent's current W-L, or the game's quadrant.
@@ -8454,34 +8470,39 @@ function pickerPollKey() {
     if (add === 0 && Number(p.hour) >= 10) add = 7;
     return new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) + add)).toISOString().slice(0, 10);
 }
-function pickerStorageKey(season) { return `pickerOrder:${season}:${pickerPollKey()}`; }
-// This poll's saved order, else the newest one saved for an earlier poll of the same season
-// (so an order carries into the next week until a drag saves it under the new key).
+// Saved lists use the pickerTeams: prefix. pickerOrder: keys hold the old pre-filled 100-team orders
+// and are ignored (deleted on the next save).
+function pickerStorageKey(season) { return `pickerTeams:${season}:${pickerPollKey()}`; }
+// This poll's saved list (team keys, in order), else the newest one saved for an earlier poll of
+// the same season (so a list carries into the next week until a change saves it under the new key).
+// [] when nothing is saved.
 function pickerSavedOrder(season) {
     try {
         const k = pickerStorageKey(season);
         let raw = localStorage.getItem(k);
         if (raw == null) {
-            const prefix = `pickerOrder:${season}:`;
+            const prefix = `pickerTeams:${season}:`;
             const prev = Object.keys(localStorage).filter(x => x.startsWith(prefix) && x < k).sort().pop();
             raw = prev ? localStorage.getItem(prev) : null;
         }
         const v = JSON.parse(raw || "null");
-        return Array.isArray(v) && v.length ? v : null;
-    } catch { return null; }
+        return Array.isArray(v) ? v.filter(x => typeof x === "string") : [];
+    } catch { return []; }
 }
 function pickerSaveOrder(season, keys) {
     try {
         const k = pickerStorageKey(season);
-        // Drop orders saved for earlier polls (a save replaces a carried-over order;
-        // Reset, keys = null, clears every saved order so nothing carries back in).
-        Object.keys(localStorage).filter(x => x.startsWith("pickerOrder:") && x !== k).forEach(x => localStorage.removeItem(x));
+        // Drop lists saved for earlier polls (a save replaces a carried-over list;
+        // Clear, keys = null, removes every saved list so nothing carries back in).
+        Object.keys(localStorage).filter(x => (x.startsWith("pickerTeams:") || x.startsWith("pickerOrder:")) && x !== k)
+            .forEach(x => localStorage.removeItem(x));
         if (keys) localStorage.setItem(k, JSON.stringify(keys));
         else localStorage.removeItem(k);
-    } catch { /* storage unavailable: the order just isn't remembered */ }
+    } catch { /* storage unavailable: the list just isn't remembered */ }
 }
 
-// Top PICKER_COUNT teams by eligibility: [{key, id, r (standings), t (quads), sorRank, bpiRank, wlRank, score}].
+// Every D1 team with SOR + BPI and ESPN standings, best eligibility first:
+// [{key, id, r (standings), t (quads), sorRank, bpiRank, wlRank, score}].
 function pickerCandidates(season, records) {
     const qd = _quadsData[season];
     if (!qd?.teams) return [];
@@ -8503,7 +8524,7 @@ function pickerCandidates(season, records) {
     rankBy((a, b) => (b.pct - a.pct) || (b.r.wins - a.r.wins) || (a.r.losses - b.r.losses), "wlRank");
     list.forEach(x => { x.score = (x.sorRank + x.bpiRank + x.wlRank) / 3; });
     list.sort((a, b) => (a.score - b.score) || (a.sorRank - b.sorRank) || (a.bpiRank - b.bpiRank));
-    return list.slice(0, PICKER_COUNT);
+    return list;
 }
 
 // Games finished since the quads snapshot (6 h overlap catches games in progress then;
@@ -8552,18 +8573,18 @@ function trimPickerGames(games) {
 function buildPickerTableHtml(season, data, error) {
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const qd = _quadsData[season];
-    const COLS = 13;
+    const COLS = 14;
     const quadTip = qd?.source === "net" ? "Quadrant record" : "Quadrant record (BPI, unofficial)";
     const head = `<colgroup>
         <col style="width:28px"><col style="width:26px"><col>
         <col style="width:44px"><col style="width:40px"><col style="width:46px">
-        ${"<col style=\"width:34px\">".repeat(4)}<col style="width:30px"><col style="width:76px"><col>
+        ${"<col style=\"width:34px\">".repeat(4)}<col style="width:30px"><col style="width:76px"><col><col style="width:26px">
     </colgroup><thead><tr>
         <th>#</th><th></th><th class="team-col">Team</th><th>W-L</th>
         <th title="Strength of Record rank">SOR</th>
         <th title="Pts above avg D1 team per 70 poss.">BPI</th>
         ${[1, 2, 3, 4].map(q => `<th class="records-quad-col${q === 1 ? " records-q1-col" : ""}${q === 4 ? " records-q4-col" : ""}" title="${quadTip}">Q${q}</th>`).join("")}${resumeMarkHeads()}
-        <th class="records-opps-col tp-wins-col">Last ${PICKER_GAMES} Games</th>
+        <th class="records-opps-col tp-wins-col">Last ${PICKER_GAMES} Games</th><th></th>
     </tr></thead>`;
     const msg = text => `${head}<tbody><tr><td colspan="${COLS}" class="records-msg">${text}</td></tr></tbody>`;
     if (!data) return msg(error ? `Couldn't load records from ESPN (${esc(error)}). <span class="records-retry">Retry</span>` : "Loading");
@@ -8574,6 +8595,12 @@ function buildPickerTableHtml(season, data, error) {
     if (!cands.length) return msg("No SOR / BPI data yet.");
     const byKey = new Map(cands.map(c => [c.key, c]));
     const order = pickerOrder(season, cands);
+    // Team search above the table (initPickerSearch()): a text box + a short list of matches.
+    const caption = `<caption class="records-conf-caption tp-search-caption"><span class="tp-search">`
+        + `<input type="text" class="tp-search-input" placeholder="Add a team…" aria-label="Add a team"`
+        + ` autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list">`
+        + `<span class="records-conf-list tp-search-list" role="listbox" aria-label="Teams" hidden></span></span></caption>`;
+    if (!order.length) return `${caption}${head}<tbody class="tp-body"><tr><td colspan="${COLS}" class="records-msg">No teams yet. Search above to add one.</td></tr></tbody>`;
 
     const rankLabel = qd.source === "net" ? "NET" : "BPI";
     const num = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
@@ -8615,9 +8642,101 @@ function buildPickerTableHtml(season, data, error) {
             <td class="records-bpi records-bpi-main" title="BPI #${c.bpiRank}">${num(c.t.bpi)}</td>
             ${[1, 2, 3, 4].map(q => `<td class="records-quad${q === 1 ? " records-q1" : ""}${q === 4 ? " records-q4" : ""}">${esc(c.t[`q${q}`] ?? "—")}</td>`).join("")}${resumeMarkCells(c.t, qd, "—")}
             <td class="ws-res tp-wins">${games.length ? `<div class="ws-res-list">${games.map(chip).join("")}</div>` : `<span class="records-opps-msg">—</span>`}</td>
+            <td class="tp-remove-cell"><button type="button" class="tp-remove" aria-label="Remove ${esc(fullName)}">✕</button></td>
         </tr>`;
     }).join("");
-    return `${head}<tbody class="tp-body">${body}</tbody>`;
+    return `${caption}${head}<tbody class="tp-body">${body}</tbody>`;
+}
+
+// Tool search (buildPickerTableHtml's caption): typing lists up to PICKER_SEARCH_MAX matching D1
+// teams (name, ESPN short name, short name or alias; best match first, then eligibility). Teams
+// already on the list show their spot and can't be picked. ↑/↓ move, Enter or a click adds the
+// highlighted team (onAdd(key)); Escape clears the box (a second Escape closes the window).
+function initPickerSearch(table, season, data, onAdd) {
+    const input = table.querySelector(".tp-search-input");
+    const list = table.querySelector(".tp-search-list");
+    if (!input || !list) return;
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+        .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+    const cands = pickerCandidates(season, data);
+    const aliasesOf = {};
+    Object.entries(CONFERENCE_DATA.aliases || {}).forEach(([a, k]) => { (aliasesOf[k] ||= []).push(a); });
+    const pool = cands.map((c, i) => {
+        const names = [conferenceDisplayName(c.key), c.r.name, shortTeamName(c.key), c.key, ...(aliasesOf[c.key] || [])]
+            .map(norm).filter(Boolean);
+        return { c, i, names, squashed: names.map(n => n.replace(/ /g, "")) };
+    });
+    let hits = [];
+    const matches = q => {
+        const sq = q.replace(/ /g, "");
+        const rank = p => p.names.some(n => n.startsWith(q)) ? 0
+            : p.names.some(n => ` ${n}`.includes(` ${q}`)) ? 1
+            : p.squashed.some(n => n.includes(sq)) ? 2 : -1;
+        return pool.map(p => ({ p, r: rank(p) })).filter(x => x.r >= 0)
+            .sort((a, b) => a.r - b.r || a.p.i - b.p.i).slice(0, PICKER_SEARCH_MAX).map(x => x.p.c);
+    };
+    const opts = () => [...list.querySelectorAll(".tp-search-opt:not([disabled])")];
+    const mark = o => {
+        list.querySelectorAll(".tp-search-opt").forEach(x => x.classList.toggle("kb", x === o));
+        // Scroll only the list, never the window.
+        if (!o) return;
+        if (o.offsetTop < list.scrollTop) list.scrollTop = o.offsetTop;
+        else if (o.offsetTop + o.offsetHeight > list.scrollTop + list.clientHeight)
+            list.scrollTop = o.offsetTop + o.offsetHeight - list.clientHeight;
+    };
+    const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); };
+    const update = () => {
+        const q = norm(input.value);
+        if (!q) { close(); return; }
+        const onList = pickerOrder(season, cands);
+        hits = matches(q);
+        list.innerHTML = hits.length ? hits.map(c => {
+            const spot = onList.indexOf(c.key);
+            return `<button type="button" role="option" class="records-conf-opt tp-search-opt" data-team="${esc(c.key)}"${spot >= 0 ? " disabled" : ""}>`
+                + `<img class="logo-sm records-logo" data-team="${esc(c.key)}" data-espn="${c.id}" alt="">`
+                + `<span class="tp-search-name">${esc(conferenceDisplayName(c.key))}</span>`
+                + `<span class="tp-search-meta">${spot >= 0 ? `#${spot + 1}` : `${c.r.wins}-${c.r.losses}`}</span></button>`;
+        }).join("") : `<span class="tp-search-none">No D1 team matches</span>`;
+        initRecordsLogos(list);
+        list.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+        mark(opts()[0]);
+    };
+    const add = o => {
+        if (!o || o.disabled) return;
+        input.value = "";
+        close();
+        onAdd(o.dataset.team);
+    };
+    input.addEventListener("input", update);
+    input.addEventListener("focus", () => { if (input.value) update(); });
+    input.addEventListener("blur", close);
+    input.addEventListener("keydown", e => {
+        if (e.key === "Escape") {
+            if (!input.value && list.hidden) return;     // let Escape close the window
+            input.value = "";
+            close();
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            if (list.hidden) { update(); if (list.hidden) return; }
+            const os = opts();
+            const i = os.indexOf(list.querySelector(".tp-search-opt.kb"));
+            mark(os[Math.max(0, Math.min(os.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]);
+        } else if (e.key === "Enter") {
+            add(list.hidden ? null : list.querySelector(".tp-search-opt.kb"));
+        } else return;
+        e.preventDefault();
+        e.stopPropagation();
+    });
+    // Keep focus in the box when a result is pressed, so blur doesn't close the list first.
+    list.addEventListener("pointerdown", e => e.preventDefault());
+    list.addEventListener("click", e => add(e.target.closest(".tp-search-opt")));
+    if (_pickerSearchRefocus) {
+        _pickerSearchRefocus = false;
+        input.value = _pickerSearchText;
+        input.focus({ preventScroll: true });
+        update();
+    }
 }
 
 // Drag-to-reorder for the Picker rows. Mouse: drag anywhere on a row; touch/pen: drag by the
@@ -8729,7 +8848,7 @@ function initPickerDrag(tbody, season, onDrop) {
     tbody.addEventListener("pointerdown", e => {
         if (e.button !== 0) return;
         const tr = e.target.closest("tr.tp-row");
-        if (!tr) return;
+        if (!tr || e.target.closest(".tp-remove")) return;
         if (e.pointerType !== "mouse" && !e.target.closest(".tp-handle")) return;
         drag = { tr, id: e.pointerId, x: e.clientX, y: e.clientY, lastY: e.clientY, started: false, raf: 0 };
     });
