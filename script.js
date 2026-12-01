@@ -6133,8 +6133,9 @@ function loadHtml2canvas() {
 // Source: a published ballot (any voter / week of the season) or the Tool draft (pickerTop25(),
 // current season only). Drawn with Canvas 2D, not html2canvas (fixed layouts, same in every
 // browser, no CDN script): layouts Grid (default) / List, sizes 4:5 / 1:1 (+ 9:16 / 16:9 for List),
-// themes Light (8% tint of the flair team's ESPN colour, white Grid tiles), Dark, Team (that colour,
-// darkened for white text; white Grid tiles). Look options are saved in localStorage shareImage;
+// themes Light (the site's light colours, white Grid tiles), Gray (light gray, white text, white Grid tiles), Dark, Team 1 (8% tint of the flair
+// team's ESPN colour, white Grid tiles), Team 2 (that colour where white text just overtakes black;
+// see shareMidColor), Team 3 (that colour, darkened for white text; white Grid tiles). Look options are saved in localStorage shareImage;
 // the viewer's own voter name (the Tool draft's flair + previous ballot) in shareMe.
 // Movement follows the site's rule: a team missing from the compared ballot counts from #26 (NEW).
 // Copy link puts the ballot (or the Tool draft's 25 teams) and options in the URL hash
@@ -6143,7 +6144,8 @@ const SHARE_FIRST_YEAR = 2025;
 const SHARE_SIZES = { portrait: [1080, 1350, "4:5"], square: [1080, 1080, "1:1"], story: [1080, 1920, "9:16"], wide: [1600, 900, "16:9"] };
 const SHARE_LIST_ONLY_SIZES = ["story", "wide"];   // 9:16 and 16:9 are List layout only
 const SHARE_LAYOUTS = [["grid", "Grid"], ["list", "List"]];
-const SHARE_THEMES = [["light", "Light"], ["dark", "Dark"], ["team", "Team"]];
+const SHARE_THEMES = [["light", "Light"], ["gray", "Gray"], ["dark", "Dark"], ["team1", "Team 1"], ["team2", "Team 2"], ["team3", "Team 3"]];
+const shareThemeKey = v => v === "team" ? "team3" : v;   // links / saved looks from before Team 1 and Team 3
 const SHARE_SHOW = [["rec", "Record"], ["conf", "Conference"], ["move", "Movement"], ["out", "Dropped teams"], ["tally", "Conference count"], ["brand", "Site name"]];
 const SHARE_EXPORT_SCALE = 2;
 const SHARE_RADIUS = 56;
@@ -6171,7 +6173,7 @@ function shareLoadLook() {
     const pick = (v, list, d) => list.some(([k]) => k === v) ? v : d;
     return {
         layout: pick(saved.layout, SHARE_LAYOUTS, SHARE_LOOK_DEFAULTS.layout),
-        theme: pick(saved.theme, SHARE_THEMES, SHARE_LOOK_DEFAULTS.theme),
+        theme: pick(shareThemeKey(saved.theme), SHARE_THEMES, SHARE_LOOK_DEFAULTS.theme),
         size: SHARE_SIZES[saved.size] ? saved.size : SHARE_LOOK_DEFAULTS.size,
         sub: saved.sub !== false, flair: saved.flair !== false,
         show: { ...SHARE_LOOK_DEFAULTS.show, ...(saved.show || {}) },
@@ -6310,9 +6312,22 @@ function shareEnsureColor(team) {
         const base = ok(c.color) ? c.color : ok(c.alt) ? c.alt : null;
         if (!base) return;
         const n = parseInt(base, 16), rgb = [n >> 16, n >> 8 & 255, n & 255], l = shareLum(base), k = l > 110 ? 110 / l : 1;
-        _shareColors[team] = { rgb, deep: `rgb(${rgb.map(v => Math.round(v * k)).join(",")})` };
+        _shareColors[team] = { rgb, deep: `rgb(${rgb.map(v => Math.round(v * k)).join(",")})`, mid: shareMidColor(rgb) };
         if (_share) shareRender();
     }, () => {});
+}
+
+// Team 2 background: the team colour at the strength where white text just overtakes black
+// (WCAG luminance ≈ 0.179, equal contrast with both; aim just under it). Walks white → colour → black,
+// so a light colour (gold, yellow) gets darkened past full strength to reach it.
+function shareMidColor(rgb) {
+    const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+    const at = t => rgb.map(v => t <= 1 ? 255 + (v - 255) * t : v * (2 - t));
+    const target = 0.172;
+    let lo = 0, hi = 2;
+    for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; lum(at(m)) > target ? lo = m : hi = m; }
+    return `rgb(${at(hi).map(Math.round).join(",")})`;
 }
 
 // Logo image for the canvas: cbb-logos file (dark variant if asked and present), else ESPN's.
@@ -6440,7 +6455,10 @@ function sharePalette(theme, color) {
     const mix = (rgb, p) => `rgb(${rgb.map(v => Math.round(255 + (v - 255) * p)).join(",")})`;
     const light = { ink: "#111111", mute: "#6b6b6b", up: "#1f8f1f", dn: "#c40000", acc: "#111111" };
     if (theme === "dark") return { bg: "#141518", ink: "#f3f3f3", mute: "#9b9ea4", soft: "#26282d", tile: "#26282d", up: "#59d659", dn: "#ff6060", acc: "#f3f3f3", tileInk: null, logoDark: true, flairDark: true };
-    if (theme === "team") return { bg: color?.deep || "#2b2f36", ink: "#ffffff", mute: "rgba(255,255,255,0.72)", soft: "rgba(255,255,255,0.14)", tile: "#ffffff", up: "#9dffa0", dn: "#ffd0d0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
+    if (theme === "gray") return { bg: "#8e9096", ink: "#ffffff", mute: "rgba(255,255,255,0.88)", soft: "rgba(255,255,255,0.28)", tile: "#ffffff", up: "#d2ffd4", dn: "#ffe2e2", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
+    if (theme === "team2") return { bg: color?.mid || "#6e7178", ink: "#ffffff", mute: "rgba(255,255,255,0.85)", soft: "rgba(255,255,255,0.22)", tile: "#ffffff", up: "#c4ffc6", dn: "#ffe0e0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
+    if (theme === "team3") return { bg: color?.deep || "#2b2f36", ink: "#ffffff", mute: "rgba(255,255,255,0.72)", soft: "rgba(255,255,255,0.14)", tile: "#ffffff", up: "#9dffa0", dn: "#ffd0d0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
+    if (theme === "light") return { ...light, ink: "#1d1d1f", acc: "#1d1d1f", mute: "#636368", up: "#2a9d2a", dn: "#cc0000", bg: "#f8f8f8", soft: "#e8e8e8", tile: "#ffffff", tileInk: null, logoDark: false, flairDark: false };
     return { ...light, bg: color ? mix(color.rgb, 0.08) : "#ffffff", soft: color ? mix(color.rgb, 0.16) : "#ececec", tile: "#ffffff", tileInk: null, logoDark: false, flairDark: false };
 }
 // Movement / vs-consensus label: {text, color, boxed}.
@@ -6671,7 +6689,8 @@ function shareOptionsHtml() {
     </div>
     <div class="share-group"><h3 class="settings-group">Look</h3>
       ${seg("layout", SHARE_LAYOUTS)}
-      ${seg("theme", SHARE_THEMES)}
+      ${seg("theme", SHARE_THEMES.filter(([k]) => !k.startsWith("team")))}
+      ${seg("theme", SHARE_THEMES.filter(([k]) => k.startsWith("team")))}
       ${seg("size", Object.entries(SHARE_SIZES).map(([k, v]) => [k, v[2]]))}
     </div>
     <div class="share-actions">
@@ -6879,7 +6898,8 @@ async function shareOpenFromHash() {
     const show = p.has("s") ? Object.fromEntries(SHARE_SHOW.map(([k]) => [k, p.get("s").split(".").includes(k)])) : undefined;
     const look = {};
     if (SHARE_LAYOUTS.some(([k]) => k === p.get("l"))) look.layout = p.get("l");
-    if (SHARE_THEMES.some(([k]) => k === p.get("th"))) look.theme = p.get("th");
+    const th = shareThemeKey(p.get("th"));
+    if (SHARE_THEMES.some(([k]) => k === th)) look.theme = th;
     if (SHARE_SIZES[p.get("sz")]) look.size = p.get("sz");
     if (show) look.show = show;
     if (p.get("sub") === "0") look.sub = false;
