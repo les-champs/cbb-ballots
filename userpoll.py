@@ -1752,16 +1752,16 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
 <!-- /AP-TABS -->
 </div>
 
-<div id="voter-history-modal">
-  <div id="voter-history-box">
-    <h2 id="voter-history-title"></h2>
+<div id="voter-history-modal" class="window-modal">
+  <div id="voter-history-box" class="window">
+    <h2 id="voter-history-title" class="window-title"></h2>
     <table id="voter-history-table"></table>
   </div>
 </div>
 
-<div id="keybind-legend-modal">
-  <div id="keybind-legend-box">
-    <h2>Keybinds</h2>
+<div id="keybind-legend-modal" class="window-modal">
+  <div id="keybind-legend-box" class="window">
+    <h2 class="window-title">Keybinds</h2>
     <div class="keybind-section">
       <div class="keybind-section-title">Navigation</div>
       <div class="keybind-row"><span class="keybind-keys"><kbd>Shift</kbd><kbd>→</kbd> / <kbd>←</kbd></span><span>Next / Previous Week</span></div>
@@ -1801,40 +1801,40 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
 
 <template id="picker-template">{PICKER_HTML}</template>
 
-<div id="pin-modal">
-  <div id="pin-box">
-    <h2>Enter PIN</h2>
+<div id="pin-modal" class="window-modal">
+  <div id="pin-box" class="window">
+    <h2 class="window-title">Enter PIN</h2>
     <form class="input-form"><input id="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" aria-label="9-digit PIN"></form>
   </div>
 </div>
 
-<div id="season-stats-modal">
-  <div id="season-stats-box">
-    <h2 id="season-stats-title"></h2>
+<div id="season-stats-modal" class="window-modal">
+  <div id="season-stats-box" class="window">
+    <h2 id="season-stats-title" class="window-title"></h2>
     <table id="season-stats-table"></table>
   </div>
 </div>
 
-<div id="heatmap-modal">
-  <div id="heatmap-box">
-    <h2 id="heatmap-title"></h2>
+<div id="heatmap-modal" class="window-modal">
+  <div id="heatmap-box" class="window">
+    <h2 id="heatmap-title" class="window-title"></h2>
     <div id="heatmap-container"></div>
   </div>
 </div>
 
-<div id="conference-modal">
-  <div id="conference-box">
+<div id="conference-modal" class="window-modal">
+  <div id="conference-box" class="window">
     <div id="conference-header">
-      <h2 id="conference-title"></h2>
+      <h2 id="conference-title" class="window-title"></h2>
       <div id="conference-years"></div>
     </div>
     <div id="conference-body"></div>
   </div>
 </div>
 
-<div id="settings-modal">
-  <div id="settings-box">
-    <h2 id="settings-title">Settings</h2>
+<div id="settings-modal" class="window-modal">
+  <div id="settings-box" class="window">
+    <h2 id="settings-title" class="window-title">Settings</h2>
     <h3 class="settings-group">Display</h3>
     <ul class="settings-list">
       <li><button class="settings-item" data-action="avgLines">Avg Lines ON</button></li>
@@ -1853,9 +1853,9 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
   </div>
 </div>
 
-<div id="share-modal">
-  <div id="share-box">
-    <h2 id="share-title">Share ballot</h2>
+<div id="share-modal" class="window-modal">
+  <div id="share-box" class="window">
+    <h2 id="share-title" class="window-title">Share ballot</h2>
     <div id="share-main">
       <div id="share-opts"></div>
       <div id="share-preview">
@@ -1909,9 +1909,9 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
     </ul>
 </div>
 
-<div id="reports-modal">
-  <div id="reports-box">
-    <h2 id="reports-title">Reports</h2>
+<div id="reports-modal" class="window-modal">
+  <div id="reports-box" class="window">
+    <h2 id="reports-title" class="window-title">Reports</h2>
     <ul id="reports-list">
       <li><button class="report-item" data-report="mm-p12" title="Mid-Major + Pac-12">MM + P12</button></li>
       <li><button class="report-item placeholder" data-report="" aria-label="Locked report"><svg class="report-lock" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button></li>
@@ -1927,9 +1927,9 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
   </div>
 </div>
 
-<div id="tenure-modal">
-  <div id="tenure-box">
-    <h2 id="tenure-title"></h2>
+<div id="tenure-modal" class="window-modal">
+  <div id="tenure-box" class="window">
+    <h2 id="tenure-title" class="window-title"></h2>
     <table id="tenure-table"></table>
   </div>
 </div>

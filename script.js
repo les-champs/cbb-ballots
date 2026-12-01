@@ -10105,6 +10105,27 @@ document.getElementById("reports-list").addEventListener("keydown", e => {
     items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
 });
 
+// Window frame: every .window (except the PIN prompt) gets a ✕ in its top-right corner.
+// closeWindow() does what a backdrop click on that window does.
+function closeWindow(modal) {
+    if (!modal) return;
+    if (modal.id === "share-modal") { closeShareImage(); return; }
+    modal.classList.remove("open");
+}
+function initWindowClose() {
+    document.querySelectorAll(".window-modal > .window").forEach(box => {
+        if (box.id === "pin-box" || box.querySelector(":scope > .window-close")) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "window-close";
+        btn.setAttribute("aria-label", "Close");
+        btn.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+        btn.addEventListener("click", e => { e.stopPropagation(); closeWindow(box.parentElement); });
+        box.prepend(btn);
+    });
+}
+initWindowClose();
+
 ["tenure-modal", "conference-modal", "reports-modal", "settings-modal"].forEach(id => {
     document.getElementById(id).addEventListener("click", e => {
         if (e.target === e.currentTarget) e.currentTarget.classList.remove("open");

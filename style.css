@@ -70,6 +70,7 @@
     --color-edge:            rgba(0,0,0,0.12);
     --color-focus:           #1d1d1f;
     --color-cell-hover:      rgba(0,0,0,0.06);
+    --color-backdrop:        rgba(0,0,0,0.40);
     --radius-sm:   4px;
     --radius-item: 6px;
     --radius-md:   8px;
@@ -614,22 +615,7 @@ body:has([id$="-modal"].open) {
     overscroll-behavior: contain;
 }
 
-#voter-history-modal, #keybind-legend-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.55);
-    z-index: 1000;
-    justify-content: center;
-    align-items: center;
-}
-#voter-history-modal.open, #keybind-legend-modal.open {
-    display: flex;
-}
 #keybind-legend-box {
-    background: var(--color-bg-modal);
-    border-radius: 8px;
-    box-shadow: var(--shadow-window);
     max-width: 520px;
     width: 95vw;
     max-height: 88vh;
@@ -638,30 +624,14 @@ body:has([id$="-modal"].open) {
 }
 #keybind-legend-box h2 {
     margin: 0 0 14px;
-    font-size: 1.05rem;
-    color: var(--color-modal-h2);
 }
-#pin-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.55);
-    z-index: 1100;
-    justify-content: center;
-    align-items: center;
-}
-#pin-modal.open { display: flex; }
+#pin-modal { z-index: 1100; }
 #pin-box {
-    background: var(--color-bg-modal);
-    border-radius: 8px;
-    box-shadow: var(--shadow-window);
     padding: 20px 24px;
     text-align: center;
 }
 #pin-box h2 {
     margin: 0 0 12px;
-    font-size: 1.1rem;
-    color: var(--color-modal-h2);
 }
 #pin-input {
     width: 12em;
@@ -714,9 +684,6 @@ kbd {
     line-height: 1.5;
 }
 #voter-history-box {
-    background: var(--color-bg-modal);
-    border-radius: 8px;
-    box-shadow: var(--shadow-window);
     max-width: 95vw;
     max-height: 88vh;
     overflow: auto;
@@ -724,8 +691,6 @@ kbd {
 }
 #voter-history-box h2 {
     margin: 0 0 12px;
-    font-size: 1.1rem;
-    color: var(--color-modal-h2);
 }
 #voter-history-table {
     border-collapse: collapse;
@@ -862,22 +827,7 @@ kbd {
     .conf-stats-table { min-width: 680px; }
         }
 
-#season-stats-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.55);
-    z-index: 1000;
-    justify-content: center;
-    align-items: center;
-}
-#season-stats-modal.open {
-    display: flex;
-}
 #season-stats-box {
-    background: var(--color-bg-modal);
-    border-radius: 8px;
-    box-shadow: var(--shadow-window);
     width: max-content;
     max-width: 95vw;
     max-height: 88vh;
@@ -895,8 +845,6 @@ kbd {
 #season-stats-table.season-teampicker > tbody > tr > td { padding-left: 4px; padding-right: 4px; }
 #season-stats-box h2 {
     margin: 0 0 12px;
-    font-size: 1.1rem;
-    color: var(--color-modal-h2);
 }
 #season-stats-table {
     border-collapse: collapse;
@@ -1152,22 +1100,7 @@ kbd {
 .tp-search-none { display: block; padding: 5px 8px; font-size: var(--text-sm); opacity: 0.7; }
 @media (hover: none) { .tp-search-input { font-size: 16px; } .tp-remove { opacity: 0.6; } }
 
-#tenure-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.55);
-    z-index: 1000;
-    justify-content: center;
-    align-items: center;
-}
-#tenure-modal.open {
-    display: flex;
-}
 #tenure-box {
-    background: var(--color-bg-modal);
-    border-radius: 8px;
-    box-shadow: var(--shadow-window);
     max-width: 440px;
     width: 95vw;
     max-height: 88vh;
@@ -1176,8 +1109,6 @@ kbd {
 }
 #tenure-box h2 {
     margin: 0 0 12px;
-    font-size: 1.1rem;
-    color: var(--color-modal-h2);
 }
 #tenure-table {
     border-collapse: collapse;
@@ -1266,20 +1197,7 @@ body.year-loading::after {
     color: var(--color-ap-link-hover);
 }
 
-#heatmap-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.62);
-    z-index: 1000;
-    justify-content: center;
-    align-items: center;
-}
-#heatmap-modal.open { display: flex; }
 #heatmap-box {
-    background: var(--color-bg-modal);
-    border-radius: 8px;
-    box-shadow: var(--shadow-window);
     max-width: 96vw;
     max-height: 92vh;
     overflow: hidden;
@@ -1289,8 +1207,6 @@ body.year-loading::after {
 }
 #heatmap-title {
     margin: 0 0 12px;
-    font-size: 1.1rem;
-    color: var(--color-heatmap-title);
     text-align: center;
     flex-shrink: 0;
 }
@@ -1506,6 +1422,7 @@ body.dark {
     --color-edge:            rgba(255,255,255,0.12);
     --color-focus:           #ececee;
     --color-cell-hover:      rgba(255,255,255,0.07);
+    --color-backdrop:        rgba(0,0,0,0.55);
     --shadow-popover: 0 12px 32px rgba(0,0,0,0.5);
     --shadow-window:  0 24px 64px rgba(0,0,0,0.6);
 }
@@ -1618,20 +1535,8 @@ body.dark .pin-btn.pinned {
 
 /* Reports menu (Shift+R) and Settings window (Menu › Settings) share one look;
    the voter menu and the Sort / Values / Rankings popovers (.menu-popover) reuse its box */
-#settings-modal,
-#reports-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.55);
-    z-index: 1000;
-    justify-content: center;
-    align-items: center;
-}
-#settings-modal.open, #reports-modal.open { display: flex; }
 #settings-box, #reports-box, #voter-menu, .menu-popover {
     background: var(--color-bg-modal);
-    border-radius: 8px;
     box-shadow: var(--shadow-window);
     width: calc(100vw - 32px);
     max-width: 280px;
@@ -1639,7 +1544,8 @@ body.dark .pin-btn.pinned {
     overflow: auto;
     padding: 14px 14px 12px;
 }
-#settings-title, #reports-title, #voter-menu-title { margin: 0 0 8px; font-size: 0.9rem; color: var(--color-modal-h2); }
+#settings-title, #reports-title { margin: 0 0 8px; }
+#voter-menu-title { margin: 0 0 8px; font-size: 0.9rem; color: var(--color-modal-h2); }
 .settings-list, #reports-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .settings-item, .report-item {
     display: block;
@@ -1695,25 +1601,12 @@ body.dark .pin-btn.pinned {
     padding: 10px 10px 9px;
 }
 #voter-menu.open, .menu-popover.open { display: block; }
-#voter-menu, .menu-popover { box-shadow: var(--shadow-popover); border: 1px solid var(--color-edge); }
+#voter-menu, .menu-popover { box-shadow: var(--shadow-popover); border: 1px solid var(--color-edge); border-radius: var(--radius-menu); }
 #voter-menu:focus, .menu-popover:focus { outline: none; }
 #voter-menu-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Conference table (Shift+K) */
-#conference-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.55);
-    z-index: 1000;
-    justify-content: center;
-    align-items: center;
-}
-#conference-modal.open { display: flex; }
 #conference-box {
-    background: var(--color-bg-modal);
-    border-radius: 8px;
-    box-shadow: var(--shadow-window);
     width: 95vw;
     max-width: 770px;
     max-height: 80vh;
@@ -1727,7 +1620,7 @@ body.dark .pin-btn.pinned {
     gap: 8px;
     margin-bottom: 5px;
 }
-#conference-title { margin: 0; font-size: 0.9rem; color: var(--color-modal-h2); }
+#conference-title { margin: 0; }
 #conference-years { display: flex; gap: 4px; }
 .conference-year {
     font: inherit;
@@ -1788,6 +1681,63 @@ body.dark .pin-btn.pinned {
 .voter-row.row-data-draggable > td:first-child { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
 body.data-ballot-dragging, body.data-ballot-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 .voter-row.row-dragging > td { background: var(--color-bg-tab-hover); }
+
+
+/* ─── Window frame (every modal window) ──────────────────── */
+/* .window-modal = the backdrop, .window = the box, .window-title = its h2 (classes set in
+   build_full_html()). Each window keeps its own size and padding rules; initWindowClose()
+   in script.js adds the ✕ (.window-close) to every window except the PIN prompt. */
+.window-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    background: var(--color-backdrop);
+}
+.window-modal.open { display: flex; }
+.window {
+    position: relative;
+    background: var(--color-bg-modal);
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-window);
+}
+.window-title {
+    font-size: var(--text-lg);
+    font-weight: 700;
+    line-height: 28px;
+    color: var(--color-modal-h2);
+}
+/* Room for the ✕ at the right end of the title row */
+.window:has(> .window-close) .window-title,
+.window:has(> .window-close) #conference-header { padding-right: 34px; }
+/* The ✕: a zero-height float (margin box height 0) so it takes no space from the content,
+   sticky so it stays reachable while the window scrolls. */
+.window-close {
+    float: right;
+    position: sticky;
+    top: 8px;
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin: -8px -10px -20px 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-item);
+    background: var(--color-bg-modal);
+    color: var(--color-muted);
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+.window-close:hover { background: var(--color-hover); color: var(--color-ink); }
+.window-close svg { display: block; }
+/* Heatmap's box is a flex column that doesn't scroll itself */
+#heatmap-box > .window-close { position: absolute; top: 12px; right: 12px; margin: 0; }
 
 /* ─── Foundation: focus, motion, numbers ─────────────────── */
 /* One keyboard-focus ring for everything interactive. Rules that mark focus with a
@@ -2052,28 +2002,15 @@ body.dark {
    Options column styled like the Settings window; the preview is the canvas itself.
    The window has a fixed size (--share-h) so it doesn't resize between 4:5 / 1:1 / 9:16 / 16:9:
    the canvas box is fixed and object-fit letterboxes each ratio inside it. */
-#share-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.55);
-    z-index: 1000;
-    justify-content: center;
-    align-items: center;
-}
-#share-modal.open { display: flex; }
 #share-box {
     --share-h: min(90vh, 760px);
-    background: var(--color-bg-modal);
-    border-radius: 8px;
-    box-shadow: var(--shadow-window);
     width: min(780px, calc(100vw - 32px));
     height: var(--share-h);
     box-sizing: border-box;
     overflow: auto;
     padding: 14px 16px 12px;
 }
-#share-title { margin: 0 0 8px; font-size: 0.9rem; color: var(--color-modal-h2); }
+#share-title { margin: 0 0 8px; }
 #share-main { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
 #share-opts [hidden] { display: none !important; }
 #share-preview { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
