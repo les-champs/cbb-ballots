@@ -7860,6 +7860,9 @@ const resumeMarkHeads = () => `<th class="records-bestw-col" title="${WIN_TIP}">
 // 2025+, ESPN's before). Clicking a team row expands its game list (fetchTeamSchedule);
 // expanded teams are remembered in _recordsExpanded across re-renders.
 let _recordsView = "week";  // "week" | "all"
+// Conferences view: the conference picked in the dropdown above the table; null or a name
+// the season doesn't have falls back to the first conference (alphabetical).
+let _recordsConf = null;
 let _recordsRenderToken = 0;
 const _recordsExpanded = new Set();   // `${season}:${espnId}`
 
@@ -7923,6 +7926,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
                 render(...last);
             });
         }
+        initRecordsConfDropdown(table, name => { _recordsConf = name; render(...last); });
         table.querySelector(".records-retry")?.addEventListener("click", () =>
             showSeasonRecords(currentYear, isApMode, activeTab));
         initRecordsLogos(table);
@@ -8238,7 +8242,7 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error) {
     const pts = {};
     ballots.forEach(b => b.forEach((t, i) => { if (t) pts[t] = (pts[t] || 0) + (25 - i); }));
 
-    let body = "";
+    let body = "", caption = "";
     if (view === "week") {
         // Same order as Official Overall / the Stats tab (points desc, ties in ballot order)
         const order = Object.entries(pts).sort((a, b) => b[1] - a[1]).map(([t]) => t);
@@ -8254,25 +8258,109 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, data, error) {
         const groups = ours
             ? Object.entries(ours).map(([name, teams]) => ({ name, members: teams.map(t => [t, espnIdFor(t)]) }))
             : data.confs.map(c => ({ name: c.name, members: c.ids.map(id => [keyOf(id), id]) }));
-        const isPower = g => (CONFERENCE_DATA.power || []).includes(g.name);
-        groups.sort((a, b) => (isPower(b) - isPower(a)) || a.name.localeCompare(b.name));
+        groups.sort((a, b) => a.name.localeCompare(b.name));
+        // Dropdown above the table picks the conference shown: a button + a short scrolling list
+        // (a native <select>'s open list can't be height-limited), wired by initRecordsConfDropdown().
+        const pick = groups.find(g => g.name === _recordsConf) || groups[0];
+        caption = `<caption class="records-conf-caption"><span class="records-conf-dd">`
+            + `<button type="button" class="settings-select records-conf-btn" aria-haspopup="listbox" aria-expanded="false">${esc(pick?.name || "")}</button>`
+            + `<span class="records-conf-list" role="listbox" aria-label="Conference" hidden>${groups.map(g =>
+                `<button type="button" role="option" class="records-conf-opt${g === pick ? " active" : ""}" data-conf="${esc(g.name)}"`
+                + ` aria-selected="${g === pick}">${esc(g.name)}</button>`).join("")}</span></span></caption>`;
         const confPct = r => {
             const m = /^(\d+)-(\d+)/.exec(r?.confRecord || "");
             return m && +m[1] + +m[2] ? +m[1] / (+m[1] + +m[2]) : -1;
         };
-        groups.forEach(g => {
+        (pick ? [pick] : []).forEach(g => {
             const members = g.members.slice().sort(([, a], [, b]) => {
                 const ra = data.byId[a], rb = data.byId[b];
                 return (confPct(rb) - confPct(ra)) || ((rb?.pct ?? -1) - (ra?.pct ?? -1))
                     || ((rb?.wins ?? 0) - (ra?.wins ?? 0));
             });
-            body += `<tr class="records-conf-row"><td colspan="${COLS}">${esc(g.name)}</td></tr>`;
             members.forEach(([team, id], i) => {
                 body += row(i + 1, team, id);
             });
         });
     }
-    return `${head}<tbody>${body}</tbody>`;
+    return `${caption}${head}<tbody>${body}</tbody>`;
+}
+
+// Conferences view dropdown (buildRecordsTableHtml's caption): the button opens a short scrolling
+// list; picking a conference calls onPick(name). Outside click / Escape closes it. Keyboard (list open,
+// or button focused): typing letters jumps to the first conference starting with them (typed within
+// RECORDS_CONF_TYPE_MS of each other they build up, e.g. "big" → Big 12), ↑/↓ move, Enter picks.
+const RECORDS_CONF_TYPE_MS = 800;
+function initRecordsConfDropdown(table, onPick) {
+    const btn = table.querySelector(".records-conf-btn");
+    const list = table.querySelector(".records-conf-list");
+    if (!btn || !list) return;
+    const opts = [...list.querySelectorAll(".records-conf-opt")];
+    let typed = "", typedAt = 0;
+    const current = () => list.querySelector(".records-conf-opt.kb") || list.querySelector(".records-conf-opt.active");
+    // Keyboard highlight; scrolls only the list, never the window.
+    const mark = o => {
+        if (!o) return;
+        opts.forEach(x => x.classList.toggle("kb", x === o));
+        if (o.offsetTop < list.scrollTop) list.scrollTop = o.offsetTop;
+        else if (o.offsetTop + o.offsetHeight > list.scrollTop + list.clientHeight)
+            list.scrollTop = o.offsetTop + o.offsetHeight - list.clientHeight;
+    };
+    const outside = e => { if (!e.target.closest(".records-conf-dd")) close(); };
+    const key = e => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        let handled = true;
+        if (e.key === "Escape") { close(); btn.focus(); }
+        else if (e.key === "Enter") { const o = current(); close(); if (o && !o.classList.contains("active")) onPick(o.dataset.conf); }
+        else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            const i = opts.indexOf(current());
+            mark(opts[Math.max(0, Math.min(opts.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]);
+        } else if (e.key.length === 1 && (e.key !== " " || typed)) {
+            const now = Date.now();
+            typed = (now - typedAt < RECORDS_CONF_TYPE_MS ? typed : "") + e.key.toLowerCase();
+            typedAt = now;
+            const starts = q => opts.filter(o => o.dataset.conf.toLowerCase().startsWith(q));
+            // Repeating one letter cycles through the conferences starting with it.
+            const same = typed.length > 1 && [...typed].every(c => c === typed[0]);
+            const hits = starts(typed);
+            if (hits.length) mark(hits[0]);
+            else if (same) {
+                const pool = starts(typed[0]);
+                if (pool.length) mark(pool[(pool.indexOf(current()) + 1) % pool.length]);
+            }
+        } else handled = false;
+        if (handled) { e.preventDefault(); e.stopPropagation(); }
+    };
+    const close = () => {
+        list.hidden = true;
+        opts.forEach(x => x.classList.remove("kb"));
+        btn.setAttribute("aria-expanded", "false");
+        document.removeEventListener("pointerdown", outside, true);
+        document.removeEventListener("keydown", key, true);
+    };
+    const open = () => {
+        list.hidden = false;
+        btn.setAttribute("aria-expanded", "true");
+        typed = "";
+        const cur = list.querySelector(".records-conf-opt.active");
+        if (cur) list.scrollTop = cur.offsetTop - (list.clientHeight - cur.offsetHeight) / 2;
+        document.addEventListener("pointerdown", outside, true);
+        document.addEventListener("keydown", key, true);
+    };
+    btn.addEventListener("click", () => { if (list.hidden) open(); else close(); });
+    // Button focused, list closed: a letter or ↑/↓ opens the list and acts on the key.
+    btn.addEventListener("keydown", e => {
+        if (!list.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+        if ((e.key.length === 1 && e.key !== " ") || e.key === "ArrowDown" || e.key === "ArrowUp") {
+            open();
+            key(e);
+        }
+    });
+    list.addEventListener("click", e => {
+        const o = e.target.closest(".records-conf-opt");
+        if (!o) return;
+        close();
+        if (!o.classList.contains("active")) onPick(o.dataset.conf);
+    });
 }
 
 // ── Records › Picker ────────────────────────────────────────────────────────
@@ -9930,10 +10018,22 @@ _pinInput.addEventListener("keydown", e => {
 });
 _pinModal.addEventListener("click", e => { if (e.target === _pinModal) closePinModal(); });
 
+// Fields that own the keyboard while focused (text inputs, dropdowns, the Records conference
+// picker): Shift+letters type there instead of running shortcuts. Escape still closes windows.
+function keyOwnedByField(el) {
+    // Open conference list (Safari doesn't focus buttons on click, so check it directly).
+    if (document.querySelector(".records-conf-list:not([hidden])")) return true;
+    if (!el || el === document.body) return false;
+    if (el.isContentEditable || el.closest(".records-conf-dd")) return true;
+    if (el.tagName === "TEXTAREA" || el.tagName === "SELECT") return true;
+    return el.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "submit", "reset", "color", "file"].includes(el.type);
+}
+
 document.addEventListener("keydown", e => {
     if (_pinModal.classList.contains("open")) {
         return;
     }
+    if (e.key !== "Escape" && keyOwnedByField(document.activeElement)) return;
     const _isVetChord = _chordPending === "v" && (e.key === "x" || e.key === "X");
     if (e.shiftKey && !isKeybindsUnlocked() && !_isVetChord && LOCKED_KEYS.has(e.key.length === 1 ? e.key.toUpperCase() : e.key)) {
         e.preventDefault();

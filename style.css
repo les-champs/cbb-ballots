@@ -946,6 +946,25 @@ kbd {
     text-align: left; font-weight: bold; font-size: 12px; color: var(--color-modal-h2);
     padding-top: 12px; border-right: none;
 }
+/* Conferences view: conference dropdown above the table */
+#season-stats-table.season-records caption.records-conf-caption { caption-side: top; text-align: left; padding: 0 0 8px; }
+.records-conf-dd { position: relative; display: inline-block; }
+.records-conf-btn { display: inline-block; width: auto; min-width: 180px; text-align: left; padding-right: 22px; position: relative; }
+.records-conf-btn::after { content: "▾"; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); opacity: 0.6; }
+/* Open list: ~9 conferences tall, scrolls for the rest */
+.records-conf-list {
+    position: absolute; top: calc(100% + 2px); left: 0; z-index: 5;
+    min-width: 100%; max-height: 228px; overflow-y: auto; overscroll-behavior: contain;
+    padding: 2px; border: 1px solid var(--color-border-tab); border-radius: 4px;
+    background: var(--color-bg-modal); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+.records-conf-list[hidden] { display: none; }
+.records-conf-opt {
+    display: block; width: 100%; font: inherit; font-size: 12px; text-align: left; white-space: nowrap;
+    height: 24px; padding: 0 8px; border: none; border-radius: 3px; background: none; color: var(--color-heading); cursor: pointer;
+}
+.records-conf-opt:hover, .records-conf-opt:focus-visible, .records-conf-opt.kb { background: var(--color-bg-tab-hover); outline: none; }
+.records-conf-opt.active, .records-conf-opt.active.kb { background: var(--color-bg-tab-active); color: var(--color-tab-active); }
 #season-stats-table.season-records td.records-msg { padding: 24px 8px; font-size: 12px; opacity: 0.8; border-right: none; }
 #season-stats-table.season-records td.records-missing { font-size: 11px; opacity: 0.55; }
 #season-stats-table.season-records td.records-missing:not(:last-child) { border-right: 1px solid var(--color-border-nth); }
