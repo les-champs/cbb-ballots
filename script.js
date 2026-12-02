@@ -2257,22 +2257,22 @@ const _pfFixed = (v, d) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d).rep
 const _pfSigned = (v, d) => (Math.abs(v) < 0.5 * 10 ** -d ? "" : v > 0 ? "+" : "−") + Math.abs(Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d);
 
 const PROFILE_METRICS = [
-    { k: "lean", label: "Résumé vs predictive", short: "Lean", lo: "Closer to BPI", hi: "Closer to SOR",
+    { k: "lean", label: "Résumé vs predictive", short: "Lean", col: "Lean", lo: "Closer to BPI", hi: "Closer to SOR",
       desc: "BPI (−1) ↔ SOR (+1)",
       fmt: v => _pfSigned(v, 2) },
-    { k: "dist", label: "Distance from consensus", short: "Cons. dist", lo: "With the crowd", hi: "Contrarian",
+    { k: "dist", label: "Distance from consensus", short: "Cons. dist", col: "Dist", lo: "With the crowd", hi: "Contrarian",
       desc: "Avg spots from consensus",
       fmt: v => _pfFixed(v, 1), unit: "spots" },
-    { k: "lead", label: "Ahead of the poll", short: "Ahead", lo: "Follows", hi: "Leads",
+    { k: "lead", label: "Ahead of the poll", short: "Ahead", col: "Ahead", lo: "Follows", hi: "Leads",
       desc: "Predicts next week's poll",
       fmt: v => _pfFixed(v, 2), unit: "correlation", zero: "0 = no signal" },
-    { k: "loss", label: "Loss penalty", short: "Loss pen.", lo: "Patient", hi: "Punishing",
+    { k: "loss", label: "Loss penalty", short: "Loss pen.", col: "Penalty", lo: "Patient", hi: "Punishing",
       desc: "Extra spots dropped after a loss",
       fmt: v => _pfFixed(v, 1), unit: "spots" },
-    { k: "vol", label: "Weekly movement", short: "Movement", lo: "Steady", hi: "Restless",
+    { k: "vol", label: "Weekly movement", short: "Movement", col: "Move", lo: "Steady", hi: "Restless",
       desc: "Avg weekly spots moved per slot",
       fmt: v => _pfFixed(v, 1), unit: "spots per slot" },
-    { k: "mid", label: "Mid-major lean", short: "Mid-major", lo: "Fewer", hi: "More",
+    { k: "mid", label: "Mid-major lean", short: "Mid-major", col: "Mids", lo: "Fewer", hi: "More",
       desc: "Mid-majors vs consensus top 25",
       fmt: v => _pfSigned(v, 1), unit: "teams" },
 ];
@@ -2895,10 +2895,11 @@ function renderVotersPage() {
         const x = extra(v.name);
         return { ...v, flair: x.flair || null, fav: x.fav || null, hate: x.hate || null };
     });
-    const cols = [{ k: "name", label: "Voter" }, { k: "ballots", label: "Ballots", fmt: v => v },
-        ...metrics.map(m => ({ k: m.k, label: m.short, fmt: m.fmt, title: m.desc })),
-        { k: "fav", label: "Favorite", team: true, title: "Furthest above consensus (avg spots)" },
-        { k: "hate", label: "Least Fav.", team: true, title: "Furthest below consensus (avg spots)" }];
+    const metricCol = m => ({ k: m.k, label: m.col || m.short, fmt: m.fmt, title: m.desc });
+    const cols = [{ k: "name", label: "Voter" }, { k: "ballots", label: "#Bal", fmt: v => v, title: "Ballots" },
+        ...["dist", "lead", "lean", "loss", "vol", "mid"].map(k => metrics.find(m => m.k === k)).filter(Boolean).map(metricCol),   // Lean before Penalty
+        { k: "fav", label: "High", team: true, title: "Furthest above consensus (avg spots)" },
+        { k: "hate", label: "Low", team: true, title: "Furthest below consensus (avg spots)" }];
     const sortVal = (r, k) => k === "fav" ? r.fav?.d ?? null : k === "hate" ? (r.hate ? -r.hate.d : null) : r[k];
     if (!cols.some(c => c.k === _votersPage.sort)) { _votersPage.sort = "dist"; _votersPage.dir = "asc"; }
     const sk = _votersPage.sort;
@@ -2912,7 +2913,9 @@ function renderVotersPage() {
     const dev = d => `<span class="fan-dev">${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}</span>`;
     const cell = (r, c) => {
         if (c.k === "name") return `<td class="vp-voter">${r.flair ? logo(r.flair) : `<i class="vp-nologo"></i>`}${esc(r.name)}</td>`;
-        if (c.k === "fav" || c.k === "hate") { const t = r[c.k]; return t ? `<td class="vp-team">${logo(t.team)}${esc(formatTeamName(t.team))} ${dev(t.d)}</td>` : `<td class="pf-na vp-team">—</td>`; }
+        if (c.k === "fav" || c.k === "hate") { const t = r[c.k]; if (!t) return `<td class="pf-na vp-team">—</td>`;
+            const full = formatTeamName(t.team), short = teamAbbr(t.team);
+            return `<td class="vp-team"${short !== full ? ` title="${esc(full)}"` : ""}>${logo(t.team)}${esc(short)} ${dev(t.d)}</td>`; }
         return r[c.k] == null ? `<td class="pf-na">—</td>` : `<td>${c.fmt(r[c.k])}</td>`;
     };
     const tableHtml = `<div class="pf-sub">All profiled voters</div><div class="pf-table-wrap"><table class="pf-table vp-table"><thead><tr>${cols.map(c =>
@@ -9819,6 +9822,12 @@ function conferenceDisplayName(team) {
 function shortTeamName(team) {
     const key = CONFERENCE_DATA.aliases[team] || team;
     return CONFERENCE_DATA.short?.[key] ?? conferenceDisplayName(key);
+}
+
+// 2–5 letter code (TAMU, VU, UT) for the tightest spaces; falls back to shortTeamName()
+function teamAbbr(team) {
+    const key = CONFERENCE_DATA.aliases[team] || team;
+    return CONFERENCE_DATA.abbr?.[key] ?? shortTeamName(team);
 }
 
 function showConferenceModal(year) {

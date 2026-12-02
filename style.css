@@ -2167,8 +2167,14 @@ body.dark {
 .vp-sw-band.vp-sw-outer { background: color-mix(in srgb, var(--color-pf-field) 18%, transparent); }
 #season-stats-table .pf-table td.vp-voter, #season-stats-table .pf-table td.vp-team { text-align: left; }
 #season-stats-table .pf-table th.vp-team { text-align: left; }
-.vp-table .records-logo { width: 18px; height: 18px; object-fit: contain; vertical-align: middle; margin-right: 6px; }
-.vp-table .vp-nologo { display: inline-block; width: 18px; margin-right: 6px; }
+/* Voters table: tighter than the profile's .pf-table (rows ~21px instead of ~27px); cells at the page's 13px */
+#season-stats-table .pf-table.vp-table th, #season-stats-table .pf-table.vp-table td { padding: 1px 4px; }
+#season-stats-table .pf-table.vp-table td { font-size: 13px; }
+#season-stats-table .pf-table.vp-table th { padding-top: 3px; padding-bottom: 3px; }
+/* A little more room before each number column (the table fills the window width, like .pf-table) */
+#season-stats-table .pf-table.vp-table td:not(:first-child), #season-stats-table .pf-table.vp-table th:not(:first-child) { padding-left: 8px; }
+.vp-table .records-logo { width: 18px; height: 18px; object-fit: contain; vertical-align: middle; margin-right: 4px; }
+.vp-table .vp-nologo { display: inline-block; width: 18px; margin-right: 4px; }
 .vp-table .fan-dev { font-size: var(--text-xs); opacity: 0.6; }
 
 @media (max-width: 700px) {

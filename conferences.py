@@ -475,6 +475,56 @@ def tier(team, year):
     return "Power" if conf in POWER_CONFERENCES else "Mid-Major"
 
 
+# Common 2–5 letter codes for the tightest spaces (Year › Voters table High / Low).
+# teamAbbr() in script.js falls back to shortTeamName(), so list only schools with a
+# well-known code shorter than their short name. Covers teams on 2025+ ballots.
+ABBREVIATIONS = {
+    "Alabama": "BAMA", "American": "AMER", "Arizona": "ARIZ", "ArizonaState": "ASU", "Arkansas": "ARK",
+    "ArkansasState": "ARST", "Auburn": "AUB", "AustinPeay": "APSU", "Baylor": "BU",
+    "Belmont": "BEL", "BoiseState": "BSU", "BowlingGreen": "BGSU", "Bradley": "BRAD",
+    "Bucknell": "BUCK", "Buffalo": "BUFF", "Butler": "BUT", "California": "CAL",
+    "CaliforniaBaptist": "CBU", "CentralConnecticut": "CCSU", "CentralMichigan": "CMU",
+    "Charleston": "CofC", "Charlotte": "CLT", "Cincinnati": "CIN", "Clemson": "CLEM",
+    "Colorado": "COLO", "ColoradoState": "CSU", "Columbia": "COLU", "Creighton": "CU",
+    "Dartmouth": "DART", "Dayton": "DAY", "DePaul": "DEP", "DelawareState": "DSU",
+    "Drake": "DRKE", "EastCarolina": "ECU", "EasternMichigan": "EMU", "Florida": "UF",
+    "FloridaAM": "FAMU", "FloridaState": "FSU", "Furman": "FUR", "GeorgeMason": "GMU",
+    "GeorgeWashington": "GW", "Georgetown": "GU", "Georgia": "UGA", "GeorgiaState": "GSU",
+    "GeorgiaTech": "GT", "Gonzaga": "ZAGS", "GrandCanyon": "GCU", "Harvard": "HARV",
+    "HighPoint": "HPU", "Hofstra": "HOF", "Houston": "UH", "HoustonChristian": "HCU",
+    "Illinois": "ILL", "Indiana": "IU", "IowaState": "ISU", "Kansas": "KU",
+    "KansasState": "KSU", "KentState": "KENT", "Kentucky": "UK", "LaSalle": "LAS",
+    "Liberty": "LIB", "LittleRock": "UALR", "LouisianaTech": "LT", "Louisville": "LOU",
+    "LoyolaChicago": "LUC", "Manhattan": "MAN", "Marist": "MRST", "Marquette": "MU",
+    "Maryland": "UMD", "McNeese": "MCN", "Memphis": "MEM", "MiamiFL": "MIA",
+    "MiamiOH": "M-OH", "Michigan": "MICH", "MichiganState": "MSU", "Minnesota": "MINN",
+    "MississippiState": "MSST", "Missouri": "MIZ", "MountStMarys": "MSM",
+    "MurrayState": "MUR", "NCState": "NCSU", "Nebraska": "NEB", "Nevada": "NEV",
+    "NewMexico": "UNM", "NewMexicoState": "NMSU", "NorthDakota": "UND",
+    "NorthFlorida": "UNF", "NorthTexas": "UNT", "Northeastern": "NU",
+    "NorthernColorado": "UNCO", "NorthernIowa": "UNI", "Northwestern": "NW",
+    "NotreDame": "ND", "OhioState": "OSU", "Oklahoma": "OU", "OklahomaState": "OKST",
+    "OleMiss": "MISS", "Omaha": "OMA", "Oregon": "ORE", "OregonState": "ORST",
+    "PennState": "PSU", "Pepperdine": "PEPP", "Presbyterian": "PRES",
+    "Princeton": "PRIN", "Providence": "PC", "Purdue": "PUR", "RhodeIsland": "URI",
+    "Rutgers": "RUTG", "SaintLouis": "SLU", "SaintMarys": "SMC", "SanFrancisco": "SF",
+    "SantaClara": "SCU", "SetonHall": "SHU", "SouthAlabama": "USA",
+    "SouthCarolina": "SC", "SouthDakota": "USD", "SouthDakotaState": "SDST",
+    "SouthernIllinois": "SIU", "SouthernMiss": "USM", "SouthernUtah": "SUU",
+    "StBonaventure": "SBU", "StJohns": "SJU", "Stanford": "STAN", "StonyBrook": "STBK",
+    "Syracuse": "CUSE", "Tennessee": "UT", "Texas": "TEX", "TexasAM": "TAMU",
+    "TexasAMCommerce": "ETAM", "TexasSouthern": "TXSO", "TexasState": "TXST",
+    "TexasTech": "TTU", "TheCitadel": "CIT", "Tulsa": "TLSA", "UCDavis": "UCD",
+    "UCIrvine": "UCI", "UCRiverside": "UCR", "UMass": "UMASS", "UNCGreensboro": "UNCG",
+    "UNCWilmington": "UNCW", "USCUpstate": "SCUP", "UTMartin": "UTM", "UtahState": "USU",
+    "Valparaiso": "VALPO", "Vanderbilt": "VU", "Villanova": "NOVA", "Virginia": "UVA",
+    "VirginiaTech": "VT", "WakeForest": "WAKE", "Washington": "UW",
+    "WashingtonState": "WSU", "WestGeorgia": "UWG", "WichitaState": "WICH",
+    "Wisconsin": "WIS", "WrightState": "WRST", "Wyoming": "WYO", "Xavier": "XAV",
+    "YoungstownState": "YSU",
+}
+
+
 def js_payload():
     """JSON for the page: {seasons: {year: {conf: [teams]}}, power, aliases, names, short, espn}."""
     seasons = {}
@@ -489,6 +539,7 @@ def js_payload():
         "aliases": ALIASES,
         "names": DISPLAY_NAMES,
         "short": SHORT_NAMES,
+        "abbr": ABBREVIATIONS,
         "espn": ESPN_IDS,
     }, separators=(",", ":"))
 
@@ -534,6 +585,10 @@ if __name__ == "__main__":
     if bad_short:
         print(f"SHORT_NAMES keys that aren't canonical D1 teams: {bad_short}")
     ok &= not bad_short
+    bad_abbr = sorted(set(ABBREVIATIONS) - known)
+    if bad_abbr:
+        print(f"ABBREVIATIONS keys that aren't canonical D1 teams: {bad_abbr}")
+    ok &= not bad_abbr
     no_espn = sorted({t for s in SEASONS.values() for t in s} - set(ESPN_IDS))
     if no_espn:
         print(f"NO ESPN ID (add to ESPN_IDS): {no_espn}")
