@@ -1289,16 +1289,16 @@ APP_MENU_HTML = (
     "<div class='app-menu-section'>Table</div>"
     + _menu_item("sortMenu", "Sort", flyout=True, value=True)
     + _menu_item("filter", "Filter", flyout=True, value=True)
-    + "<div class='app-menu-section'>Show</div>"
     + _menu_item("rankings", "Rankings", flyout=True, value=True)
     + _menu_item("expandDeltas", "Values", flyout=True, value=True)
     + _menu_item("toggleOutliers", "Outliers", check=True, hint="⇧O")
     + "<div class='app-menu-section'>Stats</div>"
-    + _menu_item("dotPlot", "Week")
-    + _menu_item("yearlyStats", "Team Stats")
-    + _menu_item("userRank", "UserRank")
-    + _menu_item("results", "Results")
-    + _menu_item("voters", "Voters", badge="beta", hint="⇧W")
+    + _menu_item("dotPlot", "Week", hint="⇧W")
+    + _menu_item("year", "Year", hint="⇧Y")
+    + _menu_item("yearlyStats", "Team Stats", hint="⇧T")
+    + _menu_item("userRank", "Ranking Tool", hint="⇧R")
+    + _menu_item("reports", "Reports", hint="⇧M")
+    + _menu_item("voters", "Voters", hint="⇧V")
     + "<div class='app-menu-sep'></div>"
     + _menu_item("palette", "Search…", hint="⌘K")
     + _menu_item("settings", "Settings…")
@@ -1784,6 +1784,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
   <div id="voter-history-box" class="window">
     <h2 id="voter-history-title" class="window-title"></h2>
     <table id="voter-history-table"></table>
+    <table id="year-team-stats"></table>
   </div>
 </div>
 

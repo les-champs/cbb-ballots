@@ -10,8 +10,6 @@ let _apDeltaDataCache = {};
 let _apCurrentYear = null;
 let _apCurrentWeekNum = null;
 let _hideVeteranTagsOverride = false;
-let _chordPending = null;
-let _chordTimer = null;
 
 const _loadedYears = new Set();
 const _loadingYears = {};
@@ -644,7 +642,7 @@ function pinRow(row, tbody) {
     applyTableSort(currentSort);
 }
 // ── Changes (deltas) ─────────────────────────────────────────────────────────
-// One label under each logo, chosen in the Values popover (#values-menu, Menu › Show › Values):
+// One label under each logo, chosen in the Values popover (#values-menu, Menu › Table › Values):
 //   off  — no labels, except rows opened one at a time by clicking a voter's name
 //   move — places moved since the comparison poll (deltaWeeksBack polls back); a team
 //          unranked in that poll counts as coming from #26
@@ -750,7 +748,7 @@ function deltaSinceOptions() {
     return opts;
 }
 
-// Values popover (Menu › Show › Values; markup in build_full_html(); see openMenuPopover()).
+// Values popover (Menu › Table › Values; markup in build_full_html(); see openMenuPopover()).
 // Mode items and the Compare With dropdown act in place and keep it open. Compare With
 // shows only in Movement (Off and vs Consensus have no lookback) and lists earlier polls of this season.
 function showChangesModal() {
@@ -797,7 +795,7 @@ function syncDeltaControls() {
     syncDeltasMenu();
 }
 
-// Underline Menu › Show › Values while a mode is on.
+// Underline Menu › Table › Values while a mode is on.
 function syncDeltasMenu(root = document) {
     root.querySelectorAll("[data-action='expandDeltas']").forEach(el => el.classList.toggle("active", deltaMode !== "off"));
     syncAppMenu();
@@ -1402,11 +1400,9 @@ function handlePickerAction(action) {
         case "heatmap":
             showHeatmapModal();
             break;
-        case "results": {
-            const isAp = _apCurrentYear !== null || ON_AP_PAGE;
-            showVoterHistory(isAp ? "AP Overall" : "Official Overall");
+        case "year":
+            showYearPage();
             break;
-        }
         case "voters":
             showSeasonStatsModal("voters");
             break;
@@ -1424,6 +1420,9 @@ function handlePickerAction(action) {
             break;
         case "toggleOutliers":
             toggleOutliers();
+            break;
+        case "reports":
+            showReportsModal();
             break;
         case "settings":
             showSettingsModal();
@@ -1971,7 +1970,7 @@ document.getElementById("voter-menu")?.addEventListener("keydown", e => {
     items[next].focus();
 });
 
-// ── Menu popovers (Table › Sort / Filter, Show › Rankings / Values) ───────
+// ── Menu popovers (Table › Sort / Filter / Rankings / Values) ───────
 // Built like the voter menu: no backdrop, so the table stays visible while toggles act in
 // place. openMenuPopover() places one under the Menu item that was clicked
 // (_popoverAnchorRect, recorded by the picker's mousedown handler before the menu closes),
@@ -2215,12 +2214,28 @@ function showVoterHistory(username) {
     bindTeamLogos();
 }
 
+// Menu › Year: the season's Overall row week by week (same grid as History), then the per-team
+// season table (buildSeasonTeamStatsHtml()) in #year-team-stats, shown only while chartType is "year".
+// Year navigation (Shift+↑/↓) re-renders it.
+function showYearPage() {
+    const isAp = _apCurrentYear !== null || ON_AP_PAGE;
+    showVoterHistory(isAp ? "AP Overall" : "Official Overall");
+    const activeTab = document.querySelector(".week-tab.active");
+    const isApMode = _apCurrentYear !== null;
+    const year = isApMode ? _apCurrentYear : activeTab?.dataset.year;
+    const yearTabs = (isApMode ? getSortedApTabs() : getSortedTabs()).filter(t => t.dataset.year === year).reverse();
+    const modal = document.getElementById("voter-history-modal");
+    document.getElementById("voter-history-title").textContent = `${year}${isApMode ? " AP" : ""} Year`;
+    document.getElementById("year-team-stats").innerHTML = yearTabs.length ? buildSeasonTeamStatsHtml(seasonBallotStats(yearTabs)) : "";
+    modal.dataset.chartType = "year";
+}
+
 document.getElementById("voter-history-modal").addEventListener("click", e => {
     if (e.target === e.currentTarget) e.currentTarget.classList.remove("open");
 });
 
 // ── Voter profile (voter menu › Profile) ─────────────────────────
-// One official voter's season: their ballots week by week (the Results grid), then the active
+// One official voter's season: their ballots week by week (the Menu › Year grid), then the active
 // week's ballot team by team next to the consensus / BPI / SOR. (The six measure strips, compass
 // and distance-by-week chart are no longer shown here; the helpers stay for the Voters tab.) The field-wide view (every profiled
 // voter at once) is the Year window's Voters tab (showVotersPage()). Numbers come from profiles-YEAR.json (profiles.py, written by every
@@ -2363,7 +2378,7 @@ const _pfDistFmt = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
 function renderVoterProfile(table, data, snaps, activeTab) {
     const esc = _pfEsc;
     const year = data.season;
-    // The voter's season ballots (same grid as Menu › Results), then the active week team by team.
+    // The voter's season ballots (same grid as Menu › Year), then the active week team by team.
     // The measure strips, compass and distance-by-week charts are hidden here (still on Year › Voters).
     let html = "";
     if (!data.voters.some(v => v.name.toLowerCase() === _profile.name.toLowerCase()))
@@ -2661,14 +2676,14 @@ function _pfRenderBreakdown(view, activeTab, snaps) {
     initRecordsLogos(host);
 }
 
-// ── Voters page (Year window › Voters, Shift+W; PIN-locked) ──────────────────
+// ── Voters page (Year window › Voters, Shift+V; PIN-locked) ──────────────────
 // The voter profile's measures for every profiled voter at once: the Compass (lean × distance, 2027+ only) and the
 // VP_PAIRS compasses (_vpPairSvg()) side by side, the field's distance from
 // consensus by week (median line + 25–75% / 10–90% bands, below the Compass), and a sortable table (profile measures + Favorite / Least Fav. from seasonVoterExtras()).
 // Clicking a dot (compasses) or a table row tags that voter on every chart (_votersPage.focus;
 // clicking again untags); a name button opens their profile on top
 // (#voter-history-modal sits above the Year window while chartType is "profile").
-// Userpoll 2025+ with profiles-YEAR.json; elsewhere Shift+W keeps the old table.
+// Userpoll 2025+ with profiles-YEAR.json; elsewhere Shift+V keeps the old table.
 const _votersPage = { ctx: null, token: 0, focus: null, sort: "dist", dir: "asc" };
 
 async function showVotersPage(year, weekBallots, voterWeeksVoted, totalWeeks) {
@@ -4261,7 +4276,7 @@ function rebuildWeekPicker() {
     }
 }
 
-// ── Rankings rows (Menu › Show › Rankings) ─────────────────────────────
+// ── Rankings rows (Menu › Table › Rankings) ─────────────────────────────
 // Ranking rows the viewer picks to show at the top of the Official and
 // Provisional tables, above pinned voters, in RANKING_ROWS order. They have no
 // .voter-row class so voter scans (stats, sorting, caches) ignore them.
@@ -4289,7 +4304,7 @@ try {
     localStorage.removeItem("showOverallRow");
 } catch (e) {}
 
-// Rankings popover (Menu › Show › Rankings; markup in build_full_html(); see
+// Rankings popover (Menu › Table › Rankings; markup in build_full_html(); see
 // openMenuPopover()). Each item toggles one row in place and keeps the popover open.
 function showRankingsModal() {
     syncRankingsMenu();
@@ -7242,6 +7257,36 @@ function showSeasonStatsModal(mode = "records") {
         return;
     }
 
+    const s = seasonBallotStats(yearTabs);
+    const { weekBallots, voterWeeksVoted, minWeeksVoted, totalWeeks } = s;
+    const esc = str => String(str).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    const modal = document.getElementById("season-stats-modal");
+    const title = document.getElementById("season-stats-title");
+    const table = document.getElementById("season-stats-table");
+
+    title.innerHTML = seasonModalTitleHtml(currentYear, isApMode, mode);
+    if (mode === "voters" && !isApMode && profileSeasonAvailable(currentYear)) {
+        table.classList.remove("season-voters", "season-records", "season-mmp12");
+        showVotersPage(currentYear, weekBallots, voterWeeksVoted, totalWeeks);
+        return;
+    }
+    table.classList.toggle("season-voters", mode === "voters");
+    table.classList.remove("season-records", "season-mmp12", "season-vp");
+
+    if (mode === "voters") {
+        table.innerHTML = buildSeasonVotersTableHtml(weekBallots, voterWeeksVoted, minWeeksVoted, totalWeeks, esc);
+        modal.classList.add("open");
+        return;
+    }
+
+    table.innerHTML = buildSeasonTeamStatsHtml(s);
+    modal.classList.add("open");
+}
+
+// One season's official ballots, read from the DOM (yearTabs = that season's tabs, oldest first):
+// per-team totals for the team stats table plus the per-week ballots the Voters page uses.
+function seasonBallotStats(yearTabs) {
     const totalWeeks = yearTabs.length;
 
     // Accumulate per-team stats from official ballot sections only
@@ -7376,6 +7421,13 @@ function showSeasonStatsModal(mode = "records") {
         if (q.worst && q.worst.d < 0) teamHater[team] = finish(q.worst, false);
         else if ((all = all || pick(false)).worst && all.worst.d < 0) teamHater[team] = finish(all.worst, true);
     });
+    return { allTeams, teamTotalPts, teamRankSum, teamVoterWeeks, totalVoterWeekSlots, teamWeeksRanked, teamBestConsensusRank, teamSupporter, teamHater, weekBallots, voterWeeksVoted, minWeeksVoted, totalWeeks };
+}
+
+// Per-team season table (Menu › Year, below the Overall grid; also the hidden Year window Stats tab).
+function buildSeasonTeamStatsHtml(s) {
+    const { allTeams, teamTotalPts, teamRankSum, teamVoterWeeks, totalVoterWeekSlots, teamWeeksRanked,
+        teamBestConsensusRank, teamSupporter, teamHater, totalWeeks } = s;
     const esc = str => String(str).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const FAN_TIE_MAX = 5; // more tied voters than this → "Too Many"
     const fmtFan = f => {
@@ -7390,25 +7442,6 @@ function showSeasonStatsModal(mode = "records") {
         const title = tips.length ? ` title="${tips.join("&#10;&#10;")}"` : "";
         return `<span class="${cls}"${title}>${label}</span> ${dev}`;
     };
-
-    const modal = document.getElementById("season-stats-modal");
-    const title = document.getElementById("season-stats-title");
-    const table = document.getElementById("season-stats-table");
-
-    title.innerHTML = seasonModalTitleHtml(currentYear, isApMode, mode);
-    if (mode === "voters" && !isApMode && profileSeasonAvailable(currentYear)) {
-        table.classList.remove("season-voters", "season-records", "season-mmp12");
-        showVotersPage(currentYear, weekBallots, voterWeeksVoted, totalWeeks);
-        return;
-    }
-    table.classList.toggle("season-voters", mode === "voters");
-    table.classList.remove("season-records", "season-mmp12", "season-vp");
-
-    if (mode === "voters") {
-        table.innerHTML = buildSeasonVotersTableHtml(weekBallots, voterWeeksVoted, minWeeksVoted, totalWeeks, esc);
-        modal.classList.add("open");
-        return;
-    }
 
     let html = `<colgroup>
         <col style="width:24px">
@@ -7448,12 +7481,11 @@ function showSeasonStatsModal(mode = "records") {
     });
 
     html += `</tbody>`;
-    table.innerHTML = html;
-    modal.classList.add("open");
+    return html;
 }
 
 // Year window title: "YEAR Season — Records", tab styled like the Week window's Stats / Conference.
-// Voters is its own page in the same window (Menu › Stats › Voters (beta), Shift+W): plain
+// Voters is its own page in the same window (Menu › Stats › Voters, Shift+V): plain
 // "YEAR Voters" title, no tabs, so it never links to or from Records.
 function seasonModalTitleHtml(currentYear, isApMode, mode) {
     if (mode === "voters") return `${currentYear}${isApMode ? " AP" : ""} Voters`;
@@ -10149,7 +10181,7 @@ function buildMmP12TableHtml(season, weekId, prevWeekId, showAp, data, error) {
     return `${head}<tbody>${body || `<tr><td colspan="${COLS}" class="records-msg">No Mid-Major or Pac-12 team received votes this week or the previous poll.</td></tr>`}</tbody>`;
 }
 
-// Reports menu (Shift+R): a list of report launchers. Add a handler to
+// Reports menu (Shift+M): a list of report launchers. Add a handler to
 // REPORT_ACTIONS keyed by the item's data-report (markup in build_full_html()).
 const REPORT_ACTIONS = {
     "mm-p12": showMmP12Report,
@@ -10362,13 +10394,13 @@ document.body.classList.toggle("weighted-consensus", _weightedConsensus);
 document.getElementById("week-arrow-prev").addEventListener("click", () => navigateWeek(-1));
 document.getElementById("week-arrow-next").addEventListener("click", () => navigateWeek(1));
 
-// ── PIN lock for the "Locked" keybinds (Shift+D/X/R/T/Y/G/U/W/H/K/P/?) and the Year
+// ── PIN lock for the "Locked" keybinds (Shift+D/X/U/H/K/P/S/?) and the Year
 // window's Voters tab ──────────────────────────────────────────────────────────
 // Client-side only — a deterrent, not real security. An unlock lasts for the rest of the
 // viewer's local calendar day (localStorage `keybindsUnlockedDate`), checked each time a
 // locked action runs, so a tab left open past midnight locks again. The PIN prompt opens
 // only from Settings › Dev; locked actions do nothing (no prompt) until then.
-const LOCKED_KEYS = new Set(["D", "X", "T", "Y", "G", "U", "H", "K", "P", "S", "?"]);
+const LOCKED_KEYS = new Set(["D", "X", "U", "H", "K", "P", "S", "?"]);
 // Only a salted PBKDF2-SHA256 hash of the PIN ships in the page, never the PIN itself.
 // To change the PIN: python3 -c "import hashlib;print(hashlib.pbkdf2_hmac('sha256',b'NEWPIN',bytes.fromhex('<salt>'),300000).hex())"
 const PIN_SALT = "3257a8d4b7c69c8ae5b2dd12961baa35";
@@ -10456,8 +10488,7 @@ document.addEventListener("keydown", e => {
         return;
     }
     if (e.key !== "Escape" && keyOwnedByField(document.activeElement)) return;
-    const _isVetChord = _chordPending === "v" && (e.key === "x" || e.key === "X");
-    if (e.shiftKey && !isKeybindsUnlocked() && !_isVetChord && LOCKED_KEYS.has(e.key.length === 1 ? e.key.toUpperCase() : e.key)) {
+    if (e.shiftKey && !isKeybindsUnlocked() && LOCKED_KEYS.has(e.key.length === 1 ? e.key.toUpperCase() : e.key)) {
         e.preventDefault();
         return;  // locked: no prompt here — unlock via Settings › Dev
     }
@@ -10476,18 +10507,9 @@ document.addEventListener("keydown", e => {
         closeVoterMenu();
         closeAppMenu();
     }
-    // Chord: Shift+V then X → toggle veteran tags
-    if (e.shiftKey && (e.key === "V" || e.key === "v")) {
+    // Shift+N → toggle veteran tags
+    if (e.shiftKey && (e.key === "N" || e.key === "n")) {
         e.preventDefault();
-        clearTimeout(_chordTimer);
-        _chordPending = "v";
-        _chordTimer = setTimeout(() => { _chordPending = null; }, 2000);
-        return;
-    }
-    if ((e.key === "x" || e.key === "X") && _chordPending === "v") {
-        e.preventDefault();
-        _chordPending = null;
-        clearTimeout(_chordTimer);
         _hideVeteranTagsOverride = !_hideVeteranTagsOverride;
         const isAlpha = currentSort === "alphabetic" || currentSort === "zetabetique";
         document.body.classList.toggle("hide-veteran-tags", !isAlpha || _hideVeteranTagsOverride);
@@ -10531,9 +10553,34 @@ document.addEventListener("keydown", e => {
         return;
     }
 
+    // Menu › Stats: Week / Year / Team Stats / Ranking Tool / Voters (same as the menu items)
+    if (e.key === "W" || e.key === "w") {
+        e.preventDefault();
+        handlePickerAction("dotPlot");
+        return;
+    }
+
+    if (e.key === "Y" || e.key === "y") {
+        e.preventDefault();
+        handlePickerAction("year");
+        return;
+    }
+
     if (e.key === "T" || e.key === "t") {
         e.preventDefault();
-        showTenureModal();
+        handlePickerAction("yearlyStats");
+        return;
+    }
+
+    if (e.key === "R" || e.key === "r") {
+        e.preventDefault();
+        if (pickerAvailable(_apCurrentYear !== null ? _apCurrentYear : currentYear)) handlePickerAction("userRank");
+        return;
+    }
+
+    if (e.key === "V" || e.key === "v") {
+        e.preventDefault();
+        handlePickerAction("voters");
         return;
     }
 
@@ -10543,7 +10590,7 @@ document.addEventListener("keydown", e => {
         return;
     }
 
-    if (e.key === "R" || e.key === "r") {
+    if (e.key === "M" || e.key === "m") {
         e.preventDefault();
         const reports = document.getElementById("reports-modal");
         if (reports.classList.contains("open")) reports.classList.remove("open");
@@ -10551,38 +10598,9 @@ document.addEventListener("keydown", e => {
         return;
     }
 
-    if (e.key === "Y" || e.key === "y") {
-        e.preventDefault();
-        if (_apCurrentYear !== null) {
-            showWeekHighLowChart(`week-ap-${_apCurrentYear}-${_apCurrentWeekNum}`, "stats");
-        } else {
-            const activeTab = document.querySelector(".week-tab.active");
-            if (activeTab) showWeekHighLowChart(activeTab.dataset.week, "stats");
-        }
-        return;
-    }
-
-    if (e.key === "G" || e.key === "g") {
-        e.preventDefault();
-        if (_apCurrentYear !== null) {
-            showWeekHighLowChart(`week-ap-${_apCurrentYear}-${_apCurrentWeekNum}`, _weekChartKind);
-        } else {
-            const activeTab = document.querySelector(".week-tab.active");
-            if (activeTab) showWeekHighLowChart(activeTab.dataset.week, _weekChartKind);
-        }
-        return;
-    }
-
     if (e.key === "U" || e.key === "u") {
         e.preventDefault();
-        showSeasonStatsModal();
-        return;
-    }
-
-    // Voters page (same as Menu › Stats › Voters (beta))
-    if (e.key === "W" || e.key === "w") {
-        e.preventDefault();
-        showSeasonStatsModal("voters");
+        showTenureModal();
         return;
     }
 
@@ -10680,6 +10698,7 @@ document.addEventListener("keydown", e => {
                     const vhm2 = document.getElementById("voter-history-modal");
                     if (vhm2.classList.contains("open") && vhm2.dataset.chartType === "highlow")
                         showWeekHighLowChart(apWeekId, vhm2.dataset.chartMode || "highlow");
+                    if (vhm2.classList.contains("open") && vhm2.dataset.chartType === "year") showYearPage();
                 }
             }).catch(() => {});
         } else {
@@ -10702,6 +10721,7 @@ document.addEventListener("keydown", e => {
                         showBallotTimesChart();
                     if (vhm2.classList.contains("open") && vhm2.dataset.chartType === "profile")
                         showVoterProfile();
+                    if (vhm2.classList.contains("open") && vhm2.dataset.chartType === "year") showYearPage();
                     backgroundLoad();
                 }
             }).catch(() => {});
@@ -10829,30 +10849,27 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 const COMMAND_GROUPS = ["Views", "Table", "Show", "Navigate", "Settings"];
 const LEGEND_SECTIONS = ["Navigation", "Views", "Sorting"];
 // Legend row order (ids of COMMANDS entries that have a `legend`)
-const LEGEND_ORDER = ["nextWeek", "nextYear", "outliers", "overallRow", "valuesCycle", "valuesBack", "reports", "voters",
-    "share", "sortAlpha", "sortCons", "data", "ap", "tenure", "weekTable", "weekChart", "season", "heatmap",
+const LEGEND_ORDER = ["nextWeek", "nextYear", "week", "year", "records", "userrank", "voters", "outliers", "overallRow",
+    "valuesCycle", "valuesBack", "reports", "share", "sortAlpha", "sortCons", "data", "ap", "tenure", "heatmap",
     "conferences", "times", "png", "legend"];
-const _activeWeekId = () => _apCurrentYear !== null
-    ? `week-ap-${_apCurrentYear}-${_apCurrentWeekNum}`
-    : document.querySelector(".week-tab.active")?.dataset.week;
 // Year navigation lives in the keydown handler; run it from there so both stay identical
 const _pressShift = key => document.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey: true, bubbles: true, cancelable: true }));
 const _bodyHas = c => document.body.classList.contains(c);
 
 const COMMANDS = [
     // Views
-    { id: "week", label: "Week stats", group: "Views", aliases: "chart dots range spread outlook",
-      run: () => handlePickerAction("dotPlot") },
-    { id: "records", label: "Team Stats", group: "Views", aliases: "records season standings",
-      run: () => handlePickerAction("yearlyStats") },
-    { id: "userrank", label: "UserRank", group: "Views", aliases: "picker tool draft ballot builder",
-      when: () => pickerAvailable(_apCurrentYear !== null ? _apCurrentYear : document.querySelector(".week-tab.active")?.dataset.year),
+    { id: "week", label: "Week stats", group: "Views", keys: "Shift+W", aliases: "chart dots range spread outlook table",
+      legend: { section: "Views", label: "Week" }, run: () => handlePickerAction("dotPlot") },
+    { id: "records", label: "Team Stats", group: "Views", keys: "Shift+T", aliases: "records season standings statistics",
+      legend: { section: "Views" }, run: () => handlePickerAction("yearlyStats") },
+    { id: "userrank", label: "Ranking Tool", group: "Views", keys: "Shift+R", aliases: "userrank picker draft ballot builder",
+      legend: { section: "Views" }, when: () => pickerAvailable(_apCurrentYear !== null ? _apCurrentYear : document.querySelector(".week-tab.active")?.dataset.year),
       run: () => handlePickerAction("userRank") },
-    { id: "results", label: "Results", group: "Views", aliases: "history overall poll",
-      run: () => handlePickerAction("results") },
-    { id: "voters", label: "Voters", group: "Views", keys: "Shift+W", aliases: "beta leaderboard",
-      legend: { section: "Views", label: "Voters (beta)" }, run: () => handlePickerAction("voters") },
-    { id: "reports", label: "Reports", group: "Views", keys: "Shift+R",
+    { id: "year", label: "Year", group: "Views", keys: "Shift+Y", aliases: "results season history overall poll team stats supporter hater",
+      legend: { section: "Views" }, run: () => handlePickerAction("year") },
+    { id: "voters", label: "Voters", group: "Views", keys: "Shift+V", aliases: "leaderboard",
+      legend: { section: "Views" }, run: () => handlePickerAction("voters") },
+    { id: "reports", label: "Reports", group: "Views", keys: "Shift+M",
       legend: { section: "Views", label: "Reports Menu" }, run: () => showReportsModal() },
     { id: "share", label: "Share ballot", group: "Views", keys: "Shift+I", aliases: "image instagram",
       legend: { section: "Views" }, run: () => showShareImage() },
@@ -10861,14 +10878,8 @@ const COMMANDS = [
       legend: { section: "Views" }, run: () => showAggregateSection() },
     { id: "ap", label: "Toggle AP Ballots", group: "Views", keys: "Shift+X", locked: true, aliases: "associated press",
       legend: { section: "Views" }, run: () => (_apCurrentYear !== null ? exitApBallots() : switchToApBallots()) },
-    { id: "tenure", label: "Tenure leaderboard", group: "Views", keys: "Shift+T", locked: true,
+    { id: "tenure", label: "Tenure leaderboard", group: "Views", keys: "Shift+U", locked: true,
       legend: { section: "Views" }, run: () => showTenureModal() },
-    { id: "weekTable", label: "Week stats table", group: "Views", keys: "Shift+Y", locked: true,
-      legend: { section: "Views" }, run: () => { const w = _activeWeekId(); if (w) showWeekHighLowChart(w, "stats"); } },
-    { id: "weekChart", label: "Week stats with chart", group: "Views", keys: "Shift+G", locked: true,
-      legend: { section: "Views" }, run: () => { const w = _activeWeekId(); if (w) showWeekHighLowChart(w, _weekChartKind); } },
-    { id: "season", label: "Season statistics", group: "Views", keys: "Shift+U", locked: true,
-      legend: { section: "Views" }, run: () => showSeasonStatsModal() },
     { id: "heatmap", label: "Season rank heatmap", group: "Views", keys: "Shift+H", locked: true,
       legend: { section: "Views" }, run: () => showHeatmapModal() },
     { id: "conferences", label: "Conference table", group: "Views", keys: "Shift+K", locked: true,
