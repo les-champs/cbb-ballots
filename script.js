@@ -3730,7 +3730,14 @@ function weekGameChipHtml(g) {
 
 // Opens the Stats › Week window. mode: "stats" (storylines + table) or "conf". The old chart
 // keys ("highlow" / "dots" / "outlook") open Stats.
+// The Stats tab is drawn once, after its games and records have loaded (loadWeekGames()), so
+// nothing shifts in after it appears: a first open shows "Loading…" until then, and week
+// navigation keeps the previous week on screen, dimmed (.ws-pending), until the new one is
+// ready. _weekStatsToken drops a load that a newer call (another week, the Conferences tab)
+// replaced; the window being closed or showing another chart drops it too.
+let _weekStatsToken = 0;
 function showWeekHighLowChart(weekId, mode = "stats") {
+    const token = ++_weekStatsToken;
     if (mode !== "conf") mode = "stats";
     // Conference tab: charts + per-conference stats table (2025+)
     if (mode === "conf") {
@@ -3749,40 +3756,73 @@ function showWeekHighLowChart(weekId, mode = "stats") {
     }
     const data = weekBallotData(weekId);
     if (!data) return;
-    const { modal, table } = renderWeekChartTitle(weekId, "stats");
-    table.classList.remove("week-stats-table");
-    table.style.cssText = "display:block; white-space:normal; width:100%;";
-    table.innerHTML = "";
+    const modal = document.getElementById("voter-history-modal");
+    const host = document.getElementById("voter-history-table");
+    if (modal.classList.contains("open") && modal.dataset.chartType === "highlow") {
+        host.querySelectorAll(":scope > *").forEach(el => el.classList.add("ws-pending"));
+    } else {
+        const { table } = renderWeekChartTitle(weekId, "stats");
+        table.classList.remove("week-stats-table");
+        table.style.cssText = "display:block; white-space:normal; width:100%;";
+        table.innerHTML = `<div class="ws-loading">Loading…</div>`;
+        modal.dataset.chartType = "highlow";
+        modal.dataset.chartMode = "stats";
+        modal.classList.add("open");
+    }
 
-    const statsTable = document.createElement("table");
-    statsTable.className = "week-stats-table";
-    statsTable.classList.toggle("ws-ghost-off", !_weekGhost);
-    statsTable.innerHTML = buildWeekStatsTableHtml(weekId, data);
-    statsTable._data = data;
-    initRecordsLogos(statsTable);
-    statsTable._results = fillWeekResults(statsTable, weekId);
-    fillWeekRecords(statsTable, weekId);
-    if (_weekRvOpen) setWeekRvOpen(statsTable, true);
-    statsTable.addEventListener("click", e => {
-        if (e.target.closest(".ws-rv-toggle")) { setWeekRvOpen(statsTable, !statsTable.classList.contains("ws-rv-open")); return; }
-        // Game chips highlight the opponent, not the row's team.
-        const opp = e.target.closest(".ws-opp[data-team]");
-        if (opp) { toggleTeamHighlight(opp.dataset.team); return; }
-        if (e.target.closest(".ws-detail-row")) return;
-        const row = e.target.closest("tr[data-team]");
-        if (!row) return;
-        if (e.target.closest(".ws-logo-cell")) toggleTeamHighlight(row.dataset.team);
-        else toggleWeekTeamDetail(row);
-    });
+    const draw = res => {
+        if (token !== _weekStatsToken || !modal.classList.contains("open") || modal.dataset.chartType !== "highlow") return null;
+        const { table } = renderWeekChartTitle(weekId, "stats");
+        table.classList.remove("week-stats-table");
+        table.style.cssText = "display:block; white-space:normal; width:100%;";
 
-    const stories = buildWeekStorylines(data, statsTable);
-    table.append(stories, statsTable);
-    statsTable.querySelectorAll("tr[data-team]").forEach(tr => {
-        if (_weekStatsExpanded.has(tr.dataset.team)) toggleWeekTeamDetail(tr, true);
+        const statsTable = document.createElement("table");
+        statsTable.className = "week-stats-table";
+        statsTable.classList.toggle("ws-ghost-off", !_weekGhost);
+        statsTable.innerHTML = buildWeekStatsTableHtml(weekId, data);
+        statsTable._data = data;
+        statsTable.addEventListener("click", e => {
+            if (e.target.closest(".ws-rv-toggle")) { setWeekRvOpen(statsTable, !statsTable.classList.contains("ws-rv-open")); return; }
+            // Game chips highlight the opponent, not the row's team.
+            const opp = e.target.closest(".ws-opp[data-team]");
+            if (opp) { toggleTeamHighlight(opp.dataset.team); return; }
+            if (e.target.closest(".ws-detail-row")) return;
+            const row = e.target.closest("tr[data-team]");
+            if (!row) return;
+            if (e.target.closest(".ws-logo-cell")) toggleTeamHighlight(row.dataset.team);
+            else toggleWeekTeamDetail(row);
+        });
+        if (_weekRvOpen) setWeekRvOpen(statsTable, true);
+
+        const stories = buildWeekStorylines(data, statsTable, res.byTeam);
+        table.innerHTML = "";
+        table.append(stories, statsTable);
+        // Records first: the Games column's width (how many chips fit) depends on Team's.
+        fillWeekRecords(statsTable, res);
+        fillWeekResults(statsTable, res);
+        initRecordsLogos(statsTable);
+        statsTable.querySelectorAll("tr[data-team]").forEach(tr => {
+            if (_weekStatsExpanded.has(tr.dataset.team)) toggleWeekTeamDetail(tr, true);
+        });
+        modal.dataset.chartType = "highlow";
+        modal.dataset.chartMode = "stats";
+        // Data that arrives after the WEEK_LOAD_TIMEOUT_MS fallback draw
+        return late => {
+            if (!statsTable.isConnected) return;
+            fillWeekRecords(statsTable, late);
+            fillWeekResults(statsTable, late);
+            initRecordsLogos(statsTable);
+            stories.update?.(late.byTeam);
+        };
+    };
+    const games = loadWeekGames(weekId, data);
+    const timeout = new Promise(resolve => setTimeout(resolve, WEEK_LOAD_TIMEOUT_MS, null));
+    Promise.race([games, timeout]).then(res => {
+        if (res) { draw(res); return; }
+        // ESPN is slow: show the table now, games and records fill in when they arrive
+        const fill = draw({ win: pollResultsWindow(weekId), pending: true });
+        if (fill) games.then(fill);
     });
-    modal.dataset.chartType = "highlow";
-    modal.dataset.chartMode = "stats";
-    modal.classList.add("open");
 }
 
 // Detail row "Last week" overlay (dashed outline of the previous poll's ballots for the team,
@@ -3917,167 +3957,236 @@ function toggleWeekTeamDetail(tr, forceOpen = false) {
     return row;
 }
 
-// Storylines above the Stats table: one headline (a big number, left) plus a grid of
-// auto-picked facts about the week, each a card that opens its team's detail row. Cards appear
-// only when they apply; the loss cards wait for the Games data (fillWeekResults()).
-// Headline: the #1 race when it's close, else the biggest riser, else the #1 votes.
-function buildWeekStorylines(data, statsTable) {
+// Storylines above the Stats table, in three parts:
+//  - a poll bar (.ws-pollbar): the #1 team and its first-place votes, and logos of the teams
+//    entering (In) and leaving (Out) the top 25;
+//  - up to two headline cards (.ws-lead) on the left, the same height: the highest-priority
+//    team stories, each a big rank move, logo, name and one line saying why;
+//  - a ranked list on the right (.ws-wire), one tagged line per story in priority order, the
+//    first WEEK_WIRE_ROWS only.
+// A team story joins a team's rank move with the games that explain it (losses for a drop,
+// ranked wins for a rise) and any upset loss, so one team is one line. byTeam = the poll
+// window's games by ESPN id (loadWeekGames()), or null; wrap.update(byTeam) rebuilds the strip
+// when they arrive after the window was drawn. Clicking a card, line or logo opens the
+// team's detail row.
+const WEEK_WIRE_ROWS = 7;
+function buildWeekStorylines(data, statsTable, byTeam = null) {
     const wrap = document.createElement("div");
     wrap.className = "ws-stories";
-    const grid = document.createElement("div");
-    grid.className = "ws-stories-grid";
-    wrap.appendChild(grid);
     const esc = _wsEsc;
     const S = data.stats;
     const name = t => esc(shortTeamName(t));
-    const card = (label, team, html) => {
-        const el = document.createElement(team ? "button" : "div");
-        el.className = "ws-story";
-        if (team) { el.type = "button"; el.dataset.team = team; }
-        const logo = team ? `<img class="logo-sm records-logo ws-story-logo" data-team="${esc(team)}" alt="">` : "";
-        el.innerHTML = `<span class="ws-story-label">${label}</span><span class="ws-story-body">${logo}<span class="ws-story-text">${html}</span></span>`;
-        grid.appendChild(el);
-        initRecordsLogos(el);
-    };
-    const lead = (label, team, num, numClass, text, sub) => {
-        const el = document.createElement("button");
-        el.type = "button";
-        el.className = "ws-story ws-lead";
-        el.dataset.team = team;
-        el.innerHTML = `<span class="ws-story-label">${label}</span>`
-            + `<span class="ws-lead-row"><span class="ws-lead-num ${numClass}">${num}</span>`
-            + `<img class="records-logo ws-lead-logo" data-team="${esc(team)}" alt=""></span>`
-            + `<span class="ws-lead-text">${text}</span>`
-            + (sub ? `<span class="ws-lead-sub">${sub}</span>` : "");
-        wrap.insertBefore(el, grid);
-        initRecordsLogos(el);
-    };
     const currRank = t => Math.min(26, S[t]?.rank || 26);
+    const prevRankOf = t => Math.min(26, data.prevRank[t] || 26);
+    const rankText = r => (r > 25 ? "NR" : `#${r}`);
+    const up = n => `<span class="ws-up">▲${n}</span>`;
+    const down = n => `<span class="ws-down">▼${n}</span>`;
+    const pts = n => `${n} pt${n === 1 ? "" : "s"}`;
+    const andList = xs => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+    const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const logoImg = (t, cls) => `<img class="records-logo ${cls}" data-team="${esc(t)}" alt="">`;
+    const prevTop = data.hasPrev ? Object.keys(data.prevRank).find(k => data.prevRank[k] === 1) : null;
+    const newTop = prevTop && prevTop !== data.order[0] ? data.order[0] : null;
+    const firstOut = data.receivingVotes[0];
+    const firstOutGap = firstOut && data.top25.length === 25 ? S[data.top25[24]].pts - S[firstOut].pts : null;
 
-    // Biggest riser / faller vs the previous poll (unranked = #26, like the Δ column)
-    let dropTeam = null, up = null, down = null;
-    if (data.hasPrev) {
-        const teams = new Set([...data.top25, ...Object.keys(data.prevRank).filter(t => data.prevRank[t] <= 25)]);
-        const moves = [...teams].map(t => ({ t, curr: currRank(t), prev: Math.min(26, data.prevRank[t] || 26) }))
-            .filter(m => m.curr <= 25 || m.prev <= 25)
-            .map(m => Object.assign(m, { d: m.prev - m.curr }));
-        up = moves.filter(m => m.d > 0).sort((a, b) => b.d - a.d || a.curr - b.curr)[0] || null;
-        down = moves.filter(m => m.d < 0).sort((a, b) => a.d - b.d || a.prev - b.prev)[0] || null;
-    }
-
-    // Headline
-    const firsts = data.order.filter(t => S[t].firsts).sort((a, b) => S[b].firsts - S[a].firsts);
-    const fv = t => S[t].firsts;
-    const closeRace = firsts.length > 1 && fv(firsts[0]) - fv(firsts[1]) <= Math.max(3, Math.round(data.total * 0.1));
-    const leadKind = closeRace ? "firsts" : up ? "riser" : firsts.length ? "firsts" : null;
-    if (leadKind === "riser") {
-        const s = S[up.t];
-        lead("Biggest riser", up.t, `+${up.d}`, "ws-pos",
-            `<b>${name(up.t)}</b> ${up.prev > 25 ? "NR" : `#${up.prev}`} → #${up.curr}`,
-            `On ${s.count} of ${data.total} ballots · ${s.pts.toLocaleString()} pts`);
-    } else if (leadKind === "firsts") {
-        const t = firsts[0];
-        const others = firsts.slice(1, 4).map(o => `${name(o)} ${fv(o)}`);
-        if (firsts.length > 4) others.push(`+${firsts.length - 4}`);
-        lead("#1 votes", t, `${fv(t)}<span class="ws-lead-of">/${data.total}</span>`, "",
-            closeRace ? `<b>${name(t)}</b> leads <b>${name(firsts[1])}</b> ${fv(t)}–${fv(firsts[1])}`
-                : firsts.length === 1 ? `<b>${name(t)}</b> unanimous` : `<b>${name(t)}</b> stays #1`,
-            closeRace ? (firsts.length > 2 ? `Also ${firsts.slice(2, 4).map(o => `${name(o)} ${fv(o)}`).join(" · ")}${firsts.length > 4 ? ` · +${firsts.length - 4}` : ""}` : "")
-                : others.join(" · "));
-    } else {
-        wrap.classList.add("ws-no-lead");
-    }
-
-    if (data.hasPrev) {
-        if (up && leadKind !== "riser") card("Biggest riser", up.t, up.prev > 25
-            ? `<b>${name(up.t)}</b> enters at #${up.curr}`
-            : `<b>${name(up.t)}</b> <span class="delta-up">${up.d}</span> to #${up.curr}`);
-        dropTeam = down?.t || null;
-        if (down) card("Biggest drop", down.t, down.curr > 25
-            ? `<b>${name(down.t)}</b> falls out from #${down.prev}`
-            : `<b>${name(down.t)}</b> <span class="delta-down">${-down.d}</span> to #${down.curr}`);
-    }
-
-    // #1 votes (unless it's the headline)
-    if (leadKind === "firsts") {
-        // shown as the headline
-    } else if (firsts.length === 1) {
-        card("#1 votes", firsts[0], `<b>${name(firsts[0])}</b> unanimous (${S[firsts[0]].firsts})`);
-    } else if (firsts.length > 1) {
-        const shown = firsts.slice(0, 3).map((t, i) => `${i ? name(t) : `<b>${name(t)}</b>`} ${S[t].firsts}`);
-        if (firsts.length > 3) shown.push(`+${firsts.length - 3}`);
-        card("#1 votes", firsts[0], shown.join(" · "));
-    }
-
-    // Most divided: largest spread among teams on 85%+ of ballots
-    const divided = data.top25.filter(t => S[t].sd != null).sort((a, b) => S[b].sd - S[a].sd)[0];
-    if (divided) {
-        const s = S[divided];
-        card("Most divided", divided,
-            `<b>${name(divided)}</b> #${s.rank}, middle 80% ${_wsRangeText(s.hi, s.lo)}`);
-    }
-
-    // Hottest take: the official placement furthest from consensus that outlierKind() flags
-    let take = null;
-    const consider = (voter, team, r) => {
-        const s = S[team];
-        const c = currRank(team);
-        if (!outlierKind(r, c, { avg: s.avgAll, sd: s.sdAll })) return;
-        const gap = Math.abs(c - r);
-        if (!take || gap > take.gap) take = { voter, team, r, c, gap };
+    // Poll bar: #1 and its first-place votes (plus the runner-up's when it has 10%+), In / Out logos
+    const pollBar = () => {
+        const bar = document.createElement("div");
+        bar.className = "ws-pollbar";
+        const top = data.order[0];
+        const fv = t => S[t]?.firsts || 0;
+        const rival = data.order.slice(1).filter(fv).sort((a, b) => fv(b) - fv(a))[0];
+        const votes = fv(top) === data.total ? `unanimous (${data.total} first-place votes)`
+            : `${fv(top)} of ${data.total} first-place votes`
+              + (rival && fv(rival) >= Math.max(3, Math.round(data.total * 0.1)) ? ` · ${name(rival)} ${fv(rival)}` : "");
+        let html = `<button type="button" class="ws-pb-top ws-open" data-team="${esc(top)}">${logoImg(top, "ws-pb-logo")}`
+            + `<span><b>${name(top)}</b> ${newTop ? `new #1 over ${name(prevTop)}` : "#1"} · ${votes}</span></button>`
+            + `<span class="ws-pb-fill"></span>`;
+        if (data.hasPrev) {
+            const ins = data.top25.filter(t => !(data.prevRank[t] <= 25));
+            const outs = Object.keys(data.prevRank).filter(t => data.prevRank[t] <= 25 && currRank(t) > 25)
+                .sort((a, b) => data.prevRank[a] - data.prevRank[b]);
+            const logos = ts => ts.map(t => `<button type="button" class="ws-pb-team ws-open" data-team="${esc(t)}" title="${name(t)}">${logoImg(t, "ws-pb-logo")}</button>`).join("");
+            if (ins.length) html += `<span class="ws-pb-io"><span class="ws-pb-tag ws-pos">In</span>${logos(ins)}</span>`;
+            if (outs.length) html += `<span class="ws-pb-io"><span class="ws-pb-tag ws-neg">Out</span>${logos(outs)}</span>`;
+        }
+        bar.innerHTML = html;
+        return bar;
     };
-    data.ballots.forEach(({ voter, teams }) => {
-        teams.forEach((t, i) => consider(voter, t, i + 1));
-        const on = new Set(teams);
-        data.top25.forEach(t => { if (!on.has(t)) consider(voter, t, 26); });
-    });
-    if (take) {
-        const who = `<span class="ws-story-voter">${esc(take.voter)}</span>`;
-        card("Hottest take", take.team, take.r > 25
-            ? `${who} leaves off ${_wsRankText(take.c)} <b>${name(take.team)}</b>`
-            : `${who} has <b>${name(take.team)}</b> #${take.r} (consensus ${_wsRankText(take.c)})`);
-    }
 
-    // Teams on every ballot
-    const everyBallot = data.top25.filter(t => S[t].count === data.total).length;
-    if (everyBallot) card("On every ballot", null, `<b>${everyBallot}</b> team${everyBallot === 1 ? "" : "s"}`);
+    // story = { tag, tone ("pos" | "neg" | ""), team, html (list line), pri,
+    //           lead?: { num, cls, title, text } }
+    const compose = byTeam => {
+        const stories = [];
+        const final = g => `${Math.max(g.us, g.them)}–${Math.min(g.us, g.them)}`;
+        const opp = g => {
+            const r = g.opp.key ? prevRankOf(g.opp.key) : 26;
+            return `${r <= 25 ? `#${r} ` : ""}${esc(g.opp.key ? shortTeamName(g.opp.key) : g.opp.name || "?")}`;
+        };
+        const gamesOf = t => {
+            const id = byTeam && espnIdFor(t);
+            return id ? (byTeam[id] || []).filter(g => g.result === "W" || g.result === "L") : [];
+        };
 
-    // Lost and fell / lost and held: last poll's top 25 teams with a loss since then
-    if (data.hasPrev && statsTable._results) {
-        statsTable._results.then(byTeam => {
-            if (!byTeam || !wrap.isConnected) return;
-            const lost = [];
-            Object.entries(data.prevRank).forEach(([t, prev]) => {
-                if (prev > 25) return;
-                const id = espnIdFor(t);
-                const losses = id ? (byTeam[id] || []).filter(g => g.result === "L") : [];
-                if (!losses.length) return;
-                const curr = currRank(t);
-                lost.push({ t, prev, curr, d: prev - curr, losses });
+        // Team stories: a rank move of 5+, of 3+ with a game behind it, an upset loss, or a new #1
+        if (data.hasPrev) {
+            const teams = new Set([...data.top25, ...Object.keys(data.prevRank).filter(t => data.prevRank[t] <= 25)]);
+            teams.forEach(t => {
+                const prev = prevRankOf(t), curr = currRank(t);
+                if (prev > 25 && curr > 25) return;
+                const d = prev - curr;
+                const games = gamesOf(t);
+                const losses = games.filter(g => g.result === "L");
+                const rankedWins = games.filter(g => g.result === "W" && g.opp.key && prevRankOf(g.opp.key) <= 25)
+                    .sort((a, b) => prevRankOf(a.opp.key) - prevRankOf(b.opp.key));
+                // An upset: a top-10 team's loss to a team ranked 8+ spots lower (unranked = #26)
+                const upset = prev <= 10 ? losses.map(g => ({ g, gap: (g.opp.key ? prevRankOf(g.opp.key) : 26) - prev }))
+                    .filter(u => u.gap >= 8).sort((a, b) => b.gap - a.gap)[0] : null;
+                // The games that explain the move
+                let cause = "";
+                if (d < 0 && losses.length) {
+                    cause = losses.length === 1 ? `lost ${final(losses[0])} to ${opp(losses[0])}`
+                        : `lost to ${andList(losses.slice(0, 3).map(opp))}`;
+                } else if (d > 0 && rankedWins.length) {
+                    cause = `beat ${andList(rankedWins.slice(0, 3).map(opp))}`;
+                    if (!losses.length && games.length > 1) cause = `went ${games.length}–0, ${cause}`;
+                } else if (d > 0 && !losses.length && games.length >= 3) {
+                    cause = `went ${games.length}–0`;
+                } else if (upset) {
+                    cause = `lost ${final(upset.g)} to ${opp(upset.g)}`;
+                }
+                const isNew = t === newTop;
+                if (!isNew && !(upset && d < 0) && Math.abs(d) < 5 && !(Math.abs(d) >= 3 && cause)) return;
+                // Teams entering or leaving the top 25 are in the poll bar: a line only for an upset
+                // loss, or for a team entering straight into the top 10
+                if (!upset && (curr > 25 || (prev > 25 && curr > 10))) return;
+
+                const move = curr > 25 ? "falls out" : prev > 25 ? `enters at #${curr}`
+                    : d > 0 ? `up to #${curr} ${up(d)}` : d < 0 ? `down to #${curr} ${down(-d)}` : `holds at #${curr}`;
+                let html = isNew ? `<b>${name(t)}</b> takes #1 from ${name(prevTop)}`
+                    : `${prev <= 25 ? `#${prev} ` : ""}<b>${name(t)}</b> ${cause ? `${cause}, ` : ""}${move}`;
+                if (t === firstOut && firstOutGap != null) html += ` · first out, ${pts(firstOutGap)} behind #25`;
+                const weight = Math.min(Math.abs(d), 25) + (upset ? Math.min(upset.gap / 2, 10) : 0)
+                    + 2 * Math.min(rankedWins.length, 3) + (Math.min(prev, curr) <= 10 ? 3 : 0);
+                stories.push({
+                    tag: isNew ? "New #1" : upset ? "Upset" : d > 0 ? "Riser" : "Drop",
+                    tone: isNew || d > 0 ? "pos" : "neg",
+                    team: t, html, pri: isNew ? 99 : 40 + weight,
+                    lead: {
+                        num: isNew ? "#1" : d > 0 ? `+${d}` : d < 0 ? `−${-d}` : rankText(curr),
+                        cls: isNew || d > 0 ? "ws-pos" : d < 0 ? "ws-neg" : "",
+                        title: `<b>${name(t)}</b><span class="ws-lead-move">${rankText(prev)} → ${rankText(curr)}</span>`,
+                        text: isNew ? `Takes #1 from ${name(prevTop)}` : capital(cause),
+                    },
+                });
             });
-            if (!lost.length) return;
-            const lostTo = m => (m.losses.length === 1
-                ? `lost to ${esc(m.losses[0].opp.key ? shortTeamName(m.losses[0].opp.key) : m.losses[0].opp.name || "?")}`
-                : `lost ${m.losses.length}`);
-            const fell = lost.slice().sort((a, b) => a.d - b.d || a.prev - b.prev)[0];
-            const held = lost.slice().sort((a, b) => b.d - a.d || a.prev - b.prev)[0];
-            if (fell.d <= -2 && fell.t !== dropTeam) card("Lost and fell", fell.t, fell.curr > 25
-                ? `<b>${name(fell.t)}</b> ${lostTo(fell)}, out from #${fell.prev}`
-                : `<b>${name(fell.t)}</b> ${lostTo(fell)}, <span class="delta-down">${-fell.d}</span> to #${fell.curr}`);
-            if (held !== fell && held.d >= -1) card("Lost and held", held.t, held.d === 0
-                ? `<b>${name(held.t)}</b> ${lostTo(held)}, stays #${held.curr}`
-                : held.d > 0
-                    ? `<b>${name(held.t)}</b> ${lostTo(held)}, <span class="delta-up">${held.d}</span> to #${held.curr}`
-                    : `<b>${name(held.t)}</b> ${lostTo(held)}, <span class="delta-down">1</span> to #${held.curr}`);
-        });
-    }
+        }
 
-    // A card opens its team's detail row and brings it into view
+        // Most divided: largest spread among teams on 85%+ of ballots
+        const divided = data.top25.filter(t => S[t].sd != null).sort((a, b) => S[b].sd - S[a].sd)[0];
+        if (divided) stories.push({
+            tag: "Divided", tone: "", team: divided, pri: 30,
+            html: `Voters split on #${S[divided].rank} <b>${name(divided)}</b>: middle 80% of ballots ${_wsRangeText(S[divided].hi, S[divided].lo)}`,
+        });
+
+        // Photo finish: the closest points gap between neighbours in the top 25 (a tie or nearly)
+        let close = null;
+        for (let i = 0; i < Math.min(24, data.top25.length - 1); i++) {
+            const a = data.top25[i], b = data.top25[i + 1];
+            const gap = S[a].pts - S[b].pts;
+            if (!close || gap < close.gap) close = { a, b, gap };
+        }
+        if (close && close.gap <= Math.max(1, Math.round(data.total / 40))) stories.push({
+            tag: "Close", tone: "", team: close.a, pri: 24,
+            html: close.gap === 0
+                ? `#${S[close.a].rank} <b>${name(close.a)}</b> and #${S[close.b].rank} <b>${name(close.b)}</b> tied at ${S[close.a].pts.toLocaleString()} pts`
+                : `#${S[close.a].rank} <b>${name(close.a)}</b> ${pts(close.gap)} ahead of #${S[close.b].rank} <b>${name(close.b)}</b>`,
+        });
+
+        // First out: only when it is close, and not already on a team story
+        if (firstOutGap != null && firstOutGap <= Math.max(3, Math.round(data.total / 8))
+            && !stories.some(st => st.team === firstOut && st.lead)) {
+            stories.push({
+                tag: "Bubble", tone: "", team: firstOut, pri: 22,
+                html: `<b>${name(firstOut)}</b> first out, ${pts(firstOutGap)} behind #25 ${name(data.top25[24])}`,
+            });
+        }
+
+        // Top 25 by conference (2025+): the conferences with the most ranked teams, with the change
+        const confs = conferenceTable(data.year);
+        if (confs) {
+            const aliases = CONFERENCE_DATA.aliases || {};
+            const confOfTeam = {};
+            Object.entries(confs).forEach(([c, ts]) => ts.forEach(t => { confOfTeam[t] = c; }));
+            const confOf = t => confOfTeam[aliases[t] || t];
+            const now = {}, before = {};
+            data.top25.forEach(t => { const c = confOf(t); if (c) now[c] = (now[c] || 0) + 1; });
+            Object.entries(data.prevRank).forEach(([t, r]) => { const c = r <= 25 && confOf(t); if (c) before[c] = (before[c] || 0) + 1; });
+            const topC = Object.entries(now).sort((a, b) => b[1] - a[1]).slice(0, 3);
+            if (topC.length && topC[0][1] >= 3) stories.push({
+                tag: "Leagues", tone: "", team: null, pri: 15,
+                html: "Most ranked teams: " + topC.map(([c, n], i) => {
+                    const d = data.hasPrev ? n - (before[c] || 0) : 0;
+                    return `${i ? esc(c) : `<b>${esc(c)}</b>`} ${n}${d > 0 ? ` ${up(d)}` : d < 0 ? ` ${down(-d)}` : ""}`;
+                }).join(" · "),
+            });
+        }
+        return stories.sort((a, b) => b.pri - a.pri);
+    };
+
+    const leadEl = st => {
+        const L = st.lead;
+        const node = document.createElement("button");
+        node.type = "button";
+        node.className = "ws-lead ws-open";
+        node.dataset.team = st.team;
+        node.innerHTML = `<span class="ws-lead-row"><span class="ws-lead-num ${L.cls}">${L.num}</span>${logoImg(st.team, "ws-lead-logo")}`
+            + `<span class="ws-lead-title">${L.title}</span></span>`
+            + (L.text ? `<span class="ws-lead-text">${L.text}</span>` : "");
+        return node;
+    };
+    const rowEl = st => {
+        const node = document.createElement(st.team ? "button" : "div");
+        node.className = "ws-wire-row" + (st.team ? " ws-open" : "");
+        if (st.team) { node.type = "button"; node.dataset.team = st.team; }
+        node.innerHTML = `<span class="ws-wire-tag${st.tone ? ` ws-t-${st.tone}` : ""}">${st.tag}</span>`
+            + (st.team ? logoImg(st.team, "ws-wire-logo") : `<span class="ws-wire-logo"></span>`)
+            + `<span class="ws-wire-text">${st.html}</span>`;
+        return node;
+    };
+    const render = byTeam => {
+        const stories = compose(byTeam);
+        const leads = stories.filter(st => st.lead).slice(0, 2);
+        const rest = stories.filter(st => !leads.includes(st));
+        wrap.innerHTML = "";
+        wrap.appendChild(pollBar());
+        const body = document.createElement("div");
+        body.className = "ws-stories-body" + (leads.length ? "" : " ws-no-lead");
+        if (leads.length) {
+            const col = document.createElement("div");
+            col.className = "ws-leads";
+            leads.forEach(st => col.appendChild(leadEl(st)));
+            body.appendChild(col);
+        }
+        const list = document.createElement("div");
+        list.className = "ws-wire";
+        rest.slice(0, WEEK_WIRE_ROWS).forEach(st => list.appendChild(rowEl(st)));
+        body.appendChild(list);
+        wrap.appendChild(body);
+        initRecordsLogos(wrap);
+    };
+
+    render(byTeam);
+    wrap.update = games => { if (games && data.hasPrev && wrap.isConnected) render(games); };
+
+    // A card, line or logo opens its team's detail row and brings it into view
     wrap.addEventListener("click", e => {
-        const el = e.target.closest(".ws-story[data-team]");
-        if (!el) return;
-        const tr = Array.from(statsTable.querySelectorAll("tr[data-team]")).find(r => r.dataset.team === el.dataset.team);
+        const card = e.target.closest(".ws-open[data-team]");
+        if (!card) return;
+        const tr = Array.from(statsTable.querySelectorAll("tr[data-team]")).find(r => r.dataset.team === card.dataset.team);
         if (!tr) return;
+        if (tr.classList.contains("ws-rv-more") && !statsTable.classList.contains("ws-rv-open")) setWeekRvOpen(statsTable, true);
         toggleWeekTeamDetail(tr, true);
         tr.scrollIntoView({ block: "center", behavior: "smooth" });
         tr.classList.remove("ws-flash");
@@ -5276,43 +5385,112 @@ function setWeekRvOpen(statsTable, open) {
     if (btn) btn.textContent = open ? "Show fewer" : `Show ${btn.dataset.more} more receiving votes`;
 }
 
-// "(W-L)" after each team name in the Week Stats table: the team's overall record (ESPN, incl.
-// non-D1 and postseason) as of the poll's deadline (pollDeadline(), i.e. what voters had seen),
-// from each team's schedule via recordAsOf(). Weeks without a deadline (AP, legacy 2016–2022)
-// show the live standings record only for the latest week of the current season; otherwise,
-// and for pre-season, nothing.
-function fillWeekRecords(statsTable, weekId) {
+// Games and records for the Week Stats tab, loaded before the window is drawn.
+// → Promise<res>, never rejecting: res = {win (pollResultsWindow() or null), byTeam ({espnId:
+// [game]}: each team's completed games in the window, fetchTeamSchedule()'s game shape, or
+// null), records ({espnId: [wins, losses]} or null), recTip, failed (Set of ESPN ids whose
+// schedule didn't load), quads (fetchQuads() data or null, for trimWeekGames())}.
+// With a window, one fetchTeamSchedule() per team (every table team plus last poll's top 25,
+// which the storylines need) gives both the record as of the poll deadline (recordAsOf()) and
+// the window's games, so the Stats tab needs no scoreboard requests (8 days of
+// fetchScoreboardDay() was ~12 MB of JSON). Weeks without a window (AP, legacy 2016–2022) get
+// the live standings record, latest week only; pre-season gets nothing.
+// Weeks whose deadline is WEEK_GAMES_FINAL_MS past are final, so their records and games are
+// kept in localStorage (WEEK_GAMES_CACHE + weekId, the WEEK_GAMES_CACHE_MAX newest) and open
+// without any ESPN request.
+const WEEK_LOAD_TIMEOUT_MS = 10000;   // draw without games past this; they fill in on arrival
+const WEEK_GAMES_CACHE = "weekStatsGames:v1:";
+const WEEK_GAMES_CACHE_MAX = 40;
+const WEEK_GAMES_FINAL_MS = 12 * 3600 * 1000;
+function loadWeekGames(weekId, data) {
     const isAp = weekId.startsWith("week-ap-");
     const tabs = isAp ? getSortedApTabs() : getSortedTabs();
     const i = tabs.findIndex(t => t.dataset.week === weekId);
-    if (i === -1 || tabs[i].dataset.weeknum === "0") return;
+    const none = { win: null, byTeam: null, records: null };
+    if (i === -1 || tabs[i].dataset.weeknum === "0") return Promise.resolve(none);
     const season = tabs[i].dataset.year;
-    const deadline = isAp ? null : pollDeadline(weekId);
-    const isLatest = i === 0;
-    if (!deadline && !isLatest) return;
-    const rows = Array.from(statsTable.querySelectorAll("tr[data-team]"))
-        .map(tr => ({ id: tr.querySelector("td.ws-res")?.dataset.espn, span: tr.querySelector(".ws-rec") }))
-        .filter(r => r.id && r.span);
-    const show = (span, wins, losses, tip) => {
-        if (!statsTable.isConnected) return;
-        span.textContent = `${wins}-${losses}`;
-        span.title = tip;
-    };
-    if (!deadline) {
-        fetchSeasonRecords(season).then(({ byId }) => {
-            rows.forEach(r => {
-                const t = byId[r.id];
-                if (t) show(r.span, t.wins, t.losses, "Current record");
-            });
-        }, () => {});
-        return;
+    const win = pollResultsWindow(weekId);
+    if (!win) {
+        if (i !== 0) return Promise.resolve(none);
+        return fetchSeasonRecords(season).then(({ byId }) => {
+            const records = {};
+            Object.values(byId).forEach(t => { records[t.id] = [t.wins, t.losses]; });
+            return { ...none, records, recTip: "Current record" };
+        }, () => none);
     }
-    const asOf = new Date(deadline).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-    rows.forEach(r => {
-        fetchTeamSchedule(r.id, season).then(({ games }) => {
-            const { wins, losses } = recordAsOf(games, deadline);
-            show(r.span, wins, losses, `Record as of ${asOf}`);
-        }, () => {});
+    const asOf = new Date(win.end).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const recTip = `Record as of ${asOf}`;
+    const quadsP = quadsAvailable(season) ? fetchQuads(season).catch(() => null) : Promise.resolve(null);
+    const teams = new Set([...data.top25, ...data.receivingVotes,
+        ...Object.keys(data.prevRank).filter(t => data.prevRank[t] <= 25)]);
+    const ids = [...new Set([...teams].map(espnIdFor).filter(Boolean))];
+
+    const key = WEEK_GAMES_CACHE + weekId;
+    const saved = _weekGamesCacheGet(key, ids);
+    if (saved) return quadsP.then(quads => ({ win, recTip, failed: new Set(), quads, ...saved }));
+
+    const schedules = Promise.all(ids.map(id => fetchTeamSchedule(id, season).then(s => [id, s.games], () => [id, null])));
+    return Promise.all([schedules, quadsP]).then(([list, quads]) => {
+        const byTeam = {}, records = {}, failed = new Set();
+        list.forEach(([id, games]) => {
+            if (!games) { failed.add(id); return; }
+            const { wins, losses } = recordAsOf(games, win.end);
+            records[id] = [wins, losses];
+            byTeam[id] = games.filter(g => {
+                const t = Date.parse(g.date);
+                return g.result && t > win.start && t <= win.end;
+            });
+        });
+        if (!failed.size && Date.now() - win.end > WEEK_GAMES_FINAL_MS) _weekGamesCacheSet(key, { byTeam, records });
+        return { win, byTeam, records, recTip, failed, quads };
+    });
+}
+
+// Saved week games: null unless every id has an entry. Opponent keys are re-derived, since
+// CONFERENCE_DATA can change between builds.
+function _weekGamesCacheGet(key, ids) {
+    try {
+        const v = JSON.parse(localStorage.getItem(key) || "null");
+        if (!v || !ids.every(id => v.records[id] && v.byTeam[id])) return null;
+        Object.values(v.byTeam).forEach(gs => gs.forEach(g => { g.opp.key = g.opp.id ? espnTeamKey(g.opp.id) : null; }));
+        return { byTeam: v.byTeam, records: v.records };
+    } catch (e) { return null; }
+}
+function _weekGamesCacheSet(key, { byTeam, records }) {
+    const slim = {};
+    Object.entries(byTeam).forEach(([id, gs]) => {
+        slim[id] = gs.map(g => ({ id: g.id, date: g.date, site: g.site,
+            opp: { id: g.opp.id, name: g.opp.name, logo: g.opp.logo },
+            oppRank: g.oppRank, oppSeed: g.oppSeed, us: g.us, them: g.them, result: g.result,
+            postseason: g.postseason, note: g.note }));
+    });
+    try {
+        localStorage.setItem(key, JSON.stringify({ at: Date.now(), byTeam: slim, records }));
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k.startsWith(WEEK_GAMES_CACHE)) keys.push(k);
+        }
+        if (keys.length > WEEK_GAMES_CACHE_MAX) {
+            const at = k => { try { return JSON.parse(localStorage.getItem(k)).at || 0; } catch (e) { return 0; } };
+            keys.map(k => [k, at(k)]).sort((a, b) => a[1] - b[1])
+                .slice(0, keys.length - WEEK_GAMES_CACHE_MAX).forEach(([k]) => localStorage.removeItem(k));
+        }
+    } catch (e) {}
+}
+
+// "W-L" after each team name in the Week Stats table from loadWeekGames()'s records: the team's
+// overall record (ESPN, incl. non-D1 and postseason) as of the poll's deadline (what voters had
+// seen), or the live record for weeks without a deadline (latest week only).
+function fillWeekRecords(statsTable, res) {
+    if (!res.records) return;
+    statsTable.querySelectorAll("tr[data-team]").forEach(tr => {
+        const id = tr.querySelector("td.ws-res")?.dataset.espn;
+        const span = tr.querySelector(".ws-rec");
+        const r = id && res.records[id];
+        if (!r || !span) return;
+        span.textContent = `${r[0]}-${r[1]}`;
+        span.title = res.recTip;
     });
 }
 
@@ -5320,48 +5498,34 @@ function fillWeekRecords(statsTable, weekId) {
 // site (vs / @ / N) + opponent logo + score (opponent's AP rank at game time, or seed in the postseason, and name only in the tooltip),
 // as many per team as fit on one line of the column (see trimWeekGames()),
 // wins in green and losses in red, between the previous poll's deadline and this poll's (pollResultsWindow()),
-// i.e. the results voters had seen since their last ballot. Live from ESPN's scoreboard.
+// i.e. the results voters had seen since their last ballot, from loadWeekGames().
 // Weeks without a window (pre-season, AP, pre-2025) hide the column via .ws-no-results.
-// Returns a promise of the window's games by ESPN id ({id: [game]}, null on error), which the
-// detail rows and storylines reuse, or null for weeks without a window.
-function fillWeekResults(statsTable, weekId) {
-    const win = pollResultsWindow(weekId);
-    if (!win) { statsTable.classList.add("ws-no-results"); return null; }
-    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// res.pending (ESPN slower than WEEK_LOAD_TIMEOUT_MS) shows "…" until the games arrive.
+function fillWeekResults(statsTable, res) {
+    const win = res.win;
+    statsTable.classList.toggle("ws-no-results", !win);
+    if (!win) return;
     const fmt = ms => new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const span = `${fmt(win.start)} – ${fmt(win.end)}`;
     statsTable.querySelectorAll("th.ws-res, th.ws-res-g").forEach(th => { th.title = `Games since last poll (${span})`; });
-    const cells = () => statsTable.querySelectorAll("td.ws-res");
-    cells().forEach(td => { td.innerHTML = `<span class="ws-res-msg">…</span>`; });
-    // As many chips as fit on one line of the Games column (measured once the table is shown)
-    const fitMax = () => {
-        const td = cells()[0];
-        if (!td?.isConnected) return WEEK_RESULTS_MAX;
-        const cs = getComputedStyle(td);
-        const w = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-        return Math.max(WEEK_RESULTS_MAX, Math.floor((w + WEEK_CHIP_GAP) / (WEEK_CHIP_W + WEEK_CHIP_GAP)));
-    };
-    // Opponent ratings for trimWeekGames(): NET / BPI rank from the season's quads file when there is one.
-    const tab = (weekId.startsWith("week-ap-") ? getSortedApTabs() : getSortedTabs()).find(t => t.dataset.week === weekId);
-    const season = tab?.dataset.year;
-    const quads = season && quadsAvailable(season) ? fetchQuads(season).catch(() => null) : Promise.resolve(null);
-    return Promise.all([fetchResultsBetween(win.start, win.end), quads]).then(([{ byTeam }, q]) => {
-        if (!statsTable.isConnected) return byTeam;
-        const max = fitMax();
-        cells().forEach(td => {
-            const id = td.dataset.espn;
-            const games = id ? trimWeekGames((byTeam[id] || []).filter(g => g.result === "W" || g.result === "L"), q?.teams, max) : null;
-            td.innerHTML = games === null
-                ? `<span class="ws-res-msg" title="No ESPN id">?</span>`
-                : games.length ? `<div class="ws-res-list">${games.map(weekGameChipHtml).join("")}</div>` : "—";
-        });
-        initRecordsLogos(statsTable);
-        return byTeam;
-    }, err => {
-        if (!statsTable.isConnected) return null;
-        const msg = esc(`ESPN error: ${err.message}`);
-        cells().forEach(td => { td.innerHTML = `<span class="ws-res-msg" title="${msg}">!</span>`; });
-        return null;
+    const cells = statsTable.querySelectorAll("td.ws-res");
+    if (res.pending) {
+        cells.forEach(td => { td.innerHTML = `<span class="ws-res-msg">…</span>`; });
+        return;
+    }
+    // As many chips as fit on one line of the Games column (the table is in the page by now)
+    let max = WEEK_RESULTS_MAX;
+    if (cells[0]?.isConnected) {
+        const cs = getComputedStyle(cells[0]);
+        const w = cells[0].clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        max = Math.max(WEEK_RESULTS_MAX, Math.floor((w + WEEK_CHIP_GAP) / (WEEK_CHIP_W + WEEK_CHIP_GAP)));
+    }
+    cells.forEach(td => {
+        const id = td.dataset.espn;
+        if (!id) { td.innerHTML = `<span class="ws-res-msg" title="No ESPN id">?</span>`; return; }
+        if (res.failed?.has(id) || !res.byTeam?.[id]) { td.innerHTML = `<span class="ws-res-msg" title="ESPN schedule didn't load">!</span>`; return; }
+        const games = trimWeekGames(res.byTeam[id], res.quads?.teams, max);
+        td.innerHTML = games.length ? `<div class="ws-res-list">${games.map(weekGameChipHtml).join("")}</div>` : "—";
     });
 }
 
