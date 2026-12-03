@@ -2192,30 +2192,35 @@ function showVoterHistory(username) {
     bindTeamLogos();
 }
 
-// Menu › Year: the season's Overall row week by week (same grid as History), then the per-team
-// season table (buildSeasonTeamStatsHtml()) in #year-team-stats, shown only while chartType is "year".
+// Menu › Year: the season's per-team table (buildYearTeamTableHtml()) in #year-team-stats, shown
+// only while chartType is "year". Since 2026-12-03 the page is the table alone: the Official / AP
+// Overall grid that used to sit above it isn't drawn (renderVoterHistoryTable() /
+// buildSeasonDataForUser(), still used by voter History, can draw it again).
 // Year navigation (Shift+↑/↓) re-renders it.
 function showYearPage() {
-    const isAp = _apCurrentYear !== null || ON_AP_PAGE;
-    showVoterHistory(isAp ? "AP Overall" : "Official Overall");
     const activeTab = document.querySelector(".week-tab.active");
     const isApMode = _apCurrentYear !== null;
     const year = isApMode ? _apCurrentYear : activeTab?.dataset.year;
     const yearTabs = (isApMode ? getSortedApTabs() : getSortedTabs()).filter(t => t.dataset.year === year).reverse();
     const modal = document.getElementById("voter-history-modal");
+    const grid = document.getElementById("voter-history-table");
+    grid.classList.remove("week-stats-table");
+    grid.innerHTML = "";
+    grid.style.cssText = "";
     document.getElementById("voter-history-title").textContent = `${year}${isApMode ? " AP" : ""} Year`;
     const statsTable = document.getElementById("year-team-stats");
     const expandable = parseInt(year) >= FIRST_SHOWN_YEAR;
     const s = yearTabs.length ? seasonBallotStats(yearTabs) : null;
-    statsTable.innerHTML = s ? buildSeasonTeamStatsHtml(s, { expandable }) : "";
+    statsTable.innerHTML = s ? buildYearTeamTableHtml(s, { expandable }) : "";
     statsTable._yearStats = expandable ? s : null;
-    statsTable._activeWeek = isApMode
-        ? yearTabs.find(t => parseInt(t.dataset.weeknum) === _apCurrentWeekNum)?.dataset.week
-        : activeTab?.dataset.week;
+    setYearMoreOpen(statsTable, _yearMoreOpen);
     if (expandable) statsTable.querySelectorAll("tr.ys-row").forEach(tr => {
         if (_yearExpanded.has(tr.dataset.team)) toggleYearTeamDetail(tr, true);
     });
+    initRecordsLogos(statsTable);
+    fillYearRecords(statsTable, parseInt(year));
     modal.dataset.chartType = "year";
+    modal.classList.add("open");
 }
 
 document.getElementById("voter-history-modal").addEventListener("click", e => {
@@ -7515,28 +7520,32 @@ function seasonBallotStats(yearTabs) {
         if (q.worst && q.worst.d < 0) teamHater[team] = finish(q.worst, false);
         else if ((all = all || pick(false)).worst && all.worst.d < 0) teamHater[team] = finish(all.worst, true);
     });
-    return { allTeams, teamTotalPts, teamRankSum, teamVoterWeeks, totalVoterWeekSlots, teamWeeksRanked, teamBestConsensusRank, teamSupporter, teamHater, weekBallots, voterWeeksVoted, minWeeksVoted, totalWeeks };
+    return { allTeams, teamTotalPts, teamRankSum, teamVoterWeeks, totalVoterWeekSlots, teamWeeksRanked, teamBestConsensusRank, teamSupporter, teamHater, weekBallots, voterWeeksVoted, minWeeksVoted, totalWeeks, devSum, devCount };
 }
 
-// Per-team season table (Menu › Year, below the Overall grid; also the hidden Year window Stats tab).
+// #1 Supporter / #1 Hater cell: name (or "Too Many" past SEASON_FAN_TIE_MAX tied voters, the
+// others in the tooltip) and the average gap from consensus; low-sample picks in italics.
+const SEASON_FAN_TIE_MAX = 5;
+function seasonFanHtml(f) {
+    if (!f) return "—";
+    const dev = `<span class="fan-dev">${f.d > 0 ? "+" : "−"}${Math.abs(f.d).toFixed(1)}</span>`;
+    const n = f.voters.length;
+    const tips = [];
+    if (n > SEASON_FAN_TIE_MAX) tips.push(`${n} voters tied`);
+    else if (n > 1) tips.push(`Tied:&#10;${f.voters.slice(1).map(_wsEsc).join("&#10;")}`);
+    const label = n > SEASON_FAN_TIE_MAX ? "Too Many" : _wsEsc(f.voters[0]);
+    const cls = "fan-name" + (tips.length ? " fan-tie" : "") + (f.lowSample ? " fan-low-sample" : "");
+    const title = tips.length ? ` title="${tips.join("&#10;&#10;")}"` : "";
+    return `<span class="${cls}"${title}>${label}</span> ${dev}`;
+}
+
+// Per-team season table of the hidden Year window Stats tab (the Year page uses buildYearTeamTableHtml()).
 // expandable: rows carry data-team and open a season detail row on click (toggleYearTeamDetail()).
 function buildSeasonTeamStatsHtml(s, { expandable = false } = {}) {
     const { allTeams, teamTotalPts, teamRankSum, teamVoterWeeks, totalVoterWeekSlots, teamWeeksRanked,
         teamBestConsensusRank, teamSupporter, teamHater, totalWeeks } = s;
-    const esc = str => String(str).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const FAN_TIE_MAX = 5; // more tied voters than this → "Too Many"
-    const fmtFan = f => {
-        if (!f) return "—";
-        const dev = `<span class="fan-dev">${f.d > 0 ? "+" : "−"}${Math.abs(f.d).toFixed(1)}</span>`;
-        const n = f.voters.length;
-        const tips = [];
-        if (n > FAN_TIE_MAX) tips.push(`${n} voters tied`);
-        else if (n > 1) tips.push(`Tied:&#10;${f.voters.slice(1).map(esc).join("&#10;")}`);
-        const label = n > FAN_TIE_MAX ? "Too Many" : esc(f.voters[0]);
-        const cls = "fan-name" + (tips.length ? " fan-tie" : "") + (f.lowSample ? " fan-low-sample" : "");
-        const title = tips.length ? ` title="${tips.join("&#10;&#10;")}"` : "";
-        return `<span class="${cls}"${title}>${label}</span> ${dev}`;
-    };
+    const esc = _wsEsc;
+    const fmtFan = seasonFanHtml;
 
     let html = `<colgroup>
         <col style="width:24px">
@@ -7579,15 +7588,23 @@ function buildSeasonTeamStatsHtml(s, { expandable = false } = {}) {
     return html;
 }
 
-// ── Year page team detail (click a row of #year-team-stats, 2025+) ──
-// One card per poll of the season: points rank over official ballots (unranked = NR), the
-// move since the previous poll (unranked = #26, 1–4 grayed like Week Stats), share of max
-// points (25 × ballots), and the W/L in that poll's window (pollResultsWindow(), filled
-// async from fetchTeamSchedule(); none for pre-season, AP and pre-2025). Open teams persist
-// across re-renders in _yearExpanded.
+// ── Year page table (Menu › Year: buildYearTeamTableHtml() in #year-team-stats) ──
+// Layout chosen 2026-12-03 from the "A2" mockup, without its season summary: a group header row
+// (Season / Path / Voters) over #, logo, Team (+ muted W-L), Share (season points ÷ (official
+// ballots × 25), a bar and %), Avg rank (unranked = 26), Path (one cell per poll shaded by the
+// team's points-rank tier: #1, 2–5, 6–10, 11–15, 16–25, blank = unranked), Peak (best points
+// rank, ×N polls there), #1 Supporter, #1 Hater. Sorted by season points, which is the same order
+// as Share. A thin rule after every 5th team; the first YEAR_TABLE_SHOWN rows show, the rest behind
+// "Show N more teams" (_yearMoreOpen, kept across re-renders). Records come from one
+// fetchSeasonRecords() call (2025+). For 2025+ seasons rows open a detail row
+// (toggleYearTeamDetail()); open teams persist across re-renders in _yearExpanded.
+const YEAR_TABLE_SHOWN = 25;
+let _yearMoreOpen = false;
 const _yearExpanded = new Set();
 
-function yearSeasonCards(s, team) {
+// Polls with official ballots, each with its points per team (_pts) and points rank (_rankOf,
+// every team with a point, not capped at 25). Cached on the weekBallots entries.
+function yearPolls(s) {
     return s.weekBallots.filter(w => w.tab && w.ballots.length).map(w => {
         if (!w._rankOf) {
             w._pts = {};
@@ -7595,49 +7612,233 @@ function yearSeasonCards(s, team) {
             w._rankOf = {};
             Object.entries(w._pts).sort((a, b) => b[1] - a[1]).forEach(([t], i) => { w._rankOf[t] = i + 1; });
         }
-        const pts = w._pts[team] || 0;
-        return { tab: w.tab, rank: Math.min(26, w._rankOf[team] || 26), share: pts / (25 * w.ballots.length) };
+        return w;
     });
 }
 
-function yearSeasonCardsHtml(cards, activeWeek) {
-    return cards.map((c, i) => {
-        const prev = i ? cards[i - 1].rank : null;
-        const d = prev == null ? 0 : prev - c.rank;
-        const mv = d ? `<span class="ys-mv ${d > 0 ? "ys-up" : "ys-down"}${Math.abs(d) <= 4 ? " ys-mv-small" : ""}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : "";
-        const label = weekTextLabel(c.tab) || `Week ${displayWeekNum(c.tab)}`;
-        const pct = Math.round(c.share * 100);
-        return `<div class="ys-card${c.tab.dataset.week === activeWeek ? " active" : ""}${c.rank > 25 ? " ys-nr" : ""}">
-            <div class="ys-wk">${_wsEsc(label)}</div>
-            <div class="ys-rank-line"><span class="ys-rank">${c.rank > 25 ? "NR" : "#" + c.rank}</span>${mv}</div>
-            <div class="ys-share"><span style="width:${Math.min(100, c.share * 100).toFixed(1)}%"></span></div>
-            <div class="ys-foot"><span class="ys-games"></span><span class="ys-pct">${pct ? pct + "%" : ""}</span></div>
-        </div>`;
-    }).join("");
+// "Pre-Season", "Final", "Week 7"; short = "Pre", "Final", "7"
+function yearPollLabel(tab, short = false) {
+    if (isPreseasonTab(tab)) return short ? "Pre" : "Pre-Season";
+    const label = weekTextLabel(tab);
+    if (label) return label;
+    return short ? String(displayWeekNum(tab)) : `Week ${displayWeekNum(tab)}`;
 }
 
-function fillYearSeasonGames(row, team, cards) {
-    const season = parseInt(cards[0]?.tab.dataset.year);
+const _yearTier = r => (r > 25 ? "n" : r === 1 ? 1 : r <= 5 ? 2 : r <= 10 ? 3 : r <= 15 ? 4 : 5);
+
+function buildYearTeamTableHtml(s, { expandable = false } = {}) {
+    const { allTeams, teamTotalPts, teamRankSum, teamVoterWeeks, totalVoterWeekSlots, teamSupporter, teamHater } = s;
+    const polls = yearPolls(s);
+    const labels = polls.map(w => yearPollLabel(w.tab));
+    const maxPts = 25 * totalVoterWeekSlots;
+    const COLS = 9;
+    let html = `<thead><tr class="ys-groups"><th colspan="3"></th><th colspan="2">Season</th><th colspan="2">Path</th><th colspan="2">Voters</th></tr>
+        <tr><th>#</th><th></th><th class="team-col">Team</th><th class="ys-share">Share</th><th class="ys-avg">Avg rank</th>
+        <th class="ys-path-h">${polls.length ? `<span>${_wsEsc(yearPollLabel(polls[0].tab, true))}</span><span>${_wsEsc(yearPollLabel(polls[polls.length - 1].tab, true))}</span>` : ""}</th>
+        <th class="ys-peak">Peak</th><th class="fan-col">#1 Supporter</th><th class="fan-col">#1 Hater</th></tr></thead><tbody>`;
+    allTeams.forEach((team, i) => {
+        const esc = _wsEsc(team);
+        const share = maxPts ? teamTotalPts[team] / maxPts : 0;
+        const unrankedSlots = totalVoterWeekSlots - (teamVoterWeeks[team] || 0);
+        const avgRank = (teamRankSum[team] + unrankedSlots * 26) / totalVoterWeekSlots;
+        const ranks = polls.map(w => w._rankOf[team] || 99);
+        const path = ranks.map((r, k) => `<span class="ys-t ys-t${_yearTier(r)}" title="${_wsEsc(labels[k])} · ${r > 25 ? "NR" : "#" + r}"></span>`).join("");
+        const peak = Math.min(...ranks);
+        const atPeak = ranks.filter(r => r === peak).length;
+        const peakHtml = peak <= 25 ? `#${peak}${atPeak > 1 ? `<span class="ys-x-n">×${atPeak}</span>` : ""}` : "—";
+        const id = espnIdFor(team);
+        const cls = [expandable ? "ys-row" : "", (i + 1) % 5 === 0 ? "ys-five" : "", i >= YEAR_TABLE_SHOWN ? "ys-more" : ""].filter(Boolean).join(" ");
+        html += `<tr${cls ? ` class="${cls}"` : ""} data-team="${esc}">
+            <td class="ys-rank">${i + 1}</td>
+            <td class="ys-logo-cell"><img class="logo-sm records-logo" data-team="${esc}" alt=""></td>
+            <td class="team-col">${_wsEsc(formatTeamName(team))}<span class="ys-rec"${id ? ` data-espn="${id}"` : ""}></span></td>
+            <td class="ys-share"><span class="ws-share-bar"><span style="width:${(100 * share).toFixed(1)}%"></span></span><span>${(100 * share).toFixed(1)}%</span></td>
+            <td class="ys-avg">${avgRank.toFixed(2)}</td>
+            <td class="ys-path"><span class="ys-strip">${path}</span></td>
+            <td class="ys-peak">${peakHtml}</td>
+            <td class="fan-col">${seasonFanHtml(teamSupporter[team])}</td>
+            <td class="fan-col">${i < 50 ? seasonFanHtml(teamHater[team]) : "—"}</td>
+        </tr>`;
+    });
+    const hidden = allTeams.length - YEAR_TABLE_SHOWN;
+    if (hidden > 0) html += `<tr class="ys-more-row"><td colspan="${COLS}"><button type="button" class="ws-rv-toggle ys-more-toggle" data-n="${hidden}">Show ${hidden} more teams</button></td></tr>`;
+    return html + `</tbody>`;
+}
+
+function setYearMoreOpen(table, open) {
+    _yearMoreOpen = open;
+    table.classList.toggle("ys-more-open", open);
+    const btn = table.querySelector(".ys-more-toggle");
+    if (btn) btn.textContent = open ? "Show fewer teams" : `Show ${btn.dataset.n} more teams`;
+}
+
+// Muted W-L after each team name (and the detail row's record): ESPN's standings for the
+// season (live for the current one). root = the table or a detail row.
+function fillYearRecords(table, season) {
+    if (!(season >= FIRST_SHOWN_YEAR) || !table.querySelector(".ys-rec[data-espn], .ys-x-kpi-rec[data-espn]")) return;
+    fetchSeasonRecords(season).then(({ byId }) => {
+        if (!table.isConnected) return;
+        table.querySelectorAll(".ys-rec[data-espn]").forEach(el => {
+            const r = byId[el.dataset.espn];
+            if (r) el.textContent = `${r.wins}-${r.losses}`;
+        });
+        table.querySelectorAll(".ys-x-kpi-rec[data-espn]").forEach(el => {
+            const r = byId[el.dataset.espn];
+            if (r) el.textContent = `${r.wins}–${r.losses}`;
+        });
+    }).catch(() => {});
+}
+
+// ── Year page team detail (click a row of #year-team-stats, 2025+) ──
+// Layout chosen 2026-12-03 from mockup "B2": key numbers, then one column per poll (the
+// points rank as a dot, hollow when unranked; the middle 50% of the team's ballots as a dark
+// pill and the middle 80% as a light one, the same width: color alone tells them apart;
+// unranked = 26, drawn on the NR line), and under it lanes for the move since the previous poll
+// (unranked = #26; 1–4 grayed), share of max points, and W/L squares for the games in that
+// poll's window (fillYearSeasonGames(): one fetchTeamSchedule() + pollResultsWindow(); none for
+// pre-season and AP; game line in the tooltip). Hovering a column fills the readout with that
+// poll (rank, move, ballots, spread, share, record in the window, the voters who ranked the team
+// highest), without highlighting the column; a click pins it (outlined), and while pinned the
+// readout stays on it whatever else is hovered. Then the team's top 3
+// supporters and haters (avg gap from the weekly consensus, voters meeting the season's
+// participation minimum).
+const YEAR_PLOT_TOP = 7, YEAR_PLOT_STEP = 6.25, YEAR_PLOT_NR = 186, YEAR_PLOT_H = 196;
+const _yearY = r => (r > 25 ? YEAR_PLOT_NR : YEAR_PLOT_TOP + (r - 1) * YEAR_PLOT_STEP);
+const _yearOrd = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+
+function yearTeamSeason(s, team) {
+    return yearPolls(s).map(w => {
+        const ranks = w.ballots.map(b => b.ranks[team] || 26).sort((a, b) => a - b);
+        const n = ranks.length;
+        const on = ranks.filter(r => r <= 25).length;
+        const pts = w._pts[team] || 0;
+        const rank = w._rankOf[team] || null;
+        return {
+            tab: w.tab, n, on, pts, rawRank: rank, rank: Math.min(26, rank || 26),
+            share: pts / (25 * n), firsts: w.ballots.filter(b => b.ranks[team] === 1).length,
+            p10: _wsPercentile(ranks, 0.1), p25: _wsPercentile(ranks, 0.25),
+            p75: _wsPercentile(ranks, 0.75), p90: _wsPercentile(ranks, 0.9),
+            top: w.ballots.filter(b => b.ranks[team]).map(b => ({ voter: b.voter, r: b.ranks[team] }))
+                .sort((a, b) => a.r - b.r || a.voter.localeCompare(b.voter, undefined, { sensitivity: "base" })),
+        };
+    });
+}
+
+// Top / bottom 3 voters by average gap from consensus (voters meeting the participation minimum)
+function yearTeamFans(s, team) {
+    const ds = s.devSum?.[team] || {}, dc = s.devCount?.[team] || {};
+    const list = Object.keys(ds).filter(v => s.voterWeeksVoted[v] >= s.minWeeksVoted)
+        .map(v => ({ voter: v, d: ds[v] / dc[v] }))
+        .sort((a, b) => b.d - a.d || a.voter.localeCompare(b.voter, undefined, { sensitivity: "base" }));
+    return { sup: list.filter(x => x.d > 0).slice(0, 3), hat: list.filter(x => x.d < 0).reverse().slice(0, 3) };
+}
+
+function yearDetailHtml(s, team, polls) {
+    const N = polls.length;
+    const ranks = polls.map(p => p.rank);
+    const ranked = ranks.filter(r => r <= 25).length;
+    const peak = Math.min(...ranks), low = Math.max(...ranks);
+    const peakAt = ranks.indexOf(peak), lowAt = ranks.lastIndexOf(low);
+    const { teamTotalPts, teamRankSum, teamVoterWeeks, totalVoterWeekSlots } = s;
+    const share = teamTotalPts[team] / (25 * totalVoterWeekSlots);
+    const avgRank = (teamRankSum[team] + (totalVoterWeekSlots - (teamVoterWeeks[team] || 0)) * 26) / totalVoterWeekSlots;
+    const firsts = polls.reduce((a, p) => a + p.firsts, 0);
+    const id = espnIdFor(team);
+    const kpi = (v, l, cls = "", attr = "") => `<div class="ws-x-kpi"><span class="ws-x-kpi-v${cls}"${attr}>${v}</span><span class="ws-x-kpi-l">${l}</span></div>`;
+    const kpis = kpi(`${ranked}/${N}`, "polls ranked")
+        + kpi(_wsRankText(peak), `peak · ${_wsEsc(yearPollLabel(polls[peakAt].tab))}`)
+        + (low !== peak ? kpi(_wsRankText(low), `low · ${_wsEsc(yearPollLabel(polls[lowAt].tab))}`) : "")
+        + kpi(avgRank.toFixed(2), "avg rank")
+        + kpi(`${(100 * share).toFixed(1)}%`, "share of max points")
+        + (id && parseInt(polls[0].tab.dataset.year) >= FIRST_SHOWN_YEAR ? kpi("—", "record", " ys-x-kpi-rec", ` data-espn="${id}"`) : "")
+        + (firsts ? kpi(firsts.toLocaleString(), `#1 vote${firsts === 1 ? "" : "s"}`) : "");
+
+    const grid = [1, 5, 10, 15, 20, 25].map(r => `<div class="ys-x-gl" style="top:${_yearY(r)}px"></div>`).join("")
+        + `<div class="ys-x-gl ys-x-gl-nr" style="top:${YEAR_PLOT_NR}px"></div>`;
+    const yLabels = [1, 5, 10, 15, 20, 25].map(r => `<span style="top:${_yearY(r)}px">${r}</span>`).join("")
+        + `<span style="top:${YEAR_PLOT_NR}px">NR</span>`;
+    const pill = (a, b, cls) => {
+        const y1 = _yearY(a), y2 = _yearY(b);
+        return `<span class="${cls}" style="top:${(y1 - 5).toFixed(1)}px;height:${(y2 - y1 + 10).toFixed(1)}px"></span>`;
+    };
+    const cols = polls.map((p, i) => {
+        const d = i ? polls[i - 1].rank - p.rank : 0;
+        const mv = d ? `<span class="${d > 0 ? "ys-up" : "ys-down"}${Math.abs(d) <= 4 ? " ys-mv-small" : ""}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : "";
+        const bands = p.p10 > 25 ? "" : pill(Math.round(p.p10), Math.min(26, Math.round(p.p90)), "ys-x-b80")
+            + (p.p25 > 25 ? "" : pill(Math.round(p.p25), Math.min(26, Math.round(p.p75)), "ys-x-b50"));
+        return `<div class="ys-x-col" data-i="${i}">
+            <div class="ys-x-plot">${bands}<span class="ys-x-dot${p.rank > 25 ? " ys-x-dot-nr" : ""}" style="top:${_yearY(p.rank)}px"></span></div>
+            <div class="ys-x-wk">${_wsEsc(yearPollLabel(p.tab, true))}</div>
+            <div class="ys-x-mv">${mv}</div>
+            <div class="ys-x-sh"><span style="width:${Math.min(100, 100 * p.share).toFixed(0)}%"></span></div>
+            <div class="ys-x-games ys-games"></div>
+        </div>`;
+    }).join("");
+
+    const fans = yearTeamFans(s, team);
+    const chip = f => `<span class="ws-x-voter">${_wsEsc(f.voter)} <span class="ws-x-mv ${f.d > 0 ? "ws-up" : "ws-down"}">${f.d > 0 ? "+" : "−"}${Math.abs(f.d).toFixed(1)}</span></span>`;
+    const fansHtml = (fans.sup.length || fans.hat.length) ? `<div class="ys-x-fans">
+        ${fans.sup.length ? `<div class="ys-x-fanrow"><span class="ys-x-fanlab">Supporters</span>${fans.sup.map(chip).join("")}</div>` : ""}
+        ${fans.hat.length ? `<div class="ys-x-fanrow"><span class="ys-x-fanlab">Haters</span>${fans.hat.map(chip).join("")}</div>` : ""}
+    </div>` : "";
+
+    return `<div class="ws-detail ys-x">
+        <div class="ws-x-top"><div class="ws-x-kpis">${kpis}</div></div>
+        <div class="ys-x-key"><span><i class="ys-x-key-dot"></i>points rank</span><span><i class="ys-x-key-50"></i>middle 50% of ballots</span><span><i class="ys-x-key-80"></i>middle 80%</span></div>
+        <div class="ys-x-chart">
+            <div class="ys-x-gutter"><div class="ys-x-ylabels">${yLabels}</div><div class="ys-x-lane-lab ys-x-wk"></div><div class="ys-x-lane-lab ys-x-mv">Δ</div><div class="ys-x-lane-lab ys-x-sh-lab">Share</div><div class="ys-x-lane-lab ys-x-games-lab">W/L</div></div>
+            <div class="ys-x-cols"><div class="ys-x-grid">${grid}</div>${cols}</div>
+        </div>
+        <div class="ws-x-readout"></div>
+        ${fansHtml}
+    </div>`;
+}
+
+function yearReadoutHtml(team, polls, i, games) {
+    if (i == null) return "";
+    const p = polls[i], prev = i ? polls[i - 1] : null;
+    const head = p.rank <= 25 ? `#${p.rank}` : p.rawRank ? `NR · ${_yearOrd(p.rawRank)} in points` : "NR";
+    const bits = [];
+    if (prev && prev.rank !== p.rank) {
+        bits.push(p.rank > 25 && prev.rank <= 25 ? `out from #${prev.rank}`
+            : prev.rank > 25 ? "new to the top 25"
+            : `${prev.rank > p.rank ? "▲" : "▼"}${Math.abs(prev.rank - p.rank)} from #${prev.rank}`);
+    }
+    bits.push(`on ${p.on} of ${p.n} ballots`);
+    if (p.p10 <= 25) bits.push(`middle 80% ${_wsRangeText(p.p10, p.p90)}`);
+    else if (p.on) bits.push(`ranked #${p.top[0].r}–#${p.top[p.top.length - 1].r} where ranked`);
+    bits.push(`${(100 * p.share).toFixed(1)}% of max points`);
+    if (games?.length) bits.push(`${games.filter(g => g.result === "W").length}–${games.filter(g => g.result === "L").length} since last poll`);
+    const chips = p.top.slice(0, 5).map(x => `<span class="ws-x-voter">${_wsEsc(x.voter)} <span class="ws-x-mv">#${x.r}</span></span>`).join("");
+    return `<div class="ws-x-head"><span class="ws-x-head-r">${_wsEsc(yearPollLabel(p.tab))} · ${head}</span><span class="ws-x-head-sub">${bits.join(" · ")}</span></div>`
+        + (p.on ? `<div class="ws-x-voters"><span class="ys-x-fanlab">Highest</span>${chips}${p.n - p.on ? `<span class="ys-x-left">left off ${p.n - p.on}</span>` : ""}</div>` : "");
+}
+
+function fillYearSeasonGames(row, team, polls) {
+    const season = parseInt(polls[0]?.tab.dataset.year);
     if (!(season >= FIRST_SHOWN_YEAR)) return;
-    const windows = cards.map(c => (c.tab.dataset.week.startsWith("week-ap-") ? null : pollResultsWindow(c.tab.dataset.week)));
+    const windows = polls.map(p => (p.tab.dataset.week.startsWith("week-ap-") ? null : pollResultsWindow(p.tab.dataset.week)));
     const id = espnIdFor(team);
     if (!id || !windows.some(Boolean)) return;
     fetchTeamSchedule(id, season).then(sched => {
         if (!row.isConnected) return;
-        const slots = row.querySelectorAll(".ys-games");
-        windows.forEach((w, i) => {
-            if (!w || !slots[i]) return;
-            slots[i].innerHTML = sched.games.filter(g => {
+        const slots = row.querySelectorAll(".ys-x-games");
+        row._games = windows.map((w, i) => {
+            if (!w) return null;
+            const games = sched.games.filter(g => {
                 const t = Date.parse(g.date);
                 return g.result && t > w.start && t <= w.end;
-            }).map(g => {
+            });
+            if (slots[i]) slots[i].innerHTML = games.map(g => {
                 const name = g.opp.key ? conferenceDisplayName(g.opp.key) : g.opp.name || "?";
                 const site = g.site === "H" ? "vs" : g.site === "A" ? "@" : "N";
                 const rank = g.oppRank ? `#${g.oppRank} ` : g.oppSeed ? `(${g.oppSeed}) ` : "";
                 const day = new Date(g.date).toLocaleDateString([], { month: "short", day: "numeric" });
                 return `<span class="ys-g ${g.result === "W" ? "ys-w" : "ys-l"}" title="${_wsEsc(`${g.result} ${g.us}-${g.them} ${site} ${rank}${name} · ${day}`)}">${g.result}</span>`;
             }).join("");
+            return games;
         });
+        row._refreshReadout?.();
     }).catch(() => {});
 }
 
@@ -7654,18 +7855,45 @@ function toggleYearTeamDetail(tr, forceOpen = false) {
     const table = tr.closest("#year-team-stats");
     const s = table?._yearStats;
     if (!s) return;
-    const cards = yearSeasonCards(s, team);
-    if (!cards.length) return;
+    const polls = yearTeamSeason(s, team);
+    if (!polls.length) return;
     const row = document.createElement("tr");
     row.className = "ys-detail-row";
-    row.innerHTML = `<td colspan="${tr.children.length}"><div class="ys-season">${yearSeasonCardsHtml(cards, table._activeWeek)}</div></td>`;
+    row.innerHTML = `<td colspan="${tr.children.length}">${yearDetailHtml(s, team, polls)}</td>`;
     tr.after(row);
     tr.classList.add("expanded");
     _yearExpanded.add(team);
-    fillYearSeasonGames(row, team, cards);
+    if (tr.classList.contains("ys-more")) setYearMoreOpen(table, true);
+
+    const colsEl = row.querySelector(".ys-x-cols");
+    const readout = row.querySelector(".ws-x-readout");
+    let pinned = null, shown = null;
+    const show = i => {
+        shown = i;
+        colsEl.querySelectorAll(".ys-x-col").forEach(el => el.classList.toggle("ys-x-pinned", +el.dataset.i === pinned));
+        readout.innerHTML = yearReadoutHtml(team, polls, i, i == null ? null : row._games?.[i]);
+    };
+    row._refreshReadout = () => show(shown);
+    colsEl.addEventListener("mouseover", e => {
+        const col = e.target.closest(".ys-x-col");
+        if (col && pinned == null) show(+col.dataset.i);
+    });
+    colsEl.addEventListener("mouseleave", () => show(pinned));
+    colsEl.addEventListener("click", e => {
+        const col = e.target.closest(".ys-x-col");
+        if (!col) return;
+        const i = +col.dataset.i;
+        pinned = pinned === i ? null : i;
+        show(pinned ?? i);
+    });
+    show(null);
+    fillYearSeasonGames(row, team, polls);
+    fillYearRecords(row, parseInt(polls[0].tab.dataset.year));
 }
 
 document.getElementById("year-team-stats")?.addEventListener("click", e => {
+    const table = e.currentTarget;
+    if (e.target.closest(".ys-more-toggle")) { setYearMoreOpen(table, !_yearMoreOpen); return; }
     if (e.target.closest(".ys-detail-row")) return;
     const tr = e.target.closest("tr.ys-row");
     if (tr) toggleYearTeamDetail(tr);
