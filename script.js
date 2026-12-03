@@ -372,36 +372,14 @@ function applyHighlightStyles() {
         rules.push(`${cell}::before { content: ""; position: absolute; inset: 1px; border-radius: 3px; pointer-events: none; }`);
         rules.push(`body:not(.highlight-dim) ${cell}::before { box-shadow: inset 0 0 0 2px ${color}, 0 0 12px 2px ${color}; }`);
         rules.push(`body:not(.highlight-dim) .row-delta ${cell}::before, body:not(.highlight-dim) .row-cons ${cell}::before, body.delta-move:not(.highlight-dim) ${cell}::before, body.delta-cons:not(.highlight-dim) ${cell}::before, body.highlight-dim ${cell}::before { box-shadow: inset 0 0 0 2px ${color}; }`);
-        rules.push(`.chart-logo-ring[data-team="${team}"] { display: inline; stroke: ${color}; fill: ${color}; filter: url(#chart-glow-${cls}); }`);
-        rules.push(`.chart-stroke[data-team="${team}"] { stroke: ${color}; filter: url(#chart-glow-${cls}); }`);
-        rules.push(`.chart-fill[data-team="${team}"] { fill: ${color}; filter: url(#chart-glow-${cls}); }`);
+        rules.push(`#voter-history-table .week-stats-table tr[data-team="${team}"] .ws-hist { color: ${color}; }`);
         rules.push(`#voter-history-table .week-stats-table tr[data-team="${team}"] td { background: color-mix(in srgb, ${color} 22%, transparent); }`);
         rules.push(`#voter-history-table .week-stats-table tr[data-team="${team}"] td:first-child { box-shadow: inset 3px 0 0 ${color}; }`);
     });
     el.textContent = rules.join(" ");
-    updateChartGlowFilters();
 }
 
-// SVG glow filters for highlighted week graph data. CSS drop-shadow() isn't rendered on
-// SVG child elements in Safari, so use real <filter>s. userSpaceOnUse keeps zero-width
-// bars and zero-height caps from getting an empty filter region.
-function updateChartGlowFilters() {
-    let defs = document.getElementById("chart-glow-defs");
-    if (!defs) {
-        defs = document.createElementNS(SVG_NS, "svg");
-        defs.id = "chart-glow-defs";
-        defs.setAttribute("width", "0"); defs.setAttribute("height", "0");
-        defs.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;";
-        document.body.appendChild(defs);
-    }
-    defs.innerHTML = highlightClasses.map(cls => {
-        const color = getHighlightColors()[cls];
-        return `<filter id="chart-glow-${cls}" filterUnits="userSpaceOnUse" x="-1000" y="-1000" width="4000" height="4000">` +
-            `<feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="${color}" flood-opacity="1"/></filter>`;
-    }).join("");
-}
-
-// Shared toggle used by ballot logos, rank headers, and week graph logos
+// Shared toggle used by ballot logos, rank headers, and the Week Stats table
 function toggleTeamHighlight(team) {
     const isHighlighted = highlightClasses.some(c => highlightedTeams[c] === team);
     if (isHighlighted) {
@@ -2226,7 +2204,17 @@ function showYearPage() {
     const yearTabs = (isApMode ? getSortedApTabs() : getSortedTabs()).filter(t => t.dataset.year === year).reverse();
     const modal = document.getElementById("voter-history-modal");
     document.getElementById("voter-history-title").textContent = `${year}${isApMode ? " AP" : ""} Year`;
-    document.getElementById("year-team-stats").innerHTML = yearTabs.length ? buildSeasonTeamStatsHtml(seasonBallotStats(yearTabs)) : "";
+    const statsTable = document.getElementById("year-team-stats");
+    const expandable = parseInt(year) >= FIRST_SHOWN_YEAR;
+    const s = yearTabs.length ? seasonBallotStats(yearTabs) : null;
+    statsTable.innerHTML = s ? buildSeasonTeamStatsHtml(s, { expandable }) : "";
+    statsTable._yearStats = expandable ? s : null;
+    statsTable._activeWeek = isApMode
+        ? yearTabs.find(t => parseInt(t.dataset.weeknum) === _apCurrentWeekNum)?.dataset.week
+        : activeTab?.dataset.week;
+    if (expandable) statsTable.querySelectorAll("tr.ys-row").forEach(tr => {
+        if (_yearExpanded.has(tr.dataset.team)) toggleYearTeamDetail(tr, true);
+    });
     modal.dataset.chartType = "year";
 }
 
@@ -3571,62 +3559,179 @@ function renderWeekChartTitle(weekId, mode) {
     return { modal, table };
 }
 
-// Stats tab chart above the table: which one (Range / Spread / Outlook), remembered per
-// viewer in localStorage.
-const WEEK_CHART_KINDS = [
-    { key: "highlow", label: "Range" },
-    { key: "dots", label: "Spread" },
-    { key: "outlook", label: "Outlook" },
-];
-let _weekChartKind = "highlow";
+// ── Stats › Week › Stats tab ────────────────────────────────────────────────
+// A storylines strip (buildWeekStorylines()) above one table (buildWeekStatsTableHtml()) whose
+// Ballots column is a small histogram of every official ballot's rank for the team
+// (weekHistSvg()). Clicking a row opens its detail row (toggleWeekTeamDetail()): the team's
+// ballot numbers, a large histogram with last week's overlay, and the voters at a rank on hover. The logo and the
+// histogram toggle the team highlight instead. (The Range / Spread / Outlook charts that used to
+// sit above the table were removed on 2026-12-02; computeOutlookBands() is kept for later.)
+
+// Team keys whose detail row is open, kept across week navigation and re-renders.
+const _weekStatsExpanded = new Set();
 try {
-    const k = localStorage.getItem("weekStatsChart");
-    if (WEEK_CHART_KINDS.some(c => c.key === k)) _weekChartKind = k;
+    localStorage.removeItem("weekStatsChart");      // from the removed chart switcher
     localStorage.removeItem("weekStatsChartOpen");  // from the removed collapse control
 } catch (e) {}
-function setWeekChartKind(kind) {
-    _weekChartKind = kind;
-    try { localStorage.setItem("weekStatsChart", kind); } catch (e) {}
-}
 
-// Chart for the top of the Stats tab, with its switcher (Range Spread Outlook, styled like
-// the window title's Stats / Conference tabs) inside the plot's top-right corner.
-// Re-renders in place, so the table keeps its scroll.
-function buildWeekChartPanel(weekId) {
-    const panel = document.createElement("div");
-    panel.className = "week-chart-panel";
-    const switcher = document.createElement("div");
-    switcher.className = "week-chart-switch";
-    const body = document.createElement("div");
-    body.className = "week-chart-body";
+const _wsEsc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const _wsRankText = r => (r > 25 ? "NR" : `#${r}`);
+const _wsFmtRank = v => (Number.isInteger(v) ? `${v}` : v.toFixed(1));
+// "#4–#19", or "#1" when both ends match (hi / lo are fractional percentile ranks)
+const _wsRangeText = (hi, lo) => {
+    const a = _wsRankText(Math.round(hi)), b = _wsRankText(Math.round(lo));
+    return a === b ? a : `${a}–${b}`;
+};
+const _wsPercentile = (sortedArr, p) => {
+    if (sortedArr.length === 1) return sortedArr[0];
+    const idx = p * (sortedArr.length - 1);
+    const lo = Math.floor(idx);
+    const hi = Math.ceil(idx);
+    return sortedArr[lo] + (idx - lo) * (sortedArr[hi] - sortedArr[lo]);
+};
 
-    const labels = WEEK_CHART_KINDS.map(({ key, label }) => {
-        const s = document.createElement("span");
-        s.className = "week-chart-kind";
-        s.textContent = label;
-        s.addEventListener("click", () => { setWeekChartKind(key); render(); });
-        switcher.appendChild(s);
-        return { key, s };
+// Every number the Stats tab shows for one week (official ballots only; unranked = 26), or null
+// without official ballots. stats[team]: rank (points order), pts, firsts, count (ballots
+// ranking it), byRank {rank: [voters]}, nrVoters, avg / median / sd over the ballots that rank
+// it (sd only when 85%+ of ballots do, like the old Dev column), avgAll / sdAll with unranked as
+// 26 (for outlierKind()), hi / lo = 10th / 90th percentile rank.
+function weekBallotData(weekId) {
+    const block = document.getElementById(weekId);
+    const officialSection = block?.querySelectorAll(".ballot-section")[0];
+    if (!officialSection) return null;
+    const skip = ["Official Overall", "AP Overall", "Recency"];
+    const ballots = Array.from(officialSection.querySelectorAll(".voter-row"))
+        .filter(r => !r.classList.contains("row-weighted-ranking") && !r.classList.contains("row-pinned-agg")
+            && !skip.includes(getVoterName(r)))
+        .map(r => ({
+            voter: getVoterName(r) || "?",
+            teams: Array.from(r.querySelectorAll(".team-logo")).map(img => img.dataset.team).slice(0, 25),
+        }))
+        .filter(b => b.teams.length);
+    const total = ballots.length;
+    if (!total) return null;
+
+    const stats = {};
+    ballots.forEach(({ voter, teams }) => teams.forEach((team, i) => {
+        const r = i + 1;
+        const s = stats[team] || (stats[team] = { team, ranked: [], byRank: {}, pts: 0, firsts: 0 });
+        s.ranked.push(r);
+        if (!s.byRank[r]) s.byRank[r] = [];
+        s.byRank[r].push(voter);
+        s.pts += 26 - r;
+        if (r === 1) s.firsts++;
+    }));
+    // Points order, ties in first-seen order (same as Official Overall and the old table)
+    const order = Object.values(stats).sort((a, b) => b.pts - a.pts).map(s => s.team);
+    const ballotSets = ballots.map(b => new Set(b.teams));
+    order.forEach((team, i) => {
+        const s = stats[team];
+        s.rank = i + 1;
+        s.count = s.ranked.length;
+        const sortedRanked = [...s.ranked].sort((a, b) => a - b);
+        const mid = Math.floor(sortedRanked.length / 2);
+        s.median = sortedRanked.length % 2 ? sortedRanked[mid] : (sortedRanked[mid - 1] + sortedRanked[mid]) / 2;
+        s.avg = s.ranked.reduce((a, b) => a + b, 0) / s.count;
+        s.sd = s.count / total > 0.84
+            ? Math.sqrt(s.ranked.reduce((a, r) => a + (r - s.avg) ** 2, 0) / s.count)
+            : null;
+        s.nrVoters = ballots.filter((b, j) => !ballotSets[j].has(team)).map(b => b.voter);
+        const all = [...sortedRanked, ...Array(total - s.count).fill(26)];
+        s.avgAll = all.reduce((a, b) => a + b, 0) / total;
+        s.sdAll = Math.sqrt(all.reduce((a, r) => a + (r - s.avgAll) ** 2, 0) / total);
+        s.hi = _wsPercentile(all, 0.10);
+        s.lo = _wsPercentile(all, 0.90);
     });
 
-    const render = () => {
-        labels.forEach(({ key, s }) => s.classList.toggle("active", key === _weekChartKind));
-        body.innerHTML = "";
-        const svg = buildWeekChartSvg(weekId, _weekChartKind);
-        if (svg) body.appendChild(svg);
+    // Previous poll of the same season: its Official Overall order and its points
+    const isAp = weekId.startsWith("week-ap-");
+    const tabs = isAp ? getSortedApTabs() : getSortedTabs();
+    const idx = tabs.findIndex(t => t.dataset.week === weekId);
+    const year = tabs[idx]?.dataset.year;
+    const prevTab = tabs[idx + 1];
+    const prevRank = {};
+    const prevPts = {};
+    let prevVoters = 0;
+    const prevBallots = {};   // voter → their previous-poll ballot (team keys), for the detail rows
+    if (prevTab && prevTab.dataset.year === year) {
+        const prevWeek = buildDeltaData(true)[prevTab.dataset.week];
+        (prevWeek?.["Official Overall"] || []).forEach((t, i) => { prevRank[t] = i + 1; });
+        Object.entries(prevWeek || {}).forEach(([voter, teams]) => {
+            if (voter === "Official Overall") return;
+            if (voter !== "AP Overall") prevBallots[voter] = teams.slice(0, 25);
+            prevVoters++;
+            teams.slice(0, 25).forEach((t, i) => { prevPts[t] = (prevPts[t] || 0) + (25 - i); });
+        });
+    }
+    return {
+        weekId, isAp, tabs, idx, year, ballots, total, stats, order,
+        top25: order.slice(0, 25), receivingVotes: order.slice(25),
+        prevRank, prevPts, prevVoters, prevBallots, hasPrev: Object.keys(prevRank).length > 0,
     };
-    render();
-    panel.append(switcher, body);
-    return panel;
 }
 
-// Opens the Stats › Week window. mode: "stats" (chart + table) or "conf". The old chart
-// tab keys ("highlow" / "dots" / "outlook") still work: they open Stats with that chart shown.
-function showWeekHighLowChart(weekId, mode = "stats") {
-    if (WEEK_CHART_KINDS.some(c => c.key === mode)) {
-        setWeekChartKind(mode);
-        mode = "stats";
+// Ballot histogram for one team: a bar per rank 1–25 plus an NR bar set apart, heights scaled
+// to the tallest ranked bar (NR capped at full height, so a mostly-unranked team still shows
+// its ranked votes). Bars outside the middle 80% of ballots (P10–P90) are faded; a mark under
+// the axis shows the team's consensus rank. Bars use currentColor, so the team highlight
+// recolors them (applyHighlightStyles()).
+function weekHistSvg(s, { bw = 4, gap = 1, h = 16, labels = false, mark = "cons" } = {}) {
+    const nrGap = Math.max(4, bw);
+    const x = r => (r - 1) * (bw + gap) + (r === 26 ? nrGap : 0);
+    const W = x(26) + bw;
+    const tickH = Math.max(2, Math.round(bw / 3));
+    const markH = mark === "avg" ? 4 : tickH;
+    const H = h + 2 + markH + (labels ? 13 : 0);
+    const countAt = r => (r === 26 ? s.nrVoters.length : (s.byRank[r] || []).length);
+    let maxRanked = 1;
+    for (let r = 1; r <= 25; r++) maxRanked = Math.max(maxRanked, countAt(r));
+    const loR = Math.floor(s.hi), hiR = Math.ceil(s.lo);
+    let out = "";
+    for (let r = 1; r <= 26; r++) {
+        const c = countAt(r);
+        if (!c) continue;
+        const bh = Math.max(1.5, Math.min(1, c / maxRanked) * h);
+        const cls = r === 26 ? "ws-hist-nr" : (r < loR || r > hiR ? "ws-hist-tail" : "ws-hist-bar");
+        out += `<rect class="${cls}" x="${x(r)}" y="${(h - bh).toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}"/>`;
     }
+    out += `<rect class="ws-hist-axis" x="0" y="${h}" width="${x(25) + bw}" height="1"/>`;
+    out += `<rect class="ws-hist-axis" x="${x(26)}" y="${h}" width="${bw}" height="1"/>`;
+    if (mark === "avg") {
+        // ▲ under the axis at the average rank (over the ballots that rank the team)
+        const cx = (s.avg - 1) * (bw + gap) + bw / 2;
+        out += `<path class="ws-hist-avg" d="M${(cx - 3).toFixed(1)} ${h + 2 + markH} L${cx.toFixed(1)} ${h + 1.5} L${(cx + 3).toFixed(1)} ${h + 2 + markH} Z"/>`;
+    } else if (s.rank <= 25) {
+        out += `<rect class="ws-hist-tick" x="${x(s.rank)}" y="${h + 2}" width="${bw}" height="${tickH}"/>`;
+    }
+    if (labels) {
+        [1, 5, 10, 15, 20, 25, 26].forEach(r => {
+            out += `<text class="ws-hist-label" x="${x(r) + bw / 2}" y="${H - 1}" text-anchor="middle">${r === 26 ? "NR" : r}</text>`;
+        });
+    }
+    return `<svg class="ws-hist" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${out}</svg>`;
+}
+
+// One game chip in the Games column: site (vs home / @ away / N neutral), opponent
+// logo, score (ours first). Opponent's AP rank (or seed), name and date are in the tooltip.
+function weekGameChipHtml(g) {
+    const esc = _wsEsc;
+    const siteWord = g.site === "H" ? "vs" : g.site === "A" ? "@" : "neutral vs";
+    const name = g.opp.key ? conferenceDisplayName(g.opp.key) : g.opp.name || "?";
+    const rank = g.oppRank ? `${g.oppRank}` : g.oppSeed ? `(${g.oppSeed})` : "";
+    const day = new Date(g.date).toLocaleDateString([], { month: "short", day: "numeric" });
+    const tip = esc(`${g.result} ${g.us}-${g.them} ${siteWord} ${g.oppRank ? `#${rank} ` : rank ? rank + " " : ""}${name} · ${day}${g.note ? ` · ${g.note}` : ""}`);
+    const src = g.opp.key ? null : oppLogoSrc(g.opp) || (g.opp.id ? espnLogoUrl(g.opp.id) : null);
+    const logo = g.opp.key
+        ? `<img class="records-opp-logo records-logo" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
+        : src ? `<img class="records-opp-logo" src="${esc(src)}" data-filler="${esc(name)}" alt="">`
+        : logoFillerHtml("records-opp-logo", name, "");
+    return `<span class="ws-opp ${g.result === "W" ? "ws-win" : "ws-loss"}"${g.opp.key ? ` data-team="${esc(g.opp.key)}"` : ""} title="${tip}"><span class="ws-opp-site">${g.site === "H" ? "vs" : g.site === "A" ? "@" : "N"}</span>${logo}<span class="ws-opp-score">${g.us}-${g.them}</span></span>`;
+}
+
+// Opens the Stats › Week window. mode: "stats" (storylines + table) or "conf". The old chart
+// keys ("highlow" / "dots" / "outlook") open Stats.
+function showWeekHighLowChart(weekId, mode = "stats") {
+    if (mode !== "conf") mode = "stats";
     // Conference tab: charts + per-conference stats table (2025+)
     if (mode === "conf") {
         const view = buildConferenceView(weekId);
@@ -3642,438 +3747,344 @@ function showWeekHighLowChart(weekId, mode = "stats") {
         modal.classList.add("open");
         return;
     }
-    // Stats tab: chart panel on top, per-team week statistics table below. Clicking a
-    // table row toggles that team's highlight, which also lights it up in the chart.
-    const html = buildWeekStatsTableHtml(weekId);
-    if (html === null) return;
+    const data = weekBallotData(weekId);
+    if (!data) return;
     const { modal, table } = renderWeekChartTitle(weekId, "stats");
     table.classList.remove("week-stats-table");
     table.style.cssText = "display:block; white-space:normal; width:100%;";
     table.innerHTML = "";
-    table.appendChild(buildWeekChartPanel(weekId));
+
     const statsTable = document.createElement("table");
     statsTable.className = "week-stats-table";
-    statsTable.innerHTML = html;
+    statsTable.classList.toggle("ws-ghost-off", !_weekGhost);
+    statsTable.innerHTML = buildWeekStatsTableHtml(weekId, data);
+    statsTable._data = data;
     initRecordsLogos(statsTable);
-    fillWeekResults(statsTable, weekId);
+    statsTable._results = fillWeekResults(statsTable, weekId);
     fillWeekRecords(statsTable, weekId);
+    if (_weekRvOpen) setWeekRvOpen(statsTable, true);
     statsTable.addEventListener("click", e => {
-        // W / L opponent names highlight the opponent, not the row's team.
+        if (e.target.closest(".ws-rv-toggle")) { setWeekRvOpen(statsTable, !statsTable.classList.contains("ws-rv-open")); return; }
+        // Game chips highlight the opponent, not the row's team.
         const opp = e.target.closest(".ws-opp[data-team]");
         if (opp) { toggleTeamHighlight(opp.dataset.team); return; }
+        if (e.target.closest(".ws-detail-row")) return;
         const row = e.target.closest("tr[data-team]");
-        if (row) toggleTeamHighlight(row.dataset.team);
+        if (!row) return;
+        if (e.target.closest(".ws-logo-cell")) toggleTeamHighlight(row.dataset.team);
+        else toggleWeekTeamDetail(row);
     });
-    table.appendChild(statsTable);
+
+    const stories = buildWeekStorylines(data, statsTable);
+    table.append(stories, statsTable);
+    statsTable.querySelectorAll("tr[data-team]").forEach(tr => {
+        if (_weekStatsExpanded.has(tr.dataset.team)) toggleWeekTeamDetail(tr, true);
+    });
     modal.dataset.chartType = "highlow";
     modal.dataset.chartMode = "stats";
     modal.classList.add("open");
 }
 
-// Range ("highlow") / Spread ("dots") / Outlook chart SVG for a week, or null without
-// official ballots. Logos and data marks click to toggle the team highlight.
-function buildWeekChartSvg(weekId, mode) {
-    const block = document.getElementById(weekId);
-    if (!block) return null;
-    const sections = block.querySelectorAll(".ballot-section");
-    const officialSection = sections[0];
-    if (!officialSection) return null;
+// Detail row "Last week" overlay (dashed outline of the previous poll's ballots for the team,
+// scaled to this week's voter count). On by default; saved in localStorage weekStatsGhost.
+let _weekGhost = (() => { try { return localStorage.getItem("weekStatsGhost") !== "0"; } catch (e) { return true; } })();
+const WEEK_DETAIL_BAR_H = 128;   // px, tallest bar in the detail histogram
 
-    const voterRows = Array.from(officialSection.querySelectorAll(".voter-row"))
-        .filter(r => getVoterName(r) !== "Official Overall");
-    const totalVoters = voterRows.length;
-    if (totalVoters === 0) return null;
+// A voter's move for the team since their own previous ballot (unranked = #26).
+// p = their previous rank (26 = left off), or null when they had no ballot last week.
+function _wsVoterMove(p, r) {
+    if (p == null) return { cls: "", txt: "new" };
+    if (p === r) return { cls: "", txt: "=" };
+    if (p >= 26) return { cls: "ws-up", txt: "from NR" };
+    return p > r ? { cls: "ws-up", txt: `▲${p - r}` } : { cls: "ws-down", txt: `▼${r - p}` };
+}
 
-    const teamRankSum = {};
-    const teamVoterCount = {};
-    const teamPoints = {};
-    const teamRanks = {};
-    const teamRankVoters = {};
-    const allVoterNames = [];
-    voterRows.forEach(row => {
-        const voterName = getVoterName(row);
-        allVoterNames.push(voterName);
-        const teams = Array.from(row.querySelectorAll(".team-logo")).map(img => img.dataset.team);
-        teams.slice(0, 25).forEach((team, i) => {
-            const rank = i + 1;
-            teamRankSum[team] = (teamRankSum[team] || 0) + rank;
-            teamVoterCount[team] = (teamVoterCount[team] || 0) + 1;
-            teamPoints[team] = (teamPoints[team] || 0) + (26 - rank);
-            if (!teamRanks[team]) teamRanks[team] = [];
-            teamRanks[team].push(rank);
-            if (!teamRankVoters[team]) teamRankVoters[team] = {};
-            if (!teamRankVoters[team][rank]) teamRankVoters[team][rank] = [];
-            teamRankVoters[team][rank].push(voterName);
-        });
+// Opens (or, without forceOpen, toggles) a Stats-tab row's detail row: the team's ballot
+// numbers, a large histogram (counts on every bar, the consensus rank marked under the axis,
+// last week's ballots as dashed outlines) and a readout that lists the voters at a rank on
+// hover (click a bar to keep it), each with their own move since last week.
+function toggleWeekTeamDetail(tr, forceOpen = false) {
+    const team = tr.dataset.team;
+    const next = tr.nextElementSibling;
+    if (next?.classList.contains("ws-detail-row")) {
+        if (forceOpen) return next;
+        next.remove();
+        tr.classList.remove("expanded");
+        _weekStatsExpanded.delete(team);
+        return null;
+    }
+    const statsTable = tr.closest("table.week-stats-table");
+    const data = statsTable?._data;
+    const s = data?.stats[team];
+    if (!s) return null;
+    _weekStatsExpanded.add(team);
+    tr.classList.add("expanded");
+    const esc = _wsEsc;
+
+    // This week's and (scaled) last week's ballot counts per rank, 1–25 + NR
+    const countAt = r => (r === 26 ? s.nrVoters.length : (s.byRank[r] || []).length);
+    const prevRankOf = {};   // voter → their rank for the team last week (26 = left off)
+    const prevCount = Array(27).fill(0);
+    Object.entries(data.prevBallots).forEach(([voter, teams]) => {
+        const i = teams.indexOf(team);
+        const r = i === -1 ? 26 : i + 1;
+        prevRankOf[voter] = r;
+        prevCount[r]++;
     });
-    // Populate NR voters (rank 26) for each team
-    Object.keys(teamRankVoters).forEach(team => {
-        const rankedSet = new Set(Object.values(teamRankVoters[team]).flat());
-        const nrVoters = allVoterNames.filter(v => !rankedSet.has(v));
-        if (nrVoters.length > 0) teamRankVoters[team][26] = nrVoters;
-    });
-
-    const percentileRank = (sortedArr, p) => {
-        if (sortedArr.length === 1) return sortedArr[0];
-        const idx = p * (sortedArr.length - 1);
-        const lo = Math.floor(idx);
-        const hi = Math.ceil(idx);
-        return sortedArr[lo] + (idx - lo) * (sortedArr[hi] - sortedArr[lo]);
-    };
-
-    const top25 = Object.entries(teamPoints).sort((a, b) => b[1] - a[1]).map(([t]) => t).slice(0, 25);
-    let chartData = top25.map(team => {
-        const avg = teamRankSum[team] / teamVoterCount[team];
-        const count = teamVoterCount[team];
-        const allRanks = [...teamRanks[team], ...Array(totalVoters - count).fill(26)].sort((a, b) => a - b);
-        const hi = percentileRank(allRanks, 0.10);
-        const lo = percentileRank(allRanks, 0.90);
-        const rankVoters = teamRankVoters[team] || {};
-        return { team, avg, hi, lo, allRanks, rankVoters };
-    });
-
-    // Outlook mode (official ballots only, never provisional):
-    //   circle = this week's mean voter rank (unranked = 26). A 5-week weighted mean was
-    //            tried here and predicted the next 1-4 weeks worse (MAE 3.3/3.8 vs 2.5/3.3).
-    //   inner band (Likely, ~50%): percentiles of this week's ballot ranks.
-    //   outer band (Outlook, ~77.5%): ceiling = a low percentile of each current voter's best
-    //            rank over the last 5 polls, floor = a high percentile of their worst rank,
-    //            capped at this week's 90th percentile + 5; then widened by OUTER_MARGIN ranks
-    //            on each side, which shrinks as history builds (1 poll of history: 3.5 ... 5: 0).
-    //            Inner is clamped inside outer.
-    //   Percentiles come from BAND_PCT in computeOutlookBands (per rank tier, separate tables
-    //   for Userpoll and AP). Backtested leave-one-season-out on Userpoll 2016-2022 + 2025-2026
-    //   and AP 2022-2026 (#1-25 teams, consensus rank in each of the next 4 polls): Likely
-    //   ~50% and Outlook ~77-78% in every tier, misses split about evenly above and below.
-    if (mode === "outlook") {
-        const bands = computeOutlookBands(weekId, top25);
-        if (!bands) return null;
-        chartData = bands.map(b => ({ ...b, allRanks: [], rankVoters: {} }));
+    const prevN = Object.keys(data.prevBallots).length;
+    const scale = prevN ? data.total / prevN : 0;
+    let max = 1;
+    for (let r = 1; r <= 25; r++) max = Math.max(max, countAt(r), prevCount[r] * scale);
+    const px = c => (c ? Math.max(2, Math.min(1, c / max) * WEEK_DETAIL_BAR_H) : 0);
+    const loR = Math.floor(s.hi), hiR = Math.ceil(s.lo);
+    let cols = "", axis = "";
+    for (let r = 1; r <= 26; r++) {
+        const c = countAt(r);
+        const cls = "ws-x-col" + (r === 26 ? " ws-x-nr" : r < loR || r > hiR ? " ws-x-tail" : "") + (c ? "" : " ws-x-empty");
+        const ghost = data.hasPrev && prevCount[r] ? `<div class="ws-x-ghost" style="height:${px(prevCount[r] * scale).toFixed(1)}px"></div>` : "";
+        cols += `<div class="${cls}" data-r="${r}">${ghost}<span class="ws-x-cnt">${c || ""}</span><div class="ws-x-bar" style="height:${px(c).toFixed(1)}px"></div></div>`;
+        const minor = r === 26 || r === 1 || r % 5 === 0 ? "" : " ws-x-minor";
+        axis += `<div class="ws-x-lab${r === 26 ? " ws-x-nr" : ""}${r === s.rank ? " ws-x-cons" : ""}${minor}">${r === 26 ? "NR" : r}</div>`;
     }
 
-    // Tier coloring: fixed rank zones so a color means roughly the same area week to week.
-    // Nominal zones: 1-4, 5-8, 9-14, 15-20, 21-25. Only the edge teams of each boundary can
-    // change color, by one position, when separated by a large jump (>= TIER_JUMP) in avg rank.
-    const tierColors = [
-        { fill: "#cc3333", stroke: "#aa1111" },  // red    (1-4)
-        { fill: "#e88c1a", stroke: "#c06a00" },  // orange (5-8)
-        { fill: "#2ea043", stroke: "#1a7f37" },  // green  (9-14)
-        { fill: "#4488cc", stroke: "#2266aa" },  // blue   (15-20)
-        { fill: "#999",    stroke: "#777"    },  // gray   (21-25)
-    ];
-    const TIER_JUMP = 1.5;
-    const nominalBreaks = [4, 8, 14, 20];  // 0-based index of first team in the next zone
-    const avgs = chartData.map(d => d.avg);
-    // True if there's a large jump between team idx-1 and team idx (epsilon absorbs float error)
-    const isJump = idx => idx >= 1 && idx < avgs.length && avgs[idx] - avgs[idx - 1] >= TIER_JUMP - 1e-9;
-    const breakIdxs = nominalBreaks.map(b => {
-        if (isJump(b)) return b;          // boundary already sits on a large jump: no change
-        if (isJump(b - 1)) return b - 1;  // upper edge team drops to the lower color
-        if (isJump(b + 1)) return b + 1;  // lower edge team moves up to the higher color
-        return b;
-    });
-    // Assign tier index to each team
-    chartData.forEach((d, i) => {
-        let tier = 0;
-        for (const bi of breakIdxs) { if (i >= bi) tier++; }
-        d.tier = tier;
-        d.color = tierColors[d.tier];
-    });
+    // Middle half of all ballots (unranked = 26), for the default readout
+    const all = [];
+    for (let r = 1; r <= 26; r++) for (let k = countAt(r); k > 0; k--) all.push(r);
+    const q = f => _wsRankText(Math.round(_wsPercentile(all, f)));
+    const half = q(0.25) === q(0.75) ? q(0.25) : `${q(0.25)}–${q(0.75)}`;
+    const kpi = (v, l) => `<div class="ws-x-kpi"><span class="ws-x-kpi-v">${v}</span><span class="ws-x-kpi-l">${l}</span></div>`;
+    const kpis = kpi(`${s.count}/${data.total}`, "ballots")
+        + kpi(`#${_wsFmtRank(s.median)}`, "median")
+        + kpi(s.avg.toFixed(1), "average")
+        + kpi(_wsRangeText(s.hi, s.lo), "middle 80%")
+        + kpi(s.sd != null ? s.sd.toFixed(1) : "—", "deviation")
+        + kpi(s.pts.toLocaleString(), "points")
+        + (s.firsts ? kpi(s.firsts, `#1 vote${s.firsts === 1 ? "" : "s"}`) : "");
+    const ghostBtn = data.hasPrev
+        ? `<button type="button" class="ws-x-ghost-btn" aria-pressed="${_weekGhost}"><span class="ws-x-ghost-sw"></span>Last week</button>` : "";
+    const defaultReadout = `<div class="ws-x-sum">${esc(shortTeamName(team))} is ${_wsRankText(s.rank)} on points; the middle half of ballots have them ${half}.</div>`
+        + `<div class="ws-x-hint">Hover a bar to see who voted there${data.hasPrev ? " and where each had them last week" : ""} · click to keep it open</div>`;
 
-    // Outlook graph: order by this week's overall rank (colors follow each team's
-    // tier by this week's avg voter rank).
-    if (mode === "outlook") {
-        const overallPos = t => { const p = top25.indexOf(t); return p === -1 ? Infinity : p; };
-        chartData = chartData
-            .map((d, i) => ({ d, i }))
-            .sort((a, b) => (overallPos(a.d.team) - overallPos(b.d.team)) || (a.i - b.i))
-            .map(x => x.d);
+    const row = document.createElement("tr");
+    row.className = "ws-detail-row";
+    row.innerHTML = `<td colspan="${tr.children.length}"><div class="ws-detail">
+        <div class="ws-x-top"><div class="ws-x-kpis">${kpis}</div>${ghostBtn}</div>
+        <div class="ws-x-hist">${cols}</div>
+        <div class="ws-x-axis">${axis}</div>
+        <div class="ws-x-readout">${defaultReadout}</div>
+    </div></td>`;
+    tr.after(row);
+    if (tr.classList.contains("ws-rv-more")) setWeekRvOpen(statsTable, true);
+
+    const hist = row.querySelector(".ws-x-hist");
+    const readout = row.querySelector(".ws-x-readout");
+    let pinned = null;
+    const show = r => {
+        hist.querySelectorAll(".ws-x-col").forEach(el => {
+            el.classList.toggle("ws-x-on", +el.dataset.r === r);
+            el.classList.toggle("ws-x-pinned", +el.dataset.r === pinned);
+        });
+        if (r == null) { readout.innerHTML = defaultReadout; return; }
+        const voters = (r === 26 ? s.nrVoters : s.byRank[r] || []).slice()
+            .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+        const pct = Math.round(100 * voters.length / data.total);
+        const last = data.hasPrev ? ` · last week ${prevCount[r]} at ${_wsRankText(r)}` : "";
+        const chips = voters.map(v => {
+            const mv = data.hasPrev ? _wsVoterMove(prevRankOf[v] ?? null, r) : null;
+            return `<span class="ws-x-voter">${esc(v)}${mv ? ` <span class="ws-x-mv ${mv.cls}">${mv.txt}</span>` : ""}</span>`;
+        }).join("");
+        readout.innerHTML = `<div class="ws-x-head"><span class="ws-x-head-r">${_wsRankText(r)} · ${voters.length} ballot${voters.length === 1 ? "" : "s"}</span>`
+            + `<span class="ws-x-head-sub">${pct}% of voters${last}</span></div><div class="ws-x-voters">${chips}</div>`;
+    };
+    hist.addEventListener("mouseover", e => {
+        const col = e.target.closest(".ws-x-col:not(.ws-x-empty)");
+        if (col) show(+col.dataset.r);
+    });
+    hist.addEventListener("mouseleave", () => show(pinned));
+    hist.addEventListener("click", e => {
+        const col = e.target.closest(".ws-x-col:not(.ws-x-empty)");
+        if (!col) return;
+        const r = +col.dataset.r;
+        pinned = pinned === r ? null : r;
+        show(pinned ?? r);
+    });
+    row.querySelector(".ws-x-ghost-btn")?.addEventListener("click", () => {
+        _weekGhost = !_weekGhost;
+        try { localStorage.setItem("weekStatsGhost", _weekGhost ? "1" : "0"); } catch (e) {}
+        statsTable.classList.toggle("ws-ghost-off", !_weekGhost);
+        statsTable.querySelectorAll(".ws-x-ghost-btn").forEach(b => b.setAttribute("aria-pressed", String(_weekGhost)));
+    });
+    return row;
+}
+
+// Storylines above the Stats table: one headline (a big number, left) plus a grid of
+// auto-picked facts about the week, each a card that opens its team's detail row. Cards appear
+// only when they apply; the loss cards wait for the Games data (fillWeekResults()).
+// Headline: the #1 race when it's close, else the biggest riser, else the #1 votes.
+function buildWeekStorylines(data, statsTable) {
+    const wrap = document.createElement("div");
+    wrap.className = "ws-stories";
+    const grid = document.createElement("div");
+    grid.className = "ws-stories-grid";
+    wrap.appendChild(grid);
+    const esc = _wsEsc;
+    const S = data.stats;
+    const name = t => esc(shortTeamName(t));
+    const card = (label, team, html) => {
+        const el = document.createElement(team ? "button" : "div");
+        el.className = "ws-story";
+        if (team) { el.type = "button"; el.dataset.team = team; }
+        const logo = team ? `<img class="logo-sm records-logo ws-story-logo" data-team="${esc(team)}" alt="">` : "";
+        el.innerHTML = `<span class="ws-story-label">${label}</span><span class="ws-story-body">${logo}<span class="ws-story-text">${html}</span></span>`;
+        grid.appendChild(el);
+        initRecordsLogos(el);
+    };
+    const lead = (label, team, num, numClass, text, sub) => {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "ws-story ws-lead";
+        el.dataset.team = team;
+        el.innerHTML = `<span class="ws-story-label">${label}</span>`
+            + `<span class="ws-lead-row"><span class="ws-lead-num ${numClass}">${num}</span>`
+            + `<img class="records-logo ws-lead-logo" data-team="${esc(team)}" alt=""></span>`
+            + `<span class="ws-lead-text">${text}</span>`
+            + (sub ? `<span class="ws-lead-sub">${sub}</span>` : "");
+        wrap.insertBefore(el, grid);
+        initRecordsLogos(el);
+    };
+    const currRank = t => Math.min(26, S[t]?.rank || 26);
+
+    // Biggest riser / faller vs the previous poll (unranked = #26, like the Δ column)
+    let dropTeam = null, up = null, down = null;
+    if (data.hasPrev) {
+        const teams = new Set([...data.top25, ...Object.keys(data.prevRank).filter(t => data.prevRank[t] <= 25)]);
+        const moves = [...teams].map(t => ({ t, curr: currRank(t), prev: Math.min(26, data.prevRank[t] || 26) }))
+            .filter(m => m.curr <= 25 || m.prev <= 25)
+            .map(m => Object.assign(m, { d: m.prev - m.curr }));
+        up = moves.filter(m => m.d > 0).sort((a, b) => b.d - a.d || a.curr - b.curr)[0] || null;
+        down = moves.filter(m => m.d < 0).sort((a, b) => a.d - b.d || a.prev - b.prev)[0] || null;
     }
 
-    const svgNS = SVG_NS;
-    // Shorter than the old standalone chart (460) so the table below stays in view.
-    // No "Rank" axis title (the 1…25 ticks speak for themselves), so mL only fits the ticks.
-    const W = 900, H = 380;
-    const mL = 28, mR = 16, mT = 28, mB = 52;
-    const cW = W - mL - mR, cH = H - mT - mB;
-
-    const svg = document.createElementNS(svgNS, "svg");
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    svg.style.cssText = "width:min(860px,90vw);display:block;margin:0 auto;";
-
-    const n = chartData.length;
-    const slotW = cW / n;
-    const xPos = i => mL + (i + 0.5) * slotW;
-    const yPos = r => mT + ((r - 1) / 25) * cH;  // rank 1 at top, 26 (NR) at bottom
-
-    const { axisColor, gridColor, borderColor, nrGridColor, circleStroke } = svgColors();
-
-    // Rank gridlines + y-axis labels
-    [1, 5, 10, 15, 20, 25, 26].forEach(r => {
-        const y = yPos(r);
-        const line = document.createElementNS(svgNS, "line");
-        line.setAttribute("x1", mL); line.setAttribute("x2", mL + cW);
-        line.setAttribute("y1", y); line.setAttribute("y2", y);
-        line.setAttribute("stroke", r === 26 ? nrGridColor : gridColor);
-        line.setAttribute("stroke-width", "1");
-        if (r === 26) line.setAttribute("stroke-dasharray", "3,3");
-        svg.appendChild(line);
-        if (r === 26) return;  // unranked line has no label
-        const txt = document.createElementNS(svgNS, "text");
-        txt.setAttribute("x", mL - 6); txt.setAttribute("y", y + 4);
-        txt.setAttribute("text-anchor", "end"); txt.setAttribute("font-size", "11");
-        txt.setAttribute("fill", axisColor);
-        txt.textContent = r;
-        svg.appendChild(txt);
-    });
-
-    // Chart border
-    const border = document.createElementNS(svgNS, "rect");
-    border.setAttribute("x", mL); border.setAttribute("y", mT);
-    border.setAttribute("width", cW); border.setAttribute("height", cH);
-    border.setAttribute("fill", "none"); border.setAttribute("stroke", borderColor);
-    border.setAttribute("stroke-width", "1");
-    svg.appendChild(border);
-
-    const logoSize = Math.min(20, slotW - 4);
-    const clickToHighlight = (el, team) => {
-        el.style.cursor = "pointer";
-        el.addEventListener("click", () => toggleTeamHighlight(team));
-    };
-
-    // Clickable team logo below the x-axis; the ring behind it lights up via the
-    // same highlight rules as ballot logos, so state stays in sync both ways.
-    // Consensus rank (when given) is printed below the logo in the Conference tab's rank
-    // badge style (.chart-logo-rank mirrors .conf-team-rank's font/color/weight).
-    const appendChartLogo = (team, x, rank = null) => {
-        const lx = x - logoSize / 2, ly = mT + cH + 6;
-        const ring = document.createElementNS(svgNS, "rect");
-        ring.setAttribute("class", "chart-logo-ring");
-        ring.dataset.team = team;
-        ring.setAttribute("x", lx - 2); ring.setAttribute("y", ly - 2);
-        ring.setAttribute("width", logoSize + 4); ring.setAttribute("height", logoSize + 4);
-        ring.setAttribute("rx", "4"); ring.setAttribute("ry", "4");
-        svg.appendChild(ring);
-
-        const img = document.createElementNS(svgNS, "image");
-        img.setAttribute("class", "chart-logo");
-        img.dataset.team = team;
-        img.setAttribute("href", logoSrc(team));
-        img.setAttribute("x", lx);
-        img.setAttribute("y", ly);
-        img.setAttribute("width", logoSize); img.setAttribute("height", logoSize);
-        img.style.cursor = "pointer";
-        img.addEventListener("click", () => toggleTeamHighlight(team));
-        svg.appendChild(img);
-
-        if (rank !== null) {
-            const rankTxt = document.createElementNS(svgNS, "text");
-            rankTxt.setAttribute("class", "chart-logo-rank");
-            rankTxt.setAttribute("x", x); rankTxt.setAttribute("y", mT + cH + logoSize + 18);
-            rankTxt.setAttribute("text-anchor", "middle");
-            rankTxt.textContent = rank;
-            svg.appendChild(rankTxt);
-        }
-    };
-
-    if (mode === "highlow" || mode === "outlook") {
-        const capW = Math.min(7, slotW * 0.28);
-
-        // Shared tooltip group
-        const tipG = document.createElementNS(svgNS, "g");
-        tipG.setAttribute("pointer-events", "none");
-        tipG.style.display = "none";
-        const tipRect = document.createElementNS(svgNS, "rect");
-        tipRect.setAttribute("rx", "4"); tipRect.setAttribute("ry", "4");
-        tipRect.setAttribute("fill", "#1a1a2e"); tipRect.setAttribute("fill-opacity", "0.92");
-        tipRect.setAttribute("stroke", "#4488cc"); tipRect.setAttribute("stroke-width", "1");
-        tipG.appendChild(tipRect);
-        svg.appendChild(tipG);
-
-        chartData.forEach(({ team, avg, hi, lo, innerHi, innerLo, color }, i) => {
-            const x = xPos(i);
-            const yHi = yPos(hi);
-            const yLo = yPos(lo);
-            const yAvg = yPos(avg);
-
-            if (mode === "outlook") {
-                // Two nested bands: pale outer (~75%), solid inner (~50%)
-                const bandW = Math.max(4, Math.min(10, slotW * 0.42));
-                const band = (y1, y2, opacity) => {
-                    const b = document.createElementNS(svgNS, "line");
-                    b.setAttribute("x1", x); b.setAttribute("x2", x);
-                    b.setAttribute("y1", y1); b.setAttribute("y2", Math.max(y2, y1 + 1.5));
-                    b.setAttribute("stroke", color.fill);
-                    b.setAttribute("stroke-width", bandW);
-                    b.setAttribute("stroke-linecap", "butt");
-                    b.setAttribute("stroke-opacity", opacity);
-                    b.setAttribute("class", "chart-stroke"); b.dataset.team = team;
-                    clickToHighlight(b, team);
-                    svg.insertBefore(b, tipG);
-                };
-                band(yHi, yLo, 0.3);
-                band(yPos(innerHi), yPos(innerLo), 0.9);
-            } else {
-
-                // Vertical high-low line
-                const vLine = document.createElementNS(svgNS, "line");
-                vLine.setAttribute("x1", x); vLine.setAttribute("x2", x);
-                vLine.setAttribute("y1", yHi); vLine.setAttribute("y2", yLo);
-                vLine.setAttribute("stroke", color.fill);
-                vLine.setAttribute("stroke-width", "2.5");
-                vLine.setAttribute("stroke-linecap", "round");
-                vLine.setAttribute("class", "chart-stroke"); vLine.dataset.team = team;
-                clickToHighlight(vLine, team);
-                svg.insertBefore(vLine, tipG);
-
-                // Top cap (P90+)
-                const topCap = document.createElementNS(svgNS, "line");
-                topCap.setAttribute("x1", x - capW); topCap.setAttribute("x2", x + capW);
-                topCap.setAttribute("y1", yHi); topCap.setAttribute("y2", yHi);
-                topCap.setAttribute("stroke", color.fill); topCap.setAttribute("stroke-width", "2");
-                topCap.setAttribute("class", "chart-stroke"); topCap.dataset.team = team;
-                clickToHighlight(topCap, team);
-                svg.insertBefore(topCap, tipG);
-
-                // Bottom cap (P10-)
-                const botCap = document.createElementNS(svgNS, "line");
-                botCap.setAttribute("x1", x - capW); botCap.setAttribute("x2", x + capW);
-                botCap.setAttribute("y1", yLo); botCap.setAttribute("y2", yLo);
-                botCap.setAttribute("stroke", color.fill); botCap.setAttribute("stroke-width", "2");
-                botCap.setAttribute("class", "chart-stroke"); botCap.dataset.team = team;
-                clickToHighlight(botCap, team);
-                svg.insertBefore(botCap, tipG);
-            }
-
-            // Tooltip anchored above (or below, if near the top) a point; r = marker half-height
-            const showTip = (label, ax, ay, r) => {
-                const pad = 8, fontSize = 11;
-                const boxW = label.length * fontSize * 0.6 + pad * 2;
-                const boxH = fontSize + pad * 1.5;
-                let tx = ax - boxW / 2;
-                let ty = ay - r - boxH - 4;
-                if (ty < mT) ty = ay + r + 4;
-                tx = Math.max(2, Math.min(tx, W - boxW - 2));
-
-                tipRect.setAttribute("x", tx); tipRect.setAttribute("y", ty);
-                tipRect.setAttribute("width", boxW); tipRect.setAttribute("height", boxH);
-
-                while (tipG.childNodes.length > 1) tipG.removeChild(tipG.lastChild);
-                const t = document.createElementNS(svgNS, "text");
-                t.setAttribute("x", tx + boxW / 2);
-                t.setAttribute("y", ty + boxH / 2);
-                t.setAttribute("text-anchor", "middle");
-                t.setAttribute("dominant-baseline", "middle");
-                t.setAttribute("font-size", fontSize);
-                t.setAttribute("fill", "#e0e8ff");
-                t.textContent = label;
-                tipG.appendChild(t);
-                tipG.style.display = "";
-            };
-            const hideTip = () => { tipG.style.display = "none"; };
-
-            // Mean circle
-            const circle = document.createElementNS(svgNS, "circle");
-            circle.setAttribute("cx", x); circle.setAttribute("cy", yAvg);
-            circle.setAttribute("r", "4");
-            circle.setAttribute("fill", circleStroke);
-            circle.setAttribute("stroke", color.stroke); circle.setAttribute("stroke-width", "2.5");
-            circle.setAttribute("class", "chart-stroke"); circle.dataset.team = team;
-            clickToHighlight(circle, team);
-
-            circle.addEventListener("mouseenter", () => showTip(avg.toFixed(1), x, yAvg, 4));
-            circle.addEventListener("mouseleave", hideTip);
-
-            svg.insertBefore(circle, tipG);
-
-            appendChartLogo(team, x, mode === "outlook" ? (top25.indexOf(team) + 1 || "NR") : i + 1);
-
-        });
+    // Headline
+    const firsts = data.order.filter(t => S[t].firsts).sort((a, b) => S[b].firsts - S[a].firsts);
+    const fv = t => S[t].firsts;
+    const closeRace = firsts.length > 1 && fv(firsts[0]) - fv(firsts[1]) <= Math.max(3, Math.round(data.total * 0.1));
+    const leadKind = closeRace ? "firsts" : up ? "riser" : firsts.length ? "firsts" : null;
+    if (leadKind === "riser") {
+        const s = S[up.t];
+        lead("Biggest riser", up.t, `+${up.d}`, "ws-pos",
+            `<b>${name(up.t)}</b> ${up.prev > 25 ? "NR" : `#${up.prev}`} → #${up.curr}`,
+            `On ${s.count} of ${data.total} ballots · ${s.pts.toLocaleString()} pts`);
+    } else if (leadKind === "firsts") {
+        const t = firsts[0];
+        const others = firsts.slice(1, 4).map(o => `${name(o)} ${fv(o)}`);
+        if (firsts.length > 4) others.push(`+${firsts.length - 4}`);
+        lead("#1 votes", t, `${fv(t)}<span class="ws-lead-of">/${data.total}</span>`, "",
+            closeRace ? `<b>${name(t)}</b> leads <b>${name(firsts[1])}</b> ${fv(t)}–${fv(firsts[1])}`
+                : firsts.length === 1 ? `<b>${name(t)}</b> unanimous` : `<b>${name(t)}</b> stays #1`,
+            closeRace ? (firsts.length > 2 ? `Also ${firsts.slice(2, 4).map(o => `${name(o)} ${fv(o)}`).join(" · ")}${firsts.length > 4 ? ` · +${firsts.length - 4}` : ""}` : "")
+                : others.join(" · "));
     } else {
-        // Dot plot: one dot per (team, rank), sized by voter count at that rank
-        // Dot radii scale with the plot height so overlap matches the original 460px chart.
-        const rScale = cH / 380;
-        const maxR = Math.min(slotW * 0.46, 13) * rScale;
+        wrap.classList.add("ws-no-lead");
+    }
 
-        // Shared tooltip group
-        const tipG = document.createElementNS(svgNS, "g");
-        tipG.setAttribute("pointer-events", "none");
-        tipG.style.display = "none";
-        const tipRect = document.createElementNS(svgNS, "rect");
-        tipRect.setAttribute("rx", "4"); tipRect.setAttribute("ry", "4");
-        tipRect.setAttribute("fill", "#1a1a2e"); tipRect.setAttribute("fill-opacity", "0.92");
-        tipRect.setAttribute("stroke", "#4488cc"); tipRect.setAttribute("stroke-width", "1");
-        tipG.appendChild(tipRect);
-        svg.appendChild(tipG);
+    if (data.hasPrev) {
+        if (up && leadKind !== "riser") card("Biggest riser", up.t, up.prev > 25
+            ? `<b>${name(up.t)}</b> enters at #${up.curr}`
+            : `<b>${name(up.t)}</b> <span class="delta-up">${up.d}</span> to #${up.curr}`);
+        dropTeam = down?.t || null;
+        if (down) card("Biggest drop", down.t, down.curr > 25
+            ? `<b>${name(down.t)}</b> falls out from #${down.prev}`
+            : `<b>${name(down.t)}</b> <span class="delta-down">${-down.d}</span> to #${down.curr}`);
+    }
 
-        chartData.forEach(({ team, allRanks, rankVoters, color }, i) => {
-            const x = xPos(i);
+    // #1 votes (unless it's the headline)
+    if (leadKind === "firsts") {
+        // shown as the headline
+    } else if (firsts.length === 1) {
+        card("#1 votes", firsts[0], `<b>${name(firsts[0])}</b> unanimous (${S[firsts[0]].firsts})`);
+    } else if (firsts.length > 1) {
+        const shown = firsts.slice(0, 3).map((t, i) => `${i ? name(t) : `<b>${name(t)}</b>`} ${S[t].firsts}`);
+        if (firsts.length > 3) shown.push(`+${firsts.length - 3}`);
+        card("#1 votes", firsts[0], shown.join(" · "));
+    }
 
-            // Count votes per integer rank
-            const rankCounts = {};
-            allRanks.forEach(r => { rankCounts[r] = (rankCounts[r] || 0) + 1; });
+    // Most divided: largest spread among teams on 85%+ of ballots
+    const divided = data.top25.filter(t => S[t].sd != null).sort((a, b) => S[b].sd - S[a].sd)[0];
+    if (divided) {
+        const s = S[divided];
+        card("Most divided", divided,
+            `<b>${name(divided)}</b> #${s.rank}, middle 80% ${_wsRangeText(s.hi, s.lo)}`);
+    }
 
-            Object.entries(rankCounts).forEach(([r, cnt]) => {
-                const radius = Math.min(maxR, (2 + Math.sqrt(cnt) * 1.5) * rScale);
-                const circle = document.createElementNS(svgNS, "circle");
-                circle.setAttribute("cx", x);
-                circle.setAttribute("cy", yPos(Number(r)));
-                circle.setAttribute("r", radius);
-                circle.setAttribute("fill", color.fill);
-                circle.setAttribute("fill-opacity", "0.7");
-                circle.setAttribute("class", "chart-fill"); circle.dataset.team = team;
-                clickToHighlight(circle, team);
+    // Hottest take: the official placement furthest from consensus that outlierKind() flags
+    let take = null;
+    const consider = (voter, team, r) => {
+        const s = S[team];
+        const c = currRank(team);
+        if (!outlierKind(r, c, { avg: s.avgAll, sd: s.sdAll })) return;
+        const gap = Math.abs(c - r);
+        if (!take || gap > take.gap) take = { voter, team, r, c, gap };
+    };
+    data.ballots.forEach(({ voter, teams }) => {
+        teams.forEach((t, i) => consider(voter, t, i + 1));
+        const on = new Set(teams);
+        data.top25.forEach(t => { if (!on.has(t)) consider(voter, t, 26); });
+    });
+    if (take) {
+        const who = `<span class="ws-story-voter">${esc(take.voter)}</span>`;
+        card("Hottest take", take.team, take.r > 25
+            ? `${who} leaves off ${_wsRankText(take.c)} <b>${name(take.team)}</b>`
+            : `${who} has <b>${name(take.team)}</b> #${take.r} (consensus ${_wsRankText(take.c)})`);
+    }
 
-                circle.addEventListener("mouseenter", (e) => {
-                    const voters = rankVoters[r] || [];
-                    const lines = voters.length <= 3
-                        ? voters
-                        : [`${voters.length} voters`];
-                    const pad = 8, lineH = 14, fontSize = 11;
-                    const maxW = Math.max(...lines.map(l => l.length)) * fontSize * 0.6 + pad * 2;
-                    const boxH = lines.length * lineH + pad * 1.5;
+    // Teams on every ballot
+    const everyBallot = data.top25.filter(t => S[t].count === data.total).length;
+    if (everyBallot) card("On every ballot", null, `<b>${everyBallot}</b> team${everyBallot === 1 ? "" : "s"}`);
 
-                    // Position: prefer above the circle, flip if too close to top
-                    const cx = Number(circle.getAttribute("cx"));
-                    const cy = Number(circle.getAttribute("cy"));
-                    const cr = Number(circle.getAttribute("r"));
-                    let tx = cx - maxW / 2;
-                    let ty = cy - cr - boxH - 4;
-                    if (ty < mT) ty = cy + cr + 4;
-                    tx = Math.max(2, Math.min(tx, W - maxW - 2));
-
-                    tipRect.setAttribute("x", tx); tipRect.setAttribute("y", ty);
-                    tipRect.setAttribute("width", maxW); tipRect.setAttribute("height", boxH);
-
-                    // Remove old text nodes
-                    while (tipG.childNodes.length > 1) tipG.removeChild(tipG.lastChild);
-
-                    lines.forEach((line, li) => {
-                        const t = document.createElementNS(svgNS, "text");
-                        t.setAttribute("x", tx + maxW / 2);
-                        t.setAttribute("y", ty + pad + li * lineH + lineH * 0.4);
-                        t.setAttribute("text-anchor", "middle");
-                        t.setAttribute("dominant-baseline", "middle");
-                        t.setAttribute("font-size", fontSize);
-                        t.setAttribute("fill", "#e0e8ff");
-                        t.textContent = line;
-                        tipG.appendChild(t);
-                    });
-
-                    tipG.style.display = "";
-                });
-
-                circle.addEventListener("mouseleave", () => { tipG.style.display = "none"; });
-
-                svg.insertBefore(circle, tipG);
+    // Lost and fell / lost and held: last poll's top 25 teams with a loss since then
+    if (data.hasPrev && statsTable._results) {
+        statsTable._results.then(byTeam => {
+            if (!byTeam || !wrap.isConnected) return;
+            const lost = [];
+            Object.entries(data.prevRank).forEach(([t, prev]) => {
+                if (prev > 25) return;
+                const id = espnIdFor(t);
+                const losses = id ? (byTeam[id] || []).filter(g => g.result === "L") : [];
+                if (!losses.length) return;
+                const curr = currRank(t);
+                lost.push({ t, prev, curr, d: prev - curr, losses });
             });
-
-            appendChartLogo(team, x, i + 1);
-
+            if (!lost.length) return;
+            const lostTo = m => (m.losses.length === 1
+                ? `lost to ${esc(m.losses[0].opp.key ? shortTeamName(m.losses[0].opp.key) : m.losses[0].opp.name || "?")}`
+                : `lost ${m.losses.length}`);
+            const fell = lost.slice().sort((a, b) => a.d - b.d || a.prev - b.prev)[0];
+            const held = lost.slice().sort((a, b) => b.d - a.d || a.prev - b.prev)[0];
+            if (fell.d <= -2 && fell.t !== dropTeam) card("Lost and fell", fell.t, fell.curr > 25
+                ? `<b>${name(fell.t)}</b> ${lostTo(fell)}, out from #${fell.prev}`
+                : `<b>${name(fell.t)}</b> ${lostTo(fell)}, <span class="delta-down">${-fell.d}</span> to #${fell.curr}`);
+            if (held !== fell && held.d >= -1) card("Lost and held", held.t, held.d === 0
+                ? `<b>${name(held.t)}</b> ${lostTo(held)}, stays #${held.curr}`
+                : held.d > 0
+                    ? `<b>${name(held.t)}</b> ${lostTo(held)}, <span class="delta-up">${held.d}</span> to #${held.curr}`
+                    : `<b>${name(held.t)}</b> ${lostTo(held)}, <span class="delta-down">1</span> to #${held.curr}`);
         });
     }
 
-    return svg;
+    // A card opens its team's detail row and brings it into view
+    wrap.addEventListener("click", e => {
+        const el = e.target.closest(".ws-story[data-team]");
+        if (!el) return;
+        const tr = Array.from(statsTable.querySelectorAll("tr[data-team]")).find(r => r.dataset.team === el.dataset.team);
+        if (!tr) return;
+        toggleWeekTeamDetail(tr, true);
+        tr.scrollIntoView({ block: "center", behavior: "smooth" });
+        tr.classList.remove("ws-flash");
+        void tr.offsetWidth;
+        tr.classList.add("ws-flash");
+    });
+    return wrap;
 }
 
 let weekPickerPinned = false;
@@ -5180,174 +5191,89 @@ function injectApWeightedRankingRow(apBlock, apWeekId, year) {
 
 // Week Stats table (the "Stats" tab of the Stats > Week window). Returns the
 // table's inner HTML, or null when the week has no official ballots.
-function buildWeekStatsTableHtml(weekId) {
-    const block = document.getElementById(weekId);
-    if (!block) return null;
-    const sections = block.querySelectorAll(".ballot-section");
-    const officialSection = sections[0];
-    if (!officialSection) return null;
+function buildWeekStatsTableHtml(weekId, data = weekBallotData(weekId)) {
+    if (!data) return null;
+    const { stats, top25, receivingVotes, total, prevRank, prevPts, prevVoters, hasPrev } = data;
+    const COLS = 9;
 
-    // Collect all voter rows (exclude Official Overall)
-    const voterRows = Array.from(officialSection.querySelectorAll(".voter-row"))
-        .filter(r => getVoterName(r) !== "Official Overall");
-    const totalVoters = voterRows.length;
-    if (totalVoters === 0) return null;
-
-    // Compute rank sums, voter counts, points, and rank lists per team
-    const teamRankSum = {};
-    const teamVoterCount = {};
-    const teamPoints = {};
-    const teamRanks = {};
-    const teamFirsts = {};
-    voterRows.forEach(row => {
-        const teams = Array.from(row.querySelectorAll(".team-logo")).map(img => img.dataset.team);
-        teams.slice(0, 25).forEach((team, i) => {
-            const rank = i + 1;
-            teamRankSum[team] = (teamRankSum[team] || 0) + rank;
-            teamVoterCount[team] = (teamVoterCount[team] || 0) + 1;
-            teamPoints[team] = (teamPoints[team] || 0) + (26 - rank);
-            if (rank === 1) teamFirsts[team] = (teamFirsts[team] || 0) + 1;
-            if (!teamRanks[team]) teamRanks[team] = [];
-            teamRanks[team].push(rank);
-        });
-    });
-
-    const computeMedian = ranks => {
-        const sorted = [...ranks].sort((a, b) => a - b);
-        const mid = Math.floor(sorted.length / 2);
-        return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
-    };
-
-    // Sort by points descending (same order as Official Overall)
-    const allTeams = Object.entries(teamPoints).sort((a, b) => b[1] - a[1]).map(([t]) => t);
-    const top25 = allTeams.slice(0, 25);
-    const receivingVotes = allTeams.slice(25);
-
-    // Use cached delta data for previous week's Official Overall ranking
-    const isApWeek = weekId.startsWith("week-ap-");
-    const allTabsSorted = isApWeek ? getSortedApTabs() : getSortedTabs();
-    const currTabIdx = allTabsSorted.findIndex(t => t.dataset.week === weekId);
-    const currYear = allTabsSorted[currTabIdx]?.dataset.year;
-    const prevTab = allTabsSorted[currTabIdx + 1];
-    const prevTeamRank = {};
-    const prevTeamPoints = {};
-    let prevVoters = 0;
-    const deltaDataForNew = buildDeltaData(true);
-    if (prevTab && prevTab.dataset.year === currYear) {
-        const prevWeek = deltaDataForNew[prevTab.dataset.week];
-        const prevTeams = prevWeek?.["Official Overall"];
-        if (prevTeams) prevTeams.forEach((t, i) => { prevTeamRank[t] = i + 1; });
-        // Previous week's points from its official ballots (same 25..1 scoring as this week)
-        Object.entries(prevWeek || {}).forEach(([voter, teams]) => {
-            if (voter === "Official Overall") return;
-            prevVoters++;
-            teams.slice(0, 25).forEach((t, i) => { prevTeamPoints[t] = (prevTeamPoints[t] || 0) + (25 - i); });
-        });
-    }
-    const hasPrevWeek = Object.keys(prevTeamRank).length > 0;
-
-    // Outlook graph bands (inner ~50%, outer ~77.5%) for this week's top 25
-    const outlookBands = {};
-    (computeOutlookBands(weekId, top25) || []).forEach(b => { outlookBands[b.team] = b; });
-    const fmtBandRank = r => { const n = Math.round(r); return n >= 26 ? "NR" : n; };
-    const fmtBand = (a, b) => {
-        const x = fmtBandRank(a), y = fmtBandRank(b);
-        return x === y ? `${x}` : `${x}–${y}`;
-    };
-
-    const percentileRank = (sortedArr, p) => {
-        if (sortedArr.length === 1) return sortedArr[0];
-        const idx = p * (sortedArr.length - 1);
-        const lo = Math.floor(idx);
-        const hi = Math.ceil(idx);
-        return sortedArr[lo] + (idx - lo) * (sortedArr[hi] - sortedArr[lo]);
-    };
-
-    const buildRow = (team, rank) => {
-        const avg = teamRankSum[team] / teamVoterCount[team];
-        const median = computeMedian(teamRanks[team]);
-        const count = teamVoterCount[team];
-        const pts = teamPoints[team];
-        const allRanks = [...teamRanks[team], ...Array(totalVoters - count).fill(26)].sort((a, b) => a - b);
-        const hi = percentileRank(allRanks, 0.10);
-        const lo = percentileRank(allRanks, 0.90);
-        const sdRaw = count / totalVoters > 0.84
-            ? Math.sqrt(teamRanks[team].reduce((s, r) => s + (r - avg) ** 2, 0) / teamRanks[team].length)
-            : null;
-        let rankDelta = '—';
-        if (hasPrevWeek && rank <= 25) {
-            const prevRank = prevTeamRank[team] || 26; // unranked = #26
-            {
-                const diff = prevRank - rank;
-                if (diff > 0) {
-                    rankDelta = `<span class="delta-up">${diff}</span>`;
-                } else if (diff < 0) {
-                    rankDelta = `<span class="delta-down">${Math.abs(diff)}</span>`;
-                } else {
-                    rankDelta = `<span class="delta-same">—</span>`;
-                }
-            }
+    const buildRow = (team, rank, cls = "") => {
+        const s = stats[team];
+        // Rank change: ▲3 / ▼3 (arrow via CSS); 1–4 grayed like the Movement labels
+        let rankDelta = `<span class="delta-same">—</span>`;
+        if (hasPrev && rank <= 25) {
+            const diff = (prevRank[team] || 26) - rank;  // unranked = #26
+            const small = Math.abs(diff) <= 4 ? " ws-mv-small" : "";
+            if (diff > 0) rankDelta = `<span class="delta-up${small}">${diff}</span>`;
+            else if (diff < 0) rankDelta = `<span class="delta-down${small}">${-diff}</span>`;
         }
-        // Change in share of points available (25 per voter), since voter counts vary week to week
-        let ptsDelta = '—';
+        // Share of points available (25 per voter), and its change in percentage points,
+        // since voter counts vary week to week
+        const share = s.pts / (25 * total);
+        let shareDelta = `<span class="delta-same">—</span>`;
+        let shareTip = `${(100 * share).toFixed(1)}% of max points`;
         if (prevVoters) {
-            const d = Math.round(1000 * (pts / (25 * totalVoters) - (prevTeamPoints[team] || 0) / (25 * prevVoters))) / 10;
-            ptsDelta = d > 0 ? `<span class="delta-up">${d.toFixed(1)}%</span>`
-                : d < 0 ? `<span class="delta-down">${(-d).toFixed(1)}%</span>`
-                : `<span class="delta-same">—</span>`;
+            const d = Math.round(1000 * (share - (prevPts[team] || 0) / (25 * prevVoters))) / 10;
+            if (d > 0) shareDelta = `<span class="delta-up">+${d.toFixed(1)}</span>`;
+            else if (d < 0) shareDelta = `<span class="delta-down">\u2212${(-d).toFixed(1)}</span>`;
+            shareTip += ` (${d > 0 ? "+" : d < 0 ? "\u2212" : "\u00b1"}${Math.abs(d).toFixed(1)} since last poll)`;
         }
-        const firsts = teamFirsts[team] || 0;
-        const inTop25 = rank <= 25;
-        const rankDisplay = `<div style="font-variant-numeric:tabular-nums;text-align:center">${rank}</div>`;
-        const band = outlookBands[team];
-        const cellLikely = band ? `<td style="white-space:nowrap">${fmtBand(band.innerHi, band.innerLo)}</td>` : '<td>—</td>';
-        const cellOutlook = band ? `<td style="white-space:nowrap">${fmtBand(band.hi, band.lo)}</td>` : '<td>—</td>';
-        const teamAttr = team.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+        const histTip = `On ${s.count} of ${total} ballots · Avg ${s.avg.toFixed(1)} · Middle 80% ${_wsRangeText(s.hi, s.lo)}`;
+        const teamAttr = _wsEsc(team);
         const espnId = espnIdFor(team);
         const espnAttr = espnId ? ` data-espn="${espnId}"` : "";
-        return `<tr data-team="${teamAttr}">
-            <td>${rankDisplay}</td>
-            <td style="padding:2px 4px;"><img class="logo-sm records-logo" data-team="${teamAttr}"${espnAttr} alt=""></td>
-            <td class="team-col">${formatTeamName(team)}<span class="ws-rec"></span></td>
-            <td style="white-space:nowrap">${rankDelta}</td>
-            <td>${count}</td>
-            <td>${pts}</td>
-            <td>${firsts || ""}</td>
-            <td style="white-space:nowrap">${ptsDelta}</td>
-            <td>${inTop25 ? (Number.isInteger(hi) ? hi : hi.toFixed(1)) : ""}</td>
-            <td>${inTop25 ? avg.toFixed(1) : ""}</td>
-            <td>${inTop25 ? (Number.isInteger(lo) ? lo : lo.toFixed(1)) : ""}</td>
-            <td>${inTop25 ? (sdRaw != null ? sdRaw.toFixed(1) : "—") : ""}</td>
-            ${inTop25 ? cellLikely : "<td></td>"}
-            ${inTop25 ? cellOutlook : "<td></td>"}
+        return `<tr data-team="${teamAttr}"${cls ? ` class="${cls}"` : ""}>
+            <td class="ws-rank">${rank}</td>
+            <td class="ws-mv">${rankDelta}</td>
+            <td class="ws-logo-cell"><img class="logo-sm records-logo" data-team="${teamAttr}"${espnAttr} alt=""></td>
+            <td class="team-col">${_wsEsc(formatTeamName(team))}<span class="ws-rec"></span></td>
+            <td class="ws-pts">${s.pts.toLocaleString()}</td>
+            <td class="ws-share" title="${shareTip}"><span class="ws-share-bar"><span style="width:${(100 * Math.min(1, share)).toFixed(1)}%"></span></span>${shareDelta}</td>
+            <td class="ws-dev">${s.sd != null ? s.sd.toFixed(1) : "—"}</td>
+            <td class="ws-hist-col" title="${histTip}">${weekHistSvg(s, { bw: 6, gap: 1, h: 20, mark: "avg" })}</td>
             <td class="ws-res"${espnAttr}></td>
         </tr>`;
     };
 
     // No fixed column widths: columns fit their content, like the Records table.
-    let html = `<thead><tr>
-        <th>#</th><th></th>
+    let html = `<thead><tr class="ws-groups">
+        <th colspan="4"></th>
+        <th colspan="2">Poll</th>
+        <th colspan="2">Ballots</th>
+        <th class="ws-res-g">Games</th>
+    </tr><tr>
+        <th class="ws-rank">#</th>
+        <th class="ws-mv" title="Rank change">Δ</th>
+        <th></th>
         <th class="team-col">Team</th>
-        <th title="Rank change">Δ</th>
-        <th>Voters</th>
-        <th>Pts</th>
-        <th title="First-place votes">#1</th>
-        <th title="Points change (% of max)">Δ Pts</th>
-        <th title="10th percentile rank">P<sub>90+</sub></th>
-        <th>Avg</th>
-        <th title="90th percentile rank">P<sub>10−</sub></th>
-        <th title="Rank std. dev.">Dev</th>
-        <th title="Likely range, next few polls">50%</th>
-        <th title="Outlook range, next few polls">77%</th>
-        <th class="ws-res">Games</th>
+        <th class="ws-pts">Pts</th>
+        <th class="ws-share" title="Share of max points · change since last poll (percentage points)">Share · ±</th>
+        <th class="ws-dev" title="Standard deviation of the ranks given (teams on 85%+ of ballots)">Dev</th>
+        <th class="ws-hist-col" title="Ballots at each rank, #1 to #25 then unranked; ▲ = average rank">#1 → #25 · NR</th>
+        <th class="ws-res">Since last poll</th>
     </tr></thead><tbody>`;
-    top25.forEach((team, i) => { html += buildRow(team, i + 1); });
+    top25.forEach((team, i) => { html += buildRow(team, i + 1, (i + 1) % 5 === 0 && i < 24 ? "ws-five" : ""); });
     if (receivingVotes.length > 0) {
-        html += `<tr class="rv-divider"><td colspan="15">Receiving Votes</td></tr>`;
-        receivingVotes.forEach((team, i) => { html += buildRow(team, 26 + i); });
+        html += `<tr class="rv-divider"><td colspan="${COLS}">Receiving votes</td></tr>`;
+        receivingVotes.forEach((team, i) => { html += buildRow(team, 26 + i, i >= WEEK_RV_SHOWN ? "ws-rv-more" : ""); });
+        const more = receivingVotes.length - WEEK_RV_SHOWN;
+        if (more > 0) {
+            html += `<tr class="ws-rv-toggle-row"><td colspan="${COLS}"><button type="button" class="ws-rv-toggle"`
+                + ` data-more="${more}">Show ${more} more receiving votes</button></td></tr>`;
+        }
     }
     html += "</tbody>";
     return html;
+}
+
+// Receiving-votes rows shown before "Show N more"; the rest are .ws-rv-more, revealed by
+// .ws-rv-open on the table (setWeekRvOpen()), which persists across week navigation.
+const WEEK_RV_SHOWN = 5;
+let _weekRvOpen = false;
+function setWeekRvOpen(statsTable, open) {
+    _weekRvOpen = open;
+    statsTable.classList.toggle("ws-rv-open", open);
+    const btn = statsTable.querySelector(".ws-rv-toggle");
+    if (btn) btn.textContent = open ? "Show fewer" : `Show ${btn.dataset.more} more receiving votes`;
 }
 
 // "(W-L)" after each team name in the Week Stats table: the team's overall record (ESPN, incl.
@@ -5369,7 +5295,7 @@ function fillWeekRecords(statsTable, weekId) {
         .filter(r => r.id && r.span);
     const show = (span, wins, losses, tip) => {
         if (!statsTable.isConnected) return;
-        span.textContent = ` (${wins}-${losses})`;
+        span.textContent = `${wins}-${losses}`;
         span.title = tip;
     };
     if (!deadline) {
@@ -5392,66 +5318,67 @@ function fillWeekRecords(statsTable, weekId) {
 
 // Games column of the Week Stats table: every game each team played, in date order, each as
 // site (vs / @ / N) + opponent logo + score (opponent's AP rank at game time, or seed in the postseason, and name only in the tooltip),
-// at most WEEK_RESULTS_MAX per team (see trimWeekGames()),
+// as many per team as fit on one line of the column (see trimWeekGames()),
 // wins in green and losses in red, between the previous poll's deadline and this poll's (pollResultsWindow()),
 // i.e. the results voters had seen since their last ballot. Live from ESPN's scoreboard.
 // Weeks without a window (pre-season, AP, pre-2025) hide the column via .ws-no-results.
+// Returns a promise of the window's games by ESPN id ({id: [game]}, null on error), which the
+// detail rows and storylines reuse, or null for weeks without a window.
 function fillWeekResults(statsTable, weekId) {
     const win = pollResultsWindow(weekId);
-    if (!win) { statsTable.classList.add("ws-no-results"); return; }
+    if (!win) { statsTable.classList.add("ws-no-results"); return null; }
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const fmt = ms => new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const span = `${fmt(win.start)} – ${fmt(win.end)}`;
-    statsTable.querySelector("th.ws-res").title = `Games since last poll (${span})`;
+    statsTable.querySelectorAll("th.ws-res, th.ws-res-g").forEach(th => { th.title = `Games since last poll (${span})`; });
     const cells = () => statsTable.querySelectorAll("td.ws-res");
     cells().forEach(td => { td.innerHTML = `<span class="ws-res-msg">…</span>`; });
-    // One game: site (vs home / @ away / N neutral), opponent logo, score (ours first). Opponent's AP rank (or seed) and name are in the tooltip only.
-    const oppHtml = g => {
-        const siteWord = g.site === "H" ? "vs" : g.site === "A" ? "@" : "neutral vs";
-        const name = g.opp.key ? conferenceDisplayName(g.opp.key) : g.opp.name || "?";
-        const rank = g.oppRank ? `${g.oppRank}` : g.oppSeed ? `(${g.oppSeed})` : "";
-        const day = new Date(g.date).toLocaleDateString([], { month: "short", day: "numeric" });
-        const tip = esc(`${g.result} ${g.us}-${g.them} ${siteWord} ${g.oppRank ? `#${rank} ` : rank ? rank + " " : ""}${name} · ${day}${g.note ? ` · ${g.note}` : ""}`);
-        const src = g.opp.key ? null : oppLogoSrc(g.opp) || (g.opp.id ? espnLogoUrl(g.opp.id) : null);
-        const logo = g.opp.key
-            ? `<img class="records-opp-logo records-logo" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
-            : src ? `<img class="records-opp-logo" src="${esc(src)}" data-filler="${esc(name)}" alt="">`
-            : logoFillerHtml("records-opp-logo", name, "");
-        return `<span class="ws-opp ${g.result === "W" ? "ws-win" : "ws-loss"}"${g.opp.key ? ` data-team="${esc(g.opp.key)}"` : ""} title="${tip}"><span class="ws-opp-site">${g.site === "H" ? "vs" : g.site === "A" ? "@" : "N"}</span>${logo}<span class="ws-opp-score">${g.us}-${g.them}</span></span>`;
+    // As many chips as fit on one line of the Games column (measured once the table is shown)
+    const fitMax = () => {
+        const td = cells()[0];
+        if (!td?.isConnected) return WEEK_RESULTS_MAX;
+        const cs = getComputedStyle(td);
+        const w = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        return Math.max(WEEK_RESULTS_MAX, Math.floor((w + WEEK_CHIP_GAP) / (WEEK_CHIP_W + WEEK_CHIP_GAP)));
     };
     // Opponent ratings for trimWeekGames(): NET / BPI rank from the season's quads file when there is one.
     const tab = (weekId.startsWith("week-ap-") ? getSortedApTabs() : getSortedTabs()).find(t => t.dataset.week === weekId);
     const season = tab?.dataset.year;
     const quads = season && quadsAvailable(season) ? fetchQuads(season).catch(() => null) : Promise.resolve(null);
-    Promise.all([fetchResultsBetween(win.start, win.end), quads]).then(([{ byTeam }, q]) => {
-        if (!statsTable.isConnected) return;
+    return Promise.all([fetchResultsBetween(win.start, win.end), quads]).then(([{ byTeam }, q]) => {
+        if (!statsTable.isConnected) return byTeam;
+        const max = fitMax();
         cells().forEach(td => {
             const id = td.dataset.espn;
-            const games = id ? trimWeekGames((byTeam[id] || []).filter(g => g.result === "W" || g.result === "L"), q?.teams) : null;
+            const games = id ? trimWeekGames((byTeam[id] || []).filter(g => g.result === "W" || g.result === "L"), q?.teams, max) : null;
             td.innerHTML = games === null
                 ? `<span class="ws-res-msg" title="No ESPN id">?</span>`
-                : games.length ? `<div class="ws-res-list">${games.map(oppHtml).join("")}</div>` : "—";
+                : games.length ? `<div class="ws-res-list">${games.map(weekGameChipHtml).join("")}</div>` : "—";
         });
         initRecordsLogos(statsTable);
+        return byTeam;
     }, err => {
-        if (!statsTable.isConnected) return;
+        if (!statsTable.isConnected) return null;
         const msg = esc(`ESPN error: ${err.message}`);
         cells().forEach(td => { td.innerHTML = `<span class="ws-res-msg" title="${msg}">!</span>`; });
+        return null;
     });
 }
 
-// Games column cap: with more than WEEK_RESULTS_MAX games, drop wins over the lowest-rated
+// Games column cap: with more than `max` games (as many as fit the column, at least
+// WEEK_RESULTS_MAX), drop wins over the lowest-rated
 // opponents until it fits (losses are always kept, so a team with 3+ losses shows them all).
 // Rating = the opponent's NET / BPI rank from quads-YEAR.json / net-YEAR.json (current, not at
 // game time) when the season has one, else its AP rank at game time; unrated and non-D1
 // opponents rate lowest. Ties drop the later game. Keeps date order.
 const WEEK_RESULTS_MAX = 2;
-function trimWeekGames(games, quadTeams) {
-    if (games.length <= WEEK_RESULTS_MAX) return games;
+const WEEK_CHIP_W = 74, WEEK_CHIP_GAP = 9;  // .ws-opp width and .ws-res-list column gap in style.css
+function trimWeekGames(games, quadTeams, max = WEEK_RESULTS_MAX) {
+    if (games.length <= max) return games;
     const rating = g => quadTeams?.[g.opp.key]?.rank ?? (quadTeams ? null : g.oppRank) ?? Infinity;
     const drop = new Set(games.map((g, i) => ({ g, i })).filter(x => x.g.result === "W")
         .sort((a, b) => rating(b.g) - rating(a.g) || b.i - a.i)
-        .slice(0, games.length - WEEK_RESULTS_MAX).map(x => x.g));
+        .slice(0, games.length - max).map(x => x.g));
     return games.filter(g => !drop.has(g));
 }
 
@@ -7344,7 +7271,7 @@ function seasonBallotStats(yearTabs) {
             });
         });
         totalVoterWeekSlots += weekVoterCount;
-        weekBallots.push({ ballots: ballotsThisWeek, teams: seenThisWeek, consensusOrder: renderedConsensusOrder(sections) });
+        weekBallots.push({ tab, ballots: ballotsThisWeek, teams: seenThisWeek, consensusOrder: renderedConsensusOrder(sections) });
         seenThisWeek.forEach(team => {
             teamWeeksRanked[team] = (teamWeeksRanked[team] || 0) + 1;
         });
@@ -7428,7 +7355,8 @@ function seasonBallotStats(yearTabs) {
 }
 
 // Per-team season table (Menu › Year, below the Overall grid; also the hidden Year window Stats tab).
-function buildSeasonTeamStatsHtml(s) {
+// expandable: rows carry data-team and open a season detail row on click (toggleYearTeamDetail()).
+function buildSeasonTeamStatsHtml(s, { expandable = false } = {}) {
     const { allTeams, teamTotalPts, teamRankSum, teamVoterWeeks, totalVoterWeekSlots, teamWeeksRanked,
         teamBestConsensusRank, teamSupporter, teamHater, totalWeeks } = s;
     const esc = str => String(str).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -7470,7 +7398,7 @@ function buildSeasonTeamStatsHtml(s) {
     allTeams.forEach((team, i) => {
         const unrankedSlots = totalVoterWeekSlots - (teamVoterWeeks[team] || 0);
         const avgRank = ((teamRankSum[team] + unrankedSlots * 26) / totalVoterWeekSlots).toFixed(2);
-        html += `<tr>
+        html += `<tr${expandable ? ` class="ys-row" data-team="${esc(team)}"` : ""}>
             <td>${i + 1}</td>
             <td><img class="logo-sm" src="${logoSrc(team)}"></td>
             <td class="team-col">${formatTeamName(team)}</td>
@@ -7486,6 +7414,98 @@ function buildSeasonTeamStatsHtml(s) {
     html += `</tbody>`;
     return html;
 }
+
+// ── Year page team detail (click a row of #year-team-stats, 2025+) ──
+// One card per poll of the season: points rank over official ballots (unranked = NR), the
+// move since the previous poll (unranked = #26, 1–4 grayed like Week Stats), share of max
+// points (25 × ballots), and the W/L in that poll's window (pollResultsWindow(), filled
+// async from fetchTeamSchedule(); none for pre-season, AP and pre-2025). Open teams persist
+// across re-renders in _yearExpanded.
+const _yearExpanded = new Set();
+
+function yearSeasonCards(s, team) {
+    return s.weekBallots.filter(w => w.tab && w.ballots.length).map(w => {
+        if (!w._rankOf) {
+            w._pts = {};
+            w.ballots.forEach(b => Object.entries(b.ranks).forEach(([t, r]) => { w._pts[t] = (w._pts[t] || 0) + 26 - r; }));
+            w._rankOf = {};
+            Object.entries(w._pts).sort((a, b) => b[1] - a[1]).forEach(([t], i) => { w._rankOf[t] = i + 1; });
+        }
+        const pts = w._pts[team] || 0;
+        return { tab: w.tab, rank: Math.min(26, w._rankOf[team] || 26), share: pts / (25 * w.ballots.length) };
+    });
+}
+
+function yearSeasonCardsHtml(cards, activeWeek) {
+    return cards.map((c, i) => {
+        const prev = i ? cards[i - 1].rank : null;
+        const d = prev == null ? 0 : prev - c.rank;
+        const mv = d ? `<span class="ys-mv ${d > 0 ? "ys-up" : "ys-down"}${Math.abs(d) <= 4 ? " ys-mv-small" : ""}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : "";
+        const label = weekTextLabel(c.tab) || `Week ${displayWeekNum(c.tab)}`;
+        const pct = Math.round(c.share * 100);
+        return `<div class="ys-card${c.tab.dataset.week === activeWeek ? " active" : ""}${c.rank > 25 ? " ys-nr" : ""}">
+            <div class="ys-wk">${_wsEsc(label)}</div>
+            <div class="ys-rank-line"><span class="ys-rank">${c.rank > 25 ? "NR" : "#" + c.rank}</span>${mv}</div>
+            <div class="ys-share"><span style="width:${Math.min(100, c.share * 100).toFixed(1)}%"></span></div>
+            <div class="ys-foot"><span class="ys-games"></span><span class="ys-pct">${pct ? pct + "%" : ""}</span></div>
+        </div>`;
+    }).join("");
+}
+
+function fillYearSeasonGames(row, team, cards) {
+    const season = parseInt(cards[0]?.tab.dataset.year);
+    if (!(season >= FIRST_SHOWN_YEAR)) return;
+    const windows = cards.map(c => (c.tab.dataset.week.startsWith("week-ap-") ? null : pollResultsWindow(c.tab.dataset.week)));
+    const id = espnIdFor(team);
+    if (!id || !windows.some(Boolean)) return;
+    fetchTeamSchedule(id, season).then(sched => {
+        if (!row.isConnected) return;
+        const slots = row.querySelectorAll(".ys-games");
+        windows.forEach((w, i) => {
+            if (!w || !slots[i]) return;
+            slots[i].innerHTML = sched.games.filter(g => {
+                const t = Date.parse(g.date);
+                return g.result && t > w.start && t <= w.end;
+            }).map(g => {
+                const name = g.opp.key ? conferenceDisplayName(g.opp.key) : g.opp.name || "?";
+                const site = g.site === "H" ? "vs" : g.site === "A" ? "@" : "N";
+                const rank = g.oppRank ? `#${g.oppRank} ` : g.oppSeed ? `(${g.oppSeed}) ` : "";
+                const day = new Date(g.date).toLocaleDateString([], { month: "short", day: "numeric" });
+                return `<span class="ys-g ${g.result === "W" ? "ys-w" : "ys-l"}" title="${_wsEsc(`${g.result} ${g.us}-${g.them} ${site} ${rank}${name} · ${day}`)}">${g.result}</span>`;
+            }).join("");
+        });
+    }).catch(() => {});
+}
+
+function toggleYearTeamDetail(tr, forceOpen = false) {
+    const team = tr.dataset.team;
+    const next = tr.nextElementSibling;
+    if (next?.classList.contains("ys-detail-row")) {
+        if (forceOpen) return;
+        next.remove();
+        tr.classList.remove("expanded");
+        _yearExpanded.delete(team);
+        return;
+    }
+    const table = tr.closest("#year-team-stats");
+    const s = table?._yearStats;
+    if (!s) return;
+    const cards = yearSeasonCards(s, team);
+    if (!cards.length) return;
+    const row = document.createElement("tr");
+    row.className = "ys-detail-row";
+    row.innerHTML = `<td colspan="${tr.children.length}"><div class="ys-season">${yearSeasonCardsHtml(cards, table._activeWeek)}</div></td>`;
+    tr.after(row);
+    tr.classList.add("expanded");
+    _yearExpanded.add(team);
+    fillYearSeasonGames(row, team, cards);
+}
+
+document.getElementById("year-team-stats")?.addEventListener("click", e => {
+    if (e.target.closest(".ys-detail-row")) return;
+    const tr = e.target.closest("tr.ys-row");
+    if (tr) toggleYearTeamDetail(tr);
+});
 
 // Year window title: "YEAR Season — Records", tab styled like the Week window's Stats / Conference.
 // Voters is its own page in the same window (Menu › Stats › Voters, Shift+V): plain
