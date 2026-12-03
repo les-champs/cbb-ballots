@@ -8448,6 +8448,19 @@ let _recordsView = "all";  // "all" (Team Stats) | "picker" (UserRank); set by s
 let _recordsConf = null;
 let _recordsRenderToken = 0;
 const _recordsExpanded = new Set();   // `${season}:${espnId}`
+// A team picked in the ⌘K palette (`${season}:${espnId}`): the next render with ESPN data scrolls
+// to its row and flashes it (showTeamInRecords()).
+let _recordsFocus = null;
+
+// ⌘K palette › a team: Team Stats on the team's conference, with its game list open.
+function showTeamInRecords(season, key, conf) {
+    const id = espnIdFor(key);
+    if (!id) return;
+    _recordsConf = conf;
+    _recordsExpanded.add(`${season}:${id}`);
+    _recordsFocus = `${season}:${id}`;
+    showSeasonStatsModal("records");
+}
 
 function showSeasonRecords(currentYear, isApMode, activeTab) {
     const modal = document.getElementById("season-stats-modal");
@@ -8567,6 +8580,17 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         tbody.querySelectorAll("tr.records-team-row").forEach(tr => {
             if (_recordsExpanded.has(`${currentYear}:${tr.dataset.espn}`)) toggleTeamGames(tr, currentYear, data, true);
         });
+        // A team picked in the palette: bring its row to the top of the window (after the modal opens).
+        if (!isPicker && _recordsFocus?.startsWith(`${currentYear}:`)) {
+            const tr = tbody.querySelector(`tr.records-team-row[data-espn="${_recordsFocus.split(":")[1]}"]`);
+            _recordsFocus = null;
+            if (tr) requestAnimationFrame(() => {
+                const box = document.getElementById("season-stats-box");
+                box.scrollTop += tr.getBoundingClientRect().top - box.getBoundingClientRect().top - 48;
+                tr.classList.add("records-found");
+                tr.addEventListener("animationend", () => tr.classList.remove("records-found"), { once: true });
+            });
+        }
     };
 
     const cached = espnCachedData(`records:${currentYear}`);
@@ -11267,7 +11291,7 @@ scheduleNoBallotsUpdate();
 //   run()                 what it does (rows without run() are legend-only)
 // The keydown handler above stays the source of truth for keys: a new shortcut goes there AND here.
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-const COMMAND_GROUPS = ["Views", "Table", "Show", "Navigate", "Settings"];
+const COMMAND_GROUPS = ["Views", "Table", "Show", "Navigate", "Settings", "Teams"];
 const LEGEND_SECTIONS = ["Navigation", "Views", "Sorting"];
 // Legend row order (ids of COMMANDS entries that have a `legend`)
 const LEGEND_ORDER = ["nextWeek", "nextYear", "week", "year", "records", "userrank", "voters", "outliers", "overallRow",
@@ -11406,7 +11430,7 @@ const _palette = () => document.getElementById("command-modal");
 function paletteCommands(query) {
     const unlocked = isKeybindsUnlocked();
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return COMMANDS.filter(cmd => cmd.run && cmd.label && (!cmd.locked || unlocked) && (!cmd.when || cmd.when()))
+    const cmds = COMMANDS.filter(cmd => cmd.run && cmd.label && (!cmd.locked || unlocked) && (!cmd.when || cmd.when()))
         .filter(cmd => {
             const hay = `${cmd.label} ${cmd.group} ${cmd.aliases || ""}`.toLowerCase();
             return words.every(w => hay.includes(w));
@@ -11415,11 +11439,42 @@ function paletteCommands(query) {
             const l = cmd.label.toLowerCase();
             // Label starts with the query first, then label contains it, then alias matches
             const rank = !words.length ? 0 : l.startsWith(words[0]) ? 0 : words.every(w => l.includes(w)) ? 1 : 2;
-            return { cmd, rank };
-        })
-        .sort((a, b) => (words.length ? a.rank - b.rank : 0)
+            return { cmd, rank, tier: rank * 2 };
+        });
+    // Teams interleave by match strength: a command's label-prefix match, then a team's name-prefix
+    // match, then label-contains, word-start, alias, substring.
+    const teams = paletteTeams(query).map(r => ({ ...r, tier: r.rank * 2 + 1 }));
+    return [...cmds, ...teams]
+        .sort((a, b) => (words.length ? a.tier - b.tier : 0)
             || COMMAND_GROUPS.indexOf(a.cmd.group) - COMMAND_GROUPS.indexOf(b.cmd.group))
         .map(r => r.cmd);
+}
+
+// Teams in the palette: every D1 school of the active season's conferences (2025+, conferenceTable()),
+// matched like the UserRank search (display name, short name, key, aliases; pickerMatchRank()). Picking
+// one opens Team Stats on that conference with the team's game list open (showTeamInRecords()).
+const PALETTE_TEAMS_MAX = 8;
+let _paletteTeamPool = null;   // { season, pool } (pickerNamePool() entries, alphabetical)
+function paletteTeams(query) {
+    const q = pickerNorm(query);
+    if (q.length < 2 || typeof CONFERENCE_DATA === "undefined") return [];
+    const season = _apCurrentYear !== null ? _apCurrentYear : document.querySelector(".week-tab.active")?.dataset.year;
+    if (_paletteTeamPool?.season !== season) {
+        const confs = conferenceTable(season) || {};
+        const cands = Object.entries(confs).flatMap(([conf, teams]) =>
+            teams.filter(t => espnIdFor(t)).map(key => ({ key, conf, r: {}, name: conferenceDisplayName(key) })))
+            .sort((a, b) => a.name.localeCompare(b.name));
+        _paletteTeamPool = { season, pool: pickerNamePool(cands) };
+    }
+    return _paletteTeamPool.pool.map(p => ({ p, rank: pickerMatchRank(p, q) }))
+        .filter(r => r.rank >= 0)
+        .sort((a, b) => a.rank - b.rank || a.p.i - b.p.i)
+        .slice(0, PALETTE_TEAMS_MAX)
+        .map(({ p: { c }, rank }) => ({
+            rank,
+            cmd: { id: `team-${c.key}`, label: c.name, group: "Teams", team: c.key, conf: c.conf,
+                run: () => showTeamInRecords(season, c.key, c.conf) },
+        }));
 }
 
 function renderPalette() {
@@ -11442,9 +11497,13 @@ function renderPalette() {
         lastGroup = cmd.group;
         const st = cmd.state ? `<span class="command-state${cmd.state() ? " on" : ""}">${cmd.state() ? "On" : "Off"}</span>` : "";
         const keys = cmd.keys && (!_keyLocked(cmd) || unlocked) ? `<span class="command-keys">${cmd.keys.replace(/^Shift\+/, "⇧")}</span>` : "";
+        // Teams: logo, name, conference
+        const logo = cmd.team ? `<img class="records-logo command-logo" data-team="${_pfEsc(cmd.team)}" data-espn="${espnIdFor(cmd.team)}" alt="">` : "";
+        const conf = cmd.team ? `<span class="command-keys">${_pfEsc(cmd.conf)}</span>` : "";
         return head + `<li id="cmd-${i}" class="command-item" role="option" aria-selected="${i === _paletteSel}" data-i="${i}">`
-            + `<span class="command-label">${_pfEsc(cmd.label)}</span>${st}${keys}</li>`;
+            + `${logo}<span class="command-label">${_pfEsc(cmd.label)}</span>${st}${keys}${conf}</li>`;
     }).join("");
+    initRecordsLogos(list);
     input.setAttribute("aria-activedescendant", `cmd-${_paletteSel}`);
 }
 

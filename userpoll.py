@@ -1799,10 +1799,9 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
   <div id="command-box" class="window">
     <form class="input-form" id="command-form">
       <svg class="command-search-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
-      <input id="command-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-list" aria-autocomplete="list" aria-label="Search commands" placeholder="Search views, settings and actions…" autocomplete="off" spellcheck="false">
+      <input id="command-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-list" aria-autocomplete="list" aria-label="Search commands" placeholder="Search teams, views and settings…" autocomplete="off" spellcheck="false">
     </form>
     <ul id="command-list" role="listbox" aria-label="Commands"></ul>
-    <div id="command-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> run</span><span><kbd>esc</kbd> close</span></div>
   </div>
 </div>
 

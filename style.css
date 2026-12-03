@@ -1610,6 +1610,8 @@ body.dark {
 .ws-hist .ws-hist-label { fill: var(--color-muted); font-size: 9px; }
 @keyframes ws-flash { from { background: var(--color-bg-drag, rgba(255, 220, 0, 0.35)); } }
 #voter-history-table .week-stats-table tr.ws-flash > td { animation: ws-flash 1.4s ease-out; }
+/* Team Stats row of a team picked in the ⌘K palette (showTeamInRecords()) */
+#season-stats-table tr.records-found > td { animation: ws-flash 1.4s ease-out; }
 
 /* Detail row (toggleWeekTeamDetail()): key numbers, a large histogram and a voter readout.
    The inner width: 0 / min-width: 100% keeps it from widening the table. */
@@ -2109,15 +2111,8 @@ body.data-ballot-dragging, body.data-ballot-dragging * { cursor: grabbing !impor
 .command-state.on { color: var(--color-ink); font-weight: 600; }
 .command-keys { min-width: 26px; text-align: right; font-size: var(--text-sm); color: var(--color-muted); }
 .command-empty { padding: 18px 10px; text-align: center; color: var(--color-muted); }
-#command-foot {
-    display: flex;
-    gap: 16px;
-    padding: 8px 14px;
-    border-top: 1px solid var(--color-hairline);
-    font-size: var(--text-xs);
-    color: var(--color-muted);
-}
-#command-foot kbd { margin-right: 3px; }
+.command-logo { flex: 0 0 auto; width: 20px; height: 20px; object-fit: contain; margin-right: -2px; }
+.command-logo.logo-filler { display: inline-flex; align-items: center; justify-content: center; font-size: var(--text-xs); }
 
 /* ─── Foundation: focus, motion, numbers ─────────────────── */
 /* One keyboard-focus ring for everything interactive. Rules that mark focus with a
