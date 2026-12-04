@@ -60,6 +60,7 @@ function refreshSettingsLabels(root = document) {
         compactTable: on('compact-table'),
         darkMode: isDarkMode(),
         highlightMode: !on('highlight-dim'),  // "Glow Highlights": on when not dimmed
+        rowHover: on('row-hover'),
         weekArrows: on('show-week-arrows'),
         weightedConsensus: on('weighted-consensus'),
     };
@@ -231,6 +232,8 @@ function formatTeamName(team) {
     return name.replace(/  +/g, " ").trim();
 }
 
+// Basketball (style.css "Veteran mark"); no text, so the name's textContent stays the name
+const VETERAN_MARK_SVG = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Veteran"><circle cx="5" cy="5" r="4"/><path d="M5 1V9M1 5H9M2.3 2.2Q5 5 2.3 7.8M7.7 2.2Q5 5 7.7 7.8"/></svg>';
 function injectVeteranTags(root) {
     root.querySelectorAll(".voter-name").forEach(nameSpan => {
         if (nameSpan.querySelector(".veteran-tag")) return;
@@ -239,7 +242,8 @@ function injectVeteranTags(root) {
         if (count > 100) {
             const tag = document.createElement("span");
             tag.className = "veteran-tag" + (count >= 200 ? " veteran-elite" : "");
-            tag.textContent = name.length > 17 ? "(v)" : "veteran";
+            tag.title = `Veteran: ${count} ballots`;
+            tag.innerHTML = VETERAN_MARK_SVG;
             nameSpan.appendChild(tag);
         }
     });
@@ -1433,6 +1437,7 @@ document.getElementById("settings-modal").addEventListener("click", e => {
         case "weekArrows": setWeekArrowsVisible(!_showWeekArrows); break;
         case "highlightMode": setHighlightDim(!_highlightDim); break;
         case "avgLines": setAvgLinesVisible(!_showAvgLines); break;
+        case "rowHover": setRowHover(!_rowHover); break;
         case "compactTable": setCompactTable(!_compactTable); break;
         case "weightedConsensus": setWeightedConsensus(!_weightedConsensus); break;
         case "savePng": close(); saveTableAsPng(); break;
@@ -12196,6 +12201,19 @@ function setAvgLinesVisible(on) {
 }
 setAvgLinesVisible(_showAvgLines);
 
+// ── Row highlight on hover ──────────────────────────────────────────────────
+// Tints the ballot-table row under the pointer (body.row-hover; CSS in style.css,
+// "Row highlight"). Off by default; toggled in Settings, remembered in localStorage.
+let _rowHover = false;
+try { _rowHover = localStorage.getItem("rowHover") === "1"; } catch (e) {}
+function setRowHover(on) {
+    _rowHover = on;
+    document.body.classList.toggle("row-hover", on);
+    refreshSettingsLabels();
+    try { localStorage.setItem("rowHover", on ? "1" : "0"); } catch (e) {}
+}
+setRowHover(_rowHover);
+
 // ── Compact table ───────────────────────────────────────────────────────────
 // Ballot tables at their natural width (like the outlier mockups) instead of stretched
 // to the page. Toggled in Settings, remembered in localStorage.
@@ -12776,6 +12794,8 @@ const COMMANDS = [
       run: () => setCompactTable(!_compactTable) },
     { id: "dark", label: "Dark mode", group: "Settings", aliases: "light theme", state: () => isDarkMode(),
       run: () => toggleDarkMode() },
+    { id: "rowHover", label: "Row highlight", group: "Settings", aliases: "hover row", state: () => _bodyHas("row-hover"),
+      run: () => setRowHover(!_rowHover) },
     { id: "glow", label: "Glow highlights", group: "Settings", aliases: "dim", state: () => !_bodyHas("highlight-dim"),
       run: () => setHighlightDim(!_highlightDim) },
     { id: "arrows", label: "Week arrows", group: "Settings", aliases: "nav navigation", state: () => _bodyHas("show-week-arrows"),

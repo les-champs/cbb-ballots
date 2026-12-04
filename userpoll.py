@@ -1866,6 +1866,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
       <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="compactTable"><span>Compact Table</span><span class="switch" aria-hidden="true"></span></button></li>
       <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="darkMode"><span>Dark Mode</span><span class="switch" aria-hidden="true"></span></button></li>
       <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="highlightMode"><span>Glow Highlights</span><span class="switch" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="rowHover"><span>Row Highlight</span><span class="switch" aria-hidden="true"></span></button></li>
       <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="weekArrows"><span>Week Arrows</span><span class="switch" aria-hidden="true"></span></button></li>
       <li><button type="button" class="settings-item settings-switch" role="switch" aria-checked="false" data-action="weightedConsensus"><span>Weighted Consensus</span><span class="switch" aria-hidden="true"></span></button></li>
     </ul>

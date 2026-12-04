@@ -40,7 +40,13 @@
     --color-history-noblt:   #bbb;
     --color-table-team-col:  #444;
     --color-divider-text:    #aaa;
-    --color-veteran-stroke:  rgba(0,0,0,0.35);
+    --color-veteran:         #8e8e93;
+    --color-veteran-elite:   #c9961a;
+    /* Ballot table (2026-12-04 refresh): light rules, soft stripes */
+    --color-ballot-rule:     #b9b9be;   /* under the rank header */
+    --color-ballot-divider:  #d4d4d8;   /* seed-line dividers after ranks 4, 8, 12, 16, 20 */
+    --color-ballot-stripe:   #f0f0f2;   /* even rows */
+    --color-ballot-rank:     #3a3a3e;   /* rank numbers in the header */
 
     --color-border-strong:   black;
     --color-border-nth:      #0D0D0D;
@@ -289,6 +295,25 @@ tbody tr:nth-child(even) {
 .heatmap-table tbody tr:nth-child(even) {
     background-color: transparent;
 }
+/* Ballot tables: light rule under the header, hairline seed-line dividers, soft stripes
+   (the global rules above stay for the window tables) */
+/* "table" in these selectors outranks the th:nth-child(5…21) border-right shorthand below */
+.ballot-section table th { border-bottom-color: var(--color-ballot-rule); }
+.ballot-section table th, .ballot-section table td { border-right-color: var(--color-ballot-divider); }
+.ballot-section tbody tr:nth-child(even) { background-color: var(--color-ballot-stripe); }
+/* Rank numbers: semibold, muted, even-width digits (a highlighted team's consensus color
+   is set inline by updateAvgRankLines() and still wins) */
+.ballot-section thead th:not(:first-child) {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    color: var(--color-ballot-rank);
+    font-variant-numeric: tabular-nums;
+}
+/* Row highlight (Settings › Row Highlight, body.row-hover; off by default): tint the ballot row
+   under the pointer. An inset shadow, so it shades striped rows and team highlights alike. */
+body.row-hover .ballot-section tbody tr:hover > td {
+    box-shadow: inset 0 0 0 999px var(--color-cell-hover);
+}
 
 .logo {
     width: 22px;
@@ -337,15 +362,15 @@ td.logo-cell .logo {
     box-shadow: 0 0 0 3px var(--color-cell-hover);
 }
 
+/* Veteran mark (injectVeteranTags()): a small basketball after the name, gold at 200+ ballots */
 .veteran-tag {
-    display: inline;
-    font-size: 8px;
-    color: #999;
-    font-weight: normal;
-    margin-left: 4px;
-    white-space: nowrap;
-    vertical-align: baseline;
+    display: inline-flex;
+    color: var(--color-veteran);
+    margin-left: 5px;
+    vertical-align: -1px;
 }
+.veteran-tag svg { display: block; }
+.veteran-tag.veteran-elite { color: var(--color-veteran-elite); }
 
 body.hide-veteran-tags .veteran-tag,
 .voter-row.voter-cell-hover .veteran-tag,
@@ -364,20 +389,6 @@ body.hide-veteran-tags .veteran-tag,
     font-weight: normal;
     font-variant-numeric: tabular-nums;
     color: var(--color-consensus-dist);
-}
-
-.veteran-tag.veteran-elite {
-    color: rgba(235, 183, 33, 0.63);
-}
-
-.voter-name:has(.veteran-elite),
-.voter-name:has(.veteran-tag:not(.veteran-elite)) {
-    -webkit-text-stroke-width: 0.3px;
-    -webkit-text-stroke-color: var(--color-veteran-stroke);
-}
-
-.veteran-tag:not(.veteran-elite) {
-    color: rgba(180, 180, 180, 0.63);
 }
 
 
@@ -1567,7 +1578,12 @@ body.dark {
     --color-history-noblt:   #555;
     --color-table-team-col:  #bbb;
     --color-divider-text:    #666;
-    --color-veteran-stroke:  rgba(255,255,255,0.35);
+    --color-veteran:         #8e8e93;
+    --color-veteran-elite:   #d4a72c;
+    --color-ballot-rule:     #5a5a5e;
+    --color-ballot-divider:  #3d3d41;
+    --color-ballot-stripe:   #232325;
+    --color-ballot-rank:     #cfcfd4;
 
     --color-border-strong:   #626262;
     --color-border-nth:      #626262;
@@ -2251,8 +2267,8 @@ body.filter-veterans .voter-row.ballot-checked:not(.ballot-veteran) { display: n
     body.filter-only-outliers .ballot-section tbody > tr:nth-child(even),
     body.filter-veterans .ballot-section tbody > tr:nth-child(even) { background-color: transparent; }
     body.filter-exclude-outliers .ballot-section tbody > tr:nth-child(even of :not(.ballot-outlier)),
-    body.filter-only-outliers .ballot-section tbody > tr:nth-child(even of :not(.ballot-checked:not(.ballot-outlier))) { background-color: var(--color-bg-row-alt); }
-    body.filter-veterans .ballot-section tbody > tr:nth-child(even of :not(.ballot-checked:not(.ballot-veteran))) { background-color: var(--color-bg-row-alt); }
+    body.filter-only-outliers .ballot-section tbody > tr:nth-child(even of :not(.ballot-checked:not(.ballot-outlier))) { background-color: var(--color-ballot-stripe); }
+    body.filter-veterans .ballot-section tbody > tr:nth-child(even of :not(.ballot-checked:not(.ballot-veteran))) { background-color: var(--color-ballot-stripe); }
 }
 
 /* ─── Voter profile (voter menu › Profile; showVoterProfile()) ───────────── */
