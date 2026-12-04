@@ -70,8 +70,8 @@
     --color-veteran-elite:   #c9961a;
     /* Ballot table (2026-12-04 refresh): light rules, soft stripes */
     --color-ballot-rule:     #b9b9be;   /* under the rank header */
-    --color-ballot-divider:  #d4d4d8;   /* seed-line dividers after ranks 4, 8, 12, 16, 20 */
-    --color-ballot-stripe:   #f0f0f2;   /* even rows */
+    --color-ballot-divider:  #b8b8be;   /* seed-line dividers after ranks 4, 8, 12, 16, 20 */
+    --color-ballot-stripe:   #e7e7ea;   /* even rows */
     --color-ballot-rank:     #3a3a3e;   /* rank numbers in the header */
 
     --color-border-strong:   black;
@@ -840,14 +840,8 @@ kbd {
     font-weight: 600; text-align: left; border-bottom: 1px solid var(--color-border-spread);
 }
 /* Columns (buildWeekStatsTableHtml()): # · Δ · logo · Team | Poll: Pts, Share · ± | Ballots: Dev,
-   histogram | Games. Groups are named in a header row above, not split by vertical lines. */
+   histogram | Games. No vertical lines between groups. */
 #voter-history-table .week-stats-table th, #voter-history-table .week-stats-table td { border-right: none; }  /* cancels the global every-4th-column ballot line */
-#voter-history-table .week-stats-table tr.ws-groups th {
-    font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600;
-    color: var(--color-muted); text-align: left; padding: 0 6px 3px;
-}
-#voter-history-table .week-stats-table tr.ws-groups th:not(:first-child) { border-bottom: 1px solid var(--color-border-spread); }
-#voter-history-table .week-stats-table tr.ws-groups th:first-child { border-bottom: none; }  /* no rule over # / Δ / Team (global th border) */
 #voter-history-table .week-stats-table td.ws-rank { color: var(--color-ink); font-weight: 600; }
 #voter-history-table .week-stats-table .ws-mv { text-align: left; padding-left: 0; min-width: 28px; }
 #voter-history-table .week-stats-table td.ws-mv .delta-up::before { content: "▲"; font-size: 0.75em; }
@@ -881,7 +875,7 @@ kbd {
    content (width: 1px + nowrap), so Games takes up the remaining width; without Games
    (.ws-no-results) the Team column does. */
 #voter-history-table .week-stats-table { margin: 0 auto; width: min(860px, 90vw); }
-#voter-history-table .week-stats-table:not(.ws-no-results) th:not(.ws-res):not(.ws-res-g),
+#voter-history-table .week-stats-table:not(.ws-no-results) th:not(.ws-res),
 #voter-history-table .week-stats-table:not(.ws-no-results) td:not(.ws-res),
 #voter-history-table .week-stats-table.ws-no-results th:not(.team-col),
 #voter-history-table .week-stats-table.ws-no-results td:not(.team-col) { width: 1px; }
@@ -902,32 +896,37 @@ kbd {
 #voter-history-table .week-stats-table .ws-opp-site { opacity: 0.55; min-width: 13px; text-align: right; }
 #voter-history-table .week-stats-table .ws-res-msg { opacity: 0.45; }
 #voter-history-table .week-stats-table.ws-no-results .ws-res,
-#voter-history-table .week-stats-table.ws-no-results .ws-res-g { display: none; }
 
 
-/* Stats › Week › Conference tab (buildConferenceView() in script.js) */
-.conf-view { position: relative; width: min(833px, 94vw); margin: 0 auto; font-size: var(--text-sm); }
+/* Stats › Week › Conference tab (buildConferenceView() in script.js). Layout "A · Matched to Stats"
+   (2026-12-04): the Stats tab's width, header style, no zebra and Share · ± cell. */
+.conf-view { position: relative; width: min(860px, 90vw); margin: 0 auto; font-size: var(--text-sm); }
 /* Window ~10% shorter than its content (839px → 755px); the rest scrolls inside the box */
 #voter-history-box:has(.conf-view) { max-height: min(755px, 79vh); }
 .conf-empty { padding: 40px 0; text-align: center; color: var(--color-section-title); }
-.conf-section { margin-bottom: 14px; }
-/* Two equal halves; the pie is centered in the left one (right half reserved for a second chart) */
-.conf-stats-table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.conf-stats-table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: var(--text-sm); font-variant-numeric: tabular-nums; margin-bottom: 14px; }
 #voter-history-table .conf-stats-table th, #voter-history-table .conf-stats-table td { border-right: none; }
 #voter-history-table .conf-stats-table th { font-size: var(--text-xs); font-weight: normal; padding: 4px 6px; text-align: center; white-space: nowrap; vertical-align: bottom; }
-#voter-history-table .conf-stats-table td { padding: 3px 6px; text-align: center; border-bottom: 1px solid var(--color-border-subtle); white-space: nowrap; vertical-align: middle; }
-#voter-history-table .conf-stats-table .conf-teams { text-align: left; white-space: normal; line-height: 0; padding-top: 2px; padding-bottom: 2px; }
-#voter-history-table .conf-stats-table th.conf-teams { line-height: normal; }
+#voter-history-table .conf-stats-table td { padding: 3px 6px; height: 29px; text-align: center; border-bottom: 1px solid var(--color-border-subtle); white-space: nowrap; vertical-align: middle; color: var(--color-table-team-col); }
+#voter-history-table .conf-stats-table tbody tr:nth-child(even) { background-color: transparent; }
+#voter-history-table .conf-stats-table td.conf-rank { color: var(--color-ink); font-weight: 600; }
+#voter-history-table .conf-stats-table .team-col { text-align: left; color: var(--color-ink); overflow: hidden; text-overflow: ellipsis; }
+#voter-history-table .conf-stats-table .conf-pts { text-align: right; }
+#voter-history-table .conf-stats-table td.conf-pts { color: var(--color-ink); }
+#voter-history-table .conf-stats-table .conf-share { text-align: left; padding-left: 12px; }
+.conf-stats-table .conf-pct { display: inline-block; width: 40px; text-align: right; }
+.conf-stats-table .conf-d { display: inline-block; width: 38px; text-align: right; font-size: var(--text-xs); }
+#voter-history-table .conf-stats-table .conf-teams { text-align: left; padding-left: 12px; }
+#voter-history-table .conf-stats-table td.conf-teams { white-space: normal; line-height: 0; padding-top: 2px; padding-bottom: 2px; }
 /* Rank badge: bold number on the logo's top-left corner, haloed in the modal background */
 .conf-stats-table .conf-team { position: relative; display: inline-block; margin: 5px 5px 2px 7px; vertical-align: middle; }
-.conf-stats-table .conf-team-rank { position: absolute; top: -5px; left: -6px; font-size: 9px; font-weight: 700; line-height: 1; color: var(--color-heading); pointer-events: none;
+.conf-stats-table .conf-team-rank { position: absolute; top: -5px; left: -6px; font-size: 10px; font-weight: 700; line-height: 1; color: var(--color-heading); pointer-events: none;
     text-shadow: 0 0 2px var(--color-bg-modal), 0 0 2px var(--color-bg-modal), 0 0 2px var(--color-bg-modal); }
-.conf-stats-table .conf-teams img { display: block; width: 20px; height: 20px; object-fit: contain; cursor: pointer; }
-#voter-history-table .conf-stats-table .team-col { text-align: left; color: var(--color-table-team-col); overflow: hidden; text-overflow: ellipsis; }
+.conf-stats-table td.conf-teams img { display: block; width: 22px; height: 22px; object-fit: contain; cursor: pointer; }
 @media (max-width: 700px) {
     .conf-view { overflow-x: auto; }
-    .conf-stats-table { min-width: 680px; }
-        }
+    .conf-stats-table { min-width: 860px; }
+}
 
 #season-stats-box {
     width: max-content;
@@ -993,12 +992,6 @@ kbd {
 #year-team-stats th { vertical-align: bottom; padding: 4px 6px; }
 #year-team-stats td { font-size: var(--text-sm); color: var(--color-table-team-col); border-bottom-color: var(--color-border-subtle); }
 #year-team-stats td:first-child { font-size: var(--text-sm); }
-#year-team-stats tr.ys-groups th {
-    font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600;
-    color: var(--color-muted); text-align: left; padding: 0 6px 3px;
-}
-#year-team-stats tr.ys-groups th:not(:first-child) { border-bottom: 1px solid var(--color-border-spread); }
-#year-team-stats tr.ys-groups th:first-child { border-bottom: none; }
 #year-team-stats tr.ys-five > td { border-bottom-color: var(--color-border-spread); }
 #year-team-stats td.ys-rank { color: var(--color-ink); font-weight: 600; }
 #year-team-stats td.ys-logo-cell { padding: 2px 4px; }
@@ -1607,8 +1600,8 @@ body.dark {
     --color-veteran:         #8e8e93;
     --color-veteran-elite:   #d4a72c;
     --color-ballot-rule:     #5a5a5e;
-    --color-ballot-divider:  #3d3d41;
-    --color-ballot-stripe:   #232325;
+    --color-ballot-divider:  #4c4c51;
+    --color-ballot-stripe:   #29292c;
     --color-ballot-rank:     #cfcfd4;
 
     --color-border-strong:   #626262;
@@ -2223,7 +2216,7 @@ body.data-ballot-dragging, body.data-ballot-dragging * { cursor: grabbing !impor
    cursor or onclick. Add new clickable selectors here. */
 h1 span, .week-arrow, .picker-btn, .week-tab, .voter-name, .pin-btn, .similar-btn, .voter-menu-btn,
 .overall-row .voter-cell, .voters-toggle, .app-menu-item, .team-logo,
-.rank-header-num, .conf-stats-table .conf-teams img, .records-view, .records-switch,
+.rank-header-num, .conf-stats-table td img, .records-view, .records-switch,
 #season-stats-table.season-records tr.records-team-row, .records-retry, .spread-toggle,
 .modal-mode-tab, .ws-stories button, #voter-history-table .week-stats-table tr[data-team],
 .conference-year, [onclick], [style*="cursor: pointer"], [style*="cursor:pointer"] {
@@ -8699,12 +8692,7 @@ return `<tr data-team="${teamAttr}"${cls?` class="${cls}"`:""}>
             <td class="ws-res"${espnAttr}></td>
         </tr>`;
 };
-let html=`<thead><tr class="ws-groups">
-        <th colspan="4"></th>
-        <th colspan="2">Poll</th>
-        <th colspan="2">Ballots</th>
-        <th class="ws-res-g">Games</th>
-    </tr><tr>
+let html=`<thead><tr>
         <th class="ws-rank">#</th>
         <th class="ws-mv" title="Rank change">Δ</th>
         <th></th>
@@ -8828,7 +8816,7 @@ statsTable.classList.toggle("ws-no-results",!win);
 if(!win)return;
 const fmt=ms=>new Date(ms).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
 const span=`${fmt(win.start)} – ${fmt(win.end)}`;
-statsTable.querySelectorAll("th.ws-res, th.ws-res-g").forEach(th=>{th.title=`Games since last poll (${span})`;});
+statsTable.querySelectorAll("th.ws-res").forEach(th=>{th.title=`Games since last poll (${span})`;});
 const cells=statsTable.querySelectorAll("td.ws-res");
 if(res.pending){
 cells.forEach(td=>{td.innerHTML=`<span class="ws-res-msg">…</span>`;});
@@ -8923,36 +8911,43 @@ root.innerHTML=`<div class="conf-empty">Conference data starts with the 2025 sea
 return root;
 }
 const pct=x=>(x>0&&x<0.0005?"<0.1":(x*100).toFixed(1))+ "%";
-const deltaSpan=(d,fmt=x=>x)=>{
-if(d===null)return "—";
-if(Math.abs(+fmt(Math.abs(d)))===0)return `<span class="delta-same">—</span>`;
-return `<span class="${d>0?"delta-up":"delta-down"}">${d>0?"+":"−"}${fmt(Math.abs(d))}</span>`;
+const maxShare=Math.max(...stats.voted.map(g=>g.share),0)||1;
+const shareCell=g=>{
+let d=`<span class="delta-same">\u2014</span>`,tip=`${pct(g.share)} of all points`;
+if(g.prevShare!==null){
+const pp=Math.round(1000*(g.share - g.prevShare))/ 10;
+if(pp>0)d=`<span class="delta-up">+${pp.toFixed(1)}</span>`;
+else if(pp<0)d=`<span class="delta-down">\u2212${(-pp).toFixed(1)}</span>`;
+tip +=` (${pp>0?"+":pp<0?"\u2212":"\u00b1"}${Math.abs(pp).toFixed(1)} since last poll)`;
+}
+return `<td class="conf-share" title="${tip}"><span class="ws-share-bar"><span style="width:${(100*g.share / maxShare).toFixed(1)}%"></span></span>`
++ `<span class="conf-pct">${pct(g.share)}</span><span class="conf-d">${d}</span></td>`;
 };
-const row=g=>`<tr>
-            <td class="team-col">${g.label}</td>
-            <td>${g.t25}</td>
-            <td>${g.pts.toLocaleString()}</td>
-            <td>${pct(g.share)}</td>
-            <td>${g.prevShare===null?"—":deltaSpan((g.share - g.prevShare)*100,x=>x.toFixed(1))}</td>
+const logo=(t,title)=>`<img class="logo-sm records-logo" data-team="${_wsEsc(t)}" title="${_wsEsc(title)}" alt="">`;
+const row=(g,i)=>`<tr>
+            <td class="conf-rank">${i + 1}</td>
+            <td class="team-col">${_wsEsc(g.label)}</td>
+            <td>${g.t25||""}</td>
+            <td class="conf-pts">${g.pts.toLocaleString()}</td>
+            ${shareCell(g)}
             <td class="conf-teams">${g.teams.map(t=>{
 const r=stats.rankOf[t];
-return `<span class="conf-team">${r<=25?`<span class="conf-team-rank">${r}</span>`:""}<img class="logo-sm team-logo records-logo" data-team="${t}" title="${formatTeamName(t)}${r<=25?` (#${r})`:""}"></span>`;
+return `<span class="conf-team">${r<=25?`<span class="conf-team-rank">${r}</span>`:""}${logo(t,`${formatTeamName(t)}${r<=25?` (#${r})`:""}`)}</span>`;
 }).join("")}</td>
         </tr>`;
 const tbl=document.createElement("table");
 tbl.className="conf-stats-table";
-tbl.innerHTML=`<colgroup><col style="width:130px"><col style="width:44px"><col style="width:64px"><col style="width:60px"><col style="width:48px"><col></colgroup><thead><tr>
+tbl.innerHTML=`<colgroup><col style="width:28px"><col style="width:118px"><col style="width:40px"><col style="width:56px"><col style="width:150px"><col></colgroup><thead><tr>
+        <th class="conf-rank">#</th>
         <th class="team-col">Conference</th>
         <th title="Teams in the Top 25">T25</th>
-        <th title="Ballot points">Pts</th>
-        <th title="Share of all points">Share</th>
-        <th title="Share change (pp)">Δ</th>
-        <th class="conf-teams" title="Teams with votes">Teams</th>
+        <th class="conf-pts" title="Ballot points">Pts</th>
+        <th class="conf-share" title="Share of all points · change since last poll (percentage points)">Share · ±</th>
+        <th class="conf-teams" title="Teams with votes, by points; badge = Top 25 rank">Teams</th>
     </tr></thead><tbody>
         ${stats.voted.map(row).join("")}
     </tbody>`;
-tbl.classList.add("conf-section");
-tbl.querySelectorAll(".conf-teams img").forEach(img=>
+tbl.querySelectorAll("img[data-team]").forEach(img=>
 img.addEventListener("click",()=>toggleTeamHighlight(img.dataset.team)));
 root.append(tbl);
 return root;
@@ -10631,8 +10626,7 @@ const polls=yearPolls(s);
 const labels=polls.map(w=>yearPollLabel(w.tab));
 const maxPts=25*totalVoterWeekSlots;
 const COLS=9;
-let html=`<thead><tr class="ys-groups"><th colspan="3"></th><th colspan="2">Season</th><th colspan="2">Path</th><th colspan="2">Voters</th></tr>
-        <tr><th>#</th><th></th><th class="team-col">Team</th><th class="ys-share">Share</th><th class="ys-avg">Avg rank</th>
+let html=`<thead><tr><th>#</th><th></th><th class="team-col">Team</th><th class="ys-share">Share</th><th class="ys-avg">Avg rank</th>
         <th class="ys-path-h">${polls.length?`<span>${_wsEsc(yearPollLabel(polls[0].tab,true))}</span><span>${_wsEsc(yearPollLabel(polls[polls.length - 1].tab,true))}</span>`:""}</th>
         <th class="ys-peak">Peak</th><th class="fan-col">Highest Confidence</th><th class="fan-col">Lowest Confidence</th></tr></thead><tbody>`;
 allTeams.forEach((team,i)=>{

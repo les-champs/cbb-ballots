@@ -6014,12 +6014,7 @@ function buildWeekStatsTableHtml(weekId, data = weekBallotData(weekId)) {
     };
 
     // No fixed column widths: columns fit their content, like the Records table.
-    let html = `<thead><tr class="ws-groups">
-        <th colspan="4"></th>
-        <th colspan="2">Poll</th>
-        <th colspan="2">Ballots</th>
-        <th class="ws-res-g">Games</th>
-    </tr><tr>
+    let html = `<thead><tr>
         <th class="ws-rank">#</th>
         <th class="ws-mv" title="Rank change">Δ</th>
         <th></th>
@@ -6177,7 +6172,7 @@ function fillWeekResults(statsTable, res) {
     if (!win) return;
     const fmt = ms => new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const span = `${fmt(win.start)} – ${fmt(win.end)}`;
-    statsTable.querySelectorAll("th.ws-res, th.ws-res-g").forEach(th => { th.title = `Games since last poll (${span})`; });
+    statsTable.querySelectorAll("th.ws-res").forEach(th => { th.title = `Games since last poll (${span})`; });
     const cells = statsTable.querySelectorAll("td.ws-res");
     if (res.pending) {
         cells.forEach(td => { td.innerHTML = `<span class="ws-res-msg">…</span>`; });
@@ -6296,38 +6291,47 @@ function buildConferenceView(weekId) {
     }
     const pct = x => (x > 0 && x < 0.0005 ? "<0.1" : (x * 100).toFixed(1)) + "%";
 
-    // ── Stats table ──────────────────────────────────────────────────────────
-    const deltaSpan = (d, fmt = x => x) => {
-        if (d === null) return "—";
-        if (Math.abs(+fmt(Math.abs(d))) === 0) return `<span class="delta-same">—</span>`;
-        return `<span class="${d > 0 ? "delta-up" : "delta-down"}">${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}</span>`;
+    // ── Stats table (layout "A · Matched to Stats", chosen 2026-12-04) ───────
+    // Same width, header style and Share · ± cell as the Stats tab. Every conference with a vote;
+    // one Teams column of every vote-getting team's logo by points, ranked ones with a rank badge
+    // on the logo's top-left corner.
+    const maxShare = Math.max(...stats.voted.map(g => g.share), 0) || 1;
+    const shareCell = g => {
+        let d = `<span class="delta-same">\u2014</span>`, tip = `${pct(g.share)} of all points`;
+        if (g.prevShare !== null) {
+            const pp = Math.round(1000 * (g.share - g.prevShare)) / 10;
+            if (pp > 0) d = `<span class="delta-up">+${pp.toFixed(1)}</span>`;
+            else if (pp < 0) d = `<span class="delta-down">\u2212${(-pp).toFixed(1)}</span>`;
+            tip += ` (${pp > 0 ? "+" : pp < 0 ? "\u2212" : "\u00b1"}${Math.abs(pp).toFixed(1)} since last poll)`;
+        }
+        return `<td class="conf-share" title="${tip}"><span class="ws-share-bar"><span style="width:${(100 * g.share / maxShare).toFixed(1)}%"></span></span>`
+            + `<span class="conf-pct">${pct(g.share)}</span><span class="conf-d">${d}</span></td>`;
     };
-    const row = g => `<tr>
-            <td class="team-col">${g.label}</td>
-            <td>${g.t25}</td>
-            <td>${g.pts.toLocaleString()}</td>
-            <td>${pct(g.share)}</td>
-            <td>${g.prevShare === null ? "—" : deltaSpan((g.share - g.prevShare) * 100, x => x.toFixed(1))}</td>
+    const logo = (t, title) => `<img class="logo-sm records-logo" data-team="${_wsEsc(t)}" title="${_wsEsc(title)}" alt="">`;
+    const row = (g, i) => `<tr>
+            <td class="conf-rank">${i + 1}</td>
+            <td class="team-col">${_wsEsc(g.label)}</td>
+            <td>${g.t25 || ""}</td>
+            <td class="conf-pts">${g.pts.toLocaleString()}</td>
+            ${shareCell(g)}
             <td class="conf-teams">${g.teams.map(t => {
                 const r = stats.rankOf[t];
-                return `<span class="conf-team">${r <= 25 ? `<span class="conf-team-rank">${r}</span>` : ""}<img class="logo-sm team-logo records-logo" data-team="${t}" title="${formatTeamName(t)}${r <= 25 ? ` (#${r})` : ""}"></span>`;
+                return `<span class="conf-team">${r <= 25 ? `<span class="conf-team-rank">${r}</span>` : ""}${logo(t, `${formatTeamName(t)}${r <= 25 ? ` (#${r})` : ""}`)}</span>`;
             }).join("")}</td>
         </tr>`;
     const tbl = document.createElement("table");
     tbl.className = "conf-stats-table";
-    tbl.innerHTML = `<colgroup><col style="width:130px"><col style="width:44px"><col style="width:64px"><col style="width:60px"><col style="width:48px"><col></colgroup><thead><tr>
+    tbl.innerHTML = `<colgroup><col style="width:28px"><col style="width:118px"><col style="width:40px"><col style="width:56px"><col style="width:150px"><col></colgroup><thead><tr>
+        <th class="conf-rank">#</th>
         <th class="team-col">Conference</th>
         <th title="Teams in the Top 25">T25</th>
-        <th title="Ballot points">Pts</th>
-        <th title="Share of all points">Share</th>
-        <th title="Share change (pp)">Δ</th>
-        <th class="conf-teams" title="Teams with votes">Teams</th>
+        <th class="conf-pts" title="Ballot points">Pts</th>
+        <th class="conf-share" title="Share of all points · change since last poll (percentage points)">Share · ±</th>
+        <th class="conf-teams" title="Teams with votes, by points; badge = Top 25 rank">Teams</th>
     </tr></thead><tbody>
         ${stats.voted.map(row).join("")}
     </tbody>`;
-
-    tbl.classList.add("conf-section");
-    tbl.querySelectorAll(".conf-teams img").forEach(img =>
+    tbl.querySelectorAll("img[data-team]").forEach(img =>
         img.addEventListener("click", () => toggleTeamHighlight(img.dataset.team)));
     root.append(tbl);
     return root;
@@ -8299,8 +8303,7 @@ function buildYearTeamTableHtml(s, { expandable = false } = {}) {
     const labels = polls.map(w => yearPollLabel(w.tab));
     const maxPts = 25 * totalVoterWeekSlots;
     const COLS = 9;
-    let html = `<thead><tr class="ys-groups"><th colspan="3"></th><th colspan="2">Season</th><th colspan="2">Path</th><th colspan="2">Voters</th></tr>
-        <tr><th>#</th><th></th><th class="team-col">Team</th><th class="ys-share">Share</th><th class="ys-avg">Avg rank</th>
+    let html = `<thead><tr><th>#</th><th></th><th class="team-col">Team</th><th class="ys-share">Share</th><th class="ys-avg">Avg rank</th>
         <th class="ys-path-h">${polls.length ? `<span>${_wsEsc(yearPollLabel(polls[0].tab, true))}</span><span>${_wsEsc(yearPollLabel(polls[polls.length - 1].tab, true))}</span>` : ""}</th>
         <th class="ys-peak">Peak</th><th class="fan-col">Highest Confidence</th><th class="fan-col">Lowest Confidence</th></tr></thead><tbody>`;
     allTeams.forEach((team, i) => {
