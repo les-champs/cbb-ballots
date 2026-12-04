@@ -2644,8 +2644,9 @@ function _pfRenderBreakdown(view, activeTab, snaps) {
 // - Scorecard table (_vpBodyHtml()): Ballots (x/y); Dist with a bar; Ahead; Move / Penalty / Mids /
 //   Lean as numbers; High / Low. A Find a voter box
 //   (_vpSearchForm(), one element kept across renders; typing re-renders the body only, Enter
-//   tags and opens the first match), All / Every poll / Veterans filters, the first VP_TABLE_SHOWN
-//   rows then "Show N more voters". Rows with the season's minimum ballot count are faded.
+//   tags and opens the first match), All / Active (VP_ACTIVE_RATE of polls) / Veterans filters,
+//   default Active sorted by Voter A–Z; the first VP_TABLE_SHOWN rows then "Show N more voters".
+//   While a search is typed the window keeps its unsearched height (_votersPage.listH). Rows with the season's minimum ballot count are faded.
 // - Clicking a row opens its detail row (_vpDetailHtml(), _votersPage.open): season headlines
 //   (_vpVoterSeason()) with the teams furthest above / below the poll, conference tilt, ballot
 //   twin (_vpTwins(): avg spots apart per team over shared polls), and Tag / Compare /
@@ -2656,8 +2657,11 @@ function _pfRenderBreakdown(view, activeTab, snaps) {
 //   latest shared poll's biggest splits and the teams within a spot.
 // Userpoll 2025+ with profiles-YEAR.json; elsewhere Shift+V keeps the old table.
 const VP_TABLE_SHOWN = 25;
+// Active voters: ballots in at least this share of the season's polls so far
+const VP_ACTIVE_RATE = 0.8;
+const _vpIsActive = (M, r) => r.v.ballots >= Math.ceil(VP_ACTIVE_RATE * M.weeks.length - 1e-9);
 const _votersPage = { ctx: null, model: null, token: 0, page: "list", focus: null, cmp: null, view: "list",
-    sort: "dist", dir: "asc", filter: "all", query: "", more: false, open: new Set(), searchForm: null,
+    sort: "name", dir: "asc", filter: "active", listH: null, query: "", more: false, open: new Set(), searchForm: null,
     mapX: localStorage.getItem("vpMapX") || "dist", mapY: localStorage.getItem("vpMapY") || "lead" };
 // Quadrant names for pairs that have their own, by "x|y": [top left, top right, bottom left, bottom right]
 const VP_QUADS = {
@@ -2759,7 +2763,7 @@ function _vpModel() {
 function _vpFilteredRows(M) {
     const S = _votersPage, q = S.query.toLowerCase();
     let rows = M.rows;
-    if (S.filter === "full") rows = rows.filter(r => r.v.ballots >= M.weeks.length);
+    if (S.filter === "active") rows = rows.filter(r => _vpIsActive(M, r));
     else if (S.filter === "vets") rows = rows.filter(r => RANKING_TENURE.Veterans.test(r.career));
     if (q) rows = rows.filter(r => r.name.toLowerCase().includes(q));
     const k = S.sort;
@@ -2818,7 +2822,7 @@ function _vpBodyHtml(M) {
     const S = _votersPage, esc = _pfEsc, { style } = _vpCols(M);
     const COLS = 7 + style.length;
     const rows = _vpFilteredRows(M);
-    const narrowed = !!S.query || S.filter !== "all";
+    const narrowed = !!S.query || S.filter === "vets";
     const shown = narrowed || S.more ? rows : rows.slice(0, VP_TABLE_SHOWN);
     const teamCell = t => {
         if (!t) return `<td class="pf-na vp-team">—</td>`;
@@ -3256,7 +3260,7 @@ function _vpSearchForm() {
         f.setAttribute("role", "search");
         f.innerHTML = `<input type="search" placeholder="Find a voter" aria-label="Find a voter" autocomplete="off" spellcheck="false">`;
         const input = f.querySelector("input");
-        input.addEventListener("input", () => { _votersPage.query = input.value.trim(); _vpRenderBody(); });
+        input.addEventListener("input", () => { _votersPage.query = input.value.trim(); _vpRenderBody(); _vpHoldHeight(); });
         f.addEventListener("submit", e => {
             e.preventDefault();
             const M = _votersPage.model, r = M && _vpFilteredRows(M)[0];
@@ -3271,6 +3275,17 @@ function _vpSearchForm() {
     const input = f.querySelector("input");
     if (input.value.trim() !== _votersPage.query) input.value = _votersPage.query;
     return f;
+}
+
+// Searching narrows the table: keep the window at the height it had without a search (listH,
+// measured after each unsearched render of the list) so it doesn't shrink and jump around.
+function _vpHoldHeight() {
+    const S = _votersPage, box = document.getElementById("season-stats-box");
+    const listing = S.page !== "maps" && S.view === "list" && !!_vpOpen();
+    box.style.minHeight = "";
+    if (!listing) return;
+    if (!S.query) S.listH = parseFloat(getComputedStyle(box).height);
+    else if (S.listH) box.style.minHeight = `${S.listH}px`;
 }
 
 function _vpRenderBody() {
@@ -3295,7 +3310,7 @@ function renderVotersPage() {
     if (S.page === "maps" && S.view === "compare") S.view = "list";
     if (!M.metrics.some(m => m.k === S.mapX)) S.mapX = "dist";
     if (!M.metrics.some(m => m.k === S.mapY) || S.mapY === S.mapX) S.mapY = S.mapX === "lead" ? "dist" : "lead";
-    if (!["name", "polls", "fav", "hate", ...M.metrics.map(m => m.k)].includes(S.sort)) { S.sort = "dist"; S.dir = "asc"; }
+    if (!["name", "polls", "fav", "hate", ...M.metrics.map(m => m.k)].includes(S.sort)) { S.sort = "name"; S.dir = "asc"; }
 
     const lvl = _profile.outlierLevel;
     const zoomBtn = (step, sym, dir, off) => `<button type="button" class="vp-zoom-btn" data-pf-outliers="${lvl + step}" data-vp-zoom="${dir}" aria-label="Zoom ${dir}"${off ? " disabled" : ""}>${sym}</button>`;
@@ -3328,12 +3343,12 @@ function renderVotersPage() {
             + `<div class="vp-field"></div>`;
     } else if (S.view === "compare") html = _vpCompareHtml(M, focus, cmp);
     else {
-        const n = { all: M.rows.length, full: M.rows.filter(r => r.v.ballots >= M.weeks.length).length,
+        const n = { all: M.rows.length, active: M.rows.filter(r => _vpIsActive(M, r)).length,
             vets: M.rows.filter(r => RANKING_TENURE.Veterans.test(r.career)).length };
         const chip = (k, label) => `<button type="button" data-vp-filter="${k}" aria-pressed="${S.filter === k}">${label} ${n[k]}</button>`;
         const notes = [M.unprofiled ? `${M.unprofiled} more voter${M.unprofiled === 1 ? " has" : "s have"} fewer than ${M.data.minBallots} ballots` : "",
             M.lowSample != null ? `faded rows have ${M.lowSample}` : ""].filter(Boolean).join(" · ");
-        html = `<div class="vp-bar"><span class="vp-search-slot"></span><span class="pf-seg" role="group" aria-label="Show">${chip("all", "All")}${chip("full", "Every poll")}${chip("vets", "Veterans")}</span></div>`
+        html = `<div class="vp-bar"><span class="vp-search-slot"></span><span class="pf-seg" role="group" aria-label="Show">${chip("all", "All")}${chip("active", "Active")}${chip("vets", "Veterans")}</span></div>`
             + `<div class="vp-table-wrap"><table class="pf-table vp-table">${_vpTableHeadHtml(M)}${_vpBodyHtml(M)}</table></div>`
             + (notes ? `<div class="pf-cap">${notes[0].toUpperCase()}${notes.slice(1)}.</div>` : "");
     }
@@ -3347,6 +3362,7 @@ function renderVotersPage() {
     table.innerHTML = "";
     table.appendChild(view);
     if (searchFocused) S.searchForm.querySelector("input").focus();
+    _vpHoldHeight();
 
     const map = view.querySelector(".vp-map");
     if (map) {
@@ -7873,6 +7889,7 @@ function showSeasonStatsModal(mode = "records") {
     }
     table.classList.toggle("season-voters", mode === "voters");
     table.classList.remove("season-records", "season-mmp12", "season-vp");
+    document.getElementById("season-stats-box").style.minHeight = "";   // the Voters search height hold
 
     if (mode === "voters") {
         table.innerHTML = buildSeasonVotersTableHtml(weekBallots, voterWeeksVoted, minWeeksVoted, totalWeeks, esc);
@@ -8974,6 +8991,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
     title.innerHTML = `<span class="records-title-main">${currentYear}${isApMode ? " AP" : ""} ${viewLabel}</span>`
         + `<span class="records-note records-title-note"></span>`;
     table.classList.remove("season-voters", "season-mmp12", "season-vp");
+    document.getElementById("season-stats-box").style.minHeight = "";   // the Voters search height hold
     table.classList.add("season-records");
 
     const weekId = isApMode && _apCurrentWeekNum !== null

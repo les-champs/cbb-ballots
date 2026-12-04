@@ -5762,8 +5762,10 @@ cell.innerHTML=s + `</svg>`;
 initRecordsLogos(host);
 }
 const VP_TABLE_SHOWN=25;
+const VP_ACTIVE_RATE=0.8;
+const _vpIsActive=(M,r)=>r.v.ballots>=Math.ceil(VP_ACTIVE_RATE*M.weeks.length - 1e-9);
 const _votersPage={ctx:null,model:null,token:0,page:"list",focus:null,cmp:null,view:"list",
-sort:"dist",dir:"asc",filter:"all",query:"",more:false,open:new Set(),searchForm:null,
+sort:"name",dir:"asc",filter:"active",listH:null,query:"",more:false,open:new Set(),searchForm:null,
 mapX:localStorage.getItem("vpMapX")||"dist",mapY:localStorage.getItem("vpMapY")||"lead"};
 const VP_QUADS={
 "dist|lead":["Crowd, ahead","Contrarian, early","Crowd, following","Contrarian, not followed"],
@@ -5856,7 +5858,7 @@ lowSample:data.minBallots<weeks.length?data.minBallots:null};
 function _vpFilteredRows(M){
 const S=_votersPage,q=S.query.toLowerCase();
 let rows=M.rows;
-if(S.filter==="full")rows=rows.filter(r=>r.v.ballots>=M.weeks.length);
+if(S.filter==="active")rows=rows.filter(r=>_vpIsActive(M,r));
 else if(S.filter==="vets")rows=rows.filter(r=>RANKING_TENURE.Veterans.test(r.career));
 if(q)rows=rows.filter(r=>r.name.toLowerCase().includes(q));
 const k=S.sort;
@@ -5907,7 +5909,7 @@ function _vpBodyHtml(M){
 const S=_votersPage,esc=_pfEsc,{style}=_vpCols(M);
 const COLS=7 + style.length;
 const rows=_vpFilteredRows(M);
-const narrowed=!!S.query||S.filter!=="all";
+const narrowed=!!S.query||S.filter==="vets";
 const shown=narrowed||S.more?rows:rows.slice(0,VP_TABLE_SHOWN);
 const teamCell=t=>{
 if(!t)return `<td class="pf-na vp-team">—</td>`;
@@ -6290,7 +6292,7 @@ f.className="input-form vp-search";
 f.setAttribute("role","search");
 f.innerHTML=`<input type="search" placeholder="Find a voter" aria-label="Find a voter" autocomplete="off" spellcheck="false">`;
 const input=f.querySelector("input");
-input.addEventListener("input",()=>{_votersPage.query=input.value.trim();_vpRenderBody();});
+input.addEventListener("input",()=>{_votersPage.query=input.value.trim();_vpRenderBody();_vpHoldHeight();});
 f.addEventListener("submit",e=>{
 e.preventDefault();
 const M=_votersPage.model,r=M&&_vpFilteredRows(M)[0];
@@ -6305,6 +6307,14 @@ _votersPage.searchForm=f;
 const input=f.querySelector("input");
 if(input.value.trim()!==_votersPage.query)input.value=_votersPage.query;
 return f;
+}
+function _vpHoldHeight(){
+const S=_votersPage,box=document.getElementById("season-stats-box");
+const listing=S.page!=="maps"&&S.view==="list"&&!!_vpOpen();
+box.style.minHeight="";
+if(!listing)return;
+if(!S.query)S.listH=parseFloat(getComputedStyle(box).height);
+else if(S.listH)box.style.minHeight=`${S.listH}px`;
 }
 function _vpRenderBody(){
 const table=_vpOpen(),M=_votersPage.model;
@@ -6327,7 +6337,7 @@ if(S.view==="compare"&&!cmp)S.view="list";
 if(S.page==="maps"&&S.view==="compare")S.view="list";
 if(!M.metrics.some(m=>m.k===S.mapX))S.mapX="dist";
 if(!M.metrics.some(m=>m.k===S.mapY)||S.mapY===S.mapX)S.mapY=S.mapX==="lead"?"dist":"lead";
-if(!["name","polls","fav","hate",...M.metrics.map(m=>m.k)].includes(S.sort)){S.sort="dist";S.dir="asc";}
+if(!["name","polls","fav","hate",...M.metrics.map(m=>m.k)].includes(S.sort)){S.sort="name";S.dir="asc";}
 const lvl=_profile.outlierLevel;
 const zoomBtn=(step,sym,dir,off)=>`<button type="button" class="vp-zoom-btn" data-pf-outliers="${lvl + step}" data-vp-zoom="${dir}" aria-label="Zoom ${dir}"${off?" disabled":""}>${sym}</button>`;
 const outlierToggle=`<span class="vp-zoom" role="group" aria-label="Zoom">${zoomBtn(-1,"−","out",lvl===0)}${_vpZoomGlyph(_vpZoomShown??lvl)}${zoomBtn(1,"+","in",lvl===PF_OUTLIER_MAX_LEVEL)}</span>`;
@@ -6355,12 +6365,12 @@ html=`<div class="vp-map-head"><span class="pf-sub">Voter map</span>`
 + `<div class="vp-field"></div>`;
 }else if(S.view==="compare")html=_vpCompareHtml(M,focus,cmp);
 else{
-const n={all:M.rows.length,full:M.rows.filter(r=>r.v.ballots>=M.weeks.length).length,
+const n={all:M.rows.length,active:M.rows.filter(r=>_vpIsActive(M,r)).length,
 vets:M.rows.filter(r=>RANKING_TENURE.Veterans.test(r.career)).length};
 const chip=(k,label)=>`<button type="button" data-vp-filter="${k}" aria-pressed="${S.filter===k}">${label} ${n[k]}</button>`;
 const notes=[M.unprofiled?`${M.unprofiled} more voter${M.unprofiled===1?" has":"s have"} fewer than ${M.data.minBallots} ballots`:"",
 M.lowSample!=null?`faded rows have ${M.lowSample}`:""].filter(Boolean).join(" · ");
-html=`<div class="vp-bar"><span class="vp-search-slot"></span><span class="pf-seg" role="group" aria-label="Show">${chip("all","All")}${chip("full","Every poll")}${chip("vets","Veterans")}</span></div>`
+html=`<div class="vp-bar"><span class="vp-search-slot"></span><span class="pf-seg" role="group" aria-label="Show">${chip("all","All")}${chip("active","Active")}${chip("vets","Veterans")}</span></div>`
 + `<div class="vp-table-wrap"><table class="pf-table vp-table">${_vpTableHeadHtml(M)}${_vpBodyHtml(M)}</table></div>`
 +(notes?`<div class="pf-cap">${notes[0].toUpperCase()}${notes.slice(1)}.</div>`:"");
 }
@@ -6373,6 +6383,7 @@ view.querySelector(".vp-search-slot")?.replaceWith(_vpSearchForm());
 table.innerHTML="";
 table.appendChild(view);
 if(searchFocused)S.searchForm.querySelector("input").focus();
+_vpHoldHeight();
 const map=view.querySelector(".vp-map");
 if(map){
 const m=k=>M.metrics.find(x=>x.k===k);
@@ -10192,6 +10203,7 @@ return;
 }
 table.classList.toggle("season-voters",mode==="voters");
 table.classList.remove("season-records","season-mmp12","season-vp");
+document.getElementById("season-stats-box").style.minHeight="";
 if(mode==="voters"){
 table.innerHTML=buildSeasonVotersTableHtml(weekBallots,voterWeeksVoted,minWeeksVoted,totalWeeks,esc);
 modal.classList.add("open");
@@ -11068,6 +11080,7 @@ const viewLabel=_recordsView==="picker"?"UserRank":"Team Stats";
 title.innerHTML=`<span class="records-title-main">${currentYear}${isApMode?" AP":""} ${viewLabel}</span>`
 + `<span class="records-note records-title-note"></span>`;
 table.classList.remove("season-voters","season-mmp12","season-vp");
+document.getElementById("season-stats-box").style.minHeight="";
 table.classList.add("season-records");
 const weekId=isApMode&&_apCurrentWeekNum!==null
 ?`week-ap-${_apCurrentYear}-${_apCurrentWeekNum}`
