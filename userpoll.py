@@ -1659,6 +1659,23 @@ def compute_tenure_counts(data_html):
             counts[voter] += delta
     return counts
 
+def compute_tenure_by_year(data_html, first_year):
+    """{voter: {year: ballots}} for seasons >= first_year, counted like compute_tenure_counts()
+    (every voter-name row). The Profile's "Ballot #N" subtracts the seasons after the one shown
+    from TENURE_COUNTS, so it needs no later season's fragment."""
+    SKIP_NAMES = {"Official Overall", "Recency"}
+    name_re = re.compile(r'<span class="voter-name"[^>]*>([^<]+)<')
+    out = {}
+    for year_str, year_html in sorted(split_data_by_year(data_html).items()):
+        if year_str in EXCLUDED_YEARS or int(year_str) < first_year:
+            continue
+        for m in name_re.finditer(year_html):
+            name = m.group(1).strip()
+            if name not in SKIP_NAMES:
+                by = out.setdefault(name, {})
+                by[year_str] = by.get(year_str, 0) + 1
+    return out
+
 def compute_ap_tenure_counts():
     """Count total AP ballots per voter across all ap25-YEAR.json files."""
     counts = {}
@@ -1713,11 +1730,12 @@ def get_quad_files():
     return dict(sorted(found.items()))
 
 
-def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_counts=None, ap_tabs_html="", ap_fragment_years=None, ap_tenure_counts=None):
+def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_counts=None, ap_tabs_html="", ap_fragment_years=None, ap_tenure_counts=None, tenure_by_year=None):
     CSS = load_css()
     JS = load_js()
     fragment_years_js = json.dumps(fragment_years or [])
     tenure_counts_js = json.dumps(tenure_counts or {})
+    tenure_by_year_js = json.dumps(tenure_by_year or {}, separators=(",", ":"), sort_keys=True)
     ap_tenure_counts_js = json.dumps(ap_tenure_counts or {})
     ap_fragment_years_js = json.dumps(ap_fragment_years or [])
     dark_logo_teams_js = "new Set(" + json.dumps(get_dark_logo_teams()) + ")"
@@ -1950,6 +1968,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
 const AP_FRAGMENT_YEARS = {ap_fragment_years_js};
 const FRAGMENT_YEARS = {fragment_years_js};
 const TENURE_COUNTS = {tenure_counts_js};
+const TENURE_BY_YEAR = {tenure_by_year_js};
 const AP_TENURE_COUNTS = {ap_tenure_counts_js};
 const DARK_LOGO_TEAMS = {dark_logo_teams_js};
 const LOGO_TEAMS = {logo_teams_js};
@@ -2019,7 +2038,8 @@ def write_index(tabs_html, data_html, html_path):
     tenure_counts = compute_tenure_counts(data_html)
     ap_tabs_html, ap_fragment_years = get_ap_info(html_path)
     full_html = build_full_html(tabs_html, inline_data, fragment_years, tenure_counts,
-                                ap_tabs_html, ap_fragment_years, compute_ap_tenure_counts())
+                                ap_tabs_html, ap_fragment_years, compute_ap_tenure_counts(),
+                                compute_tenure_by_year(data_html, profiles.FIRST_SEASON))
     with open(html_path, "w", encoding="utf-8") as f:
         f.write(full_html)
     return data_by_year, current_year, fragment_years

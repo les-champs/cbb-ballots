@@ -2298,7 +2298,6 @@ body.dark {
 
 .pf-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--text-sm); color: var(--color-avg-label); align-items: center; }
 .pf-legend i { display: inline-block; margin-right: 5px; vertical-align: -1px; }
-.pf-sw-tick { width: 2px; height: 12px; background: var(--color-section-title); }
 .pf-sw-line { width: 18px; height: 2px; background: var(--color-heading); vertical-align: 3px; }
 .pf-sw-dash { width: 18px; border-top: 2px dashed var(--color-section-title); vertical-align: 3px; }
 
@@ -2345,29 +2344,61 @@ body.dark {
 .pf-view .pf-hit { fill: transparent; }
 .pf-view .pf-hit:hover { fill: var(--color-pf-grid); fill-opacity: 0.5; }
 .pf-view .pf-hit-quiet:hover { fill: transparent; }
-.pf-view .pf-num { font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--color-bg-modal); stroke-width: 3px; stroke-linejoin: round; }
-.pf-view .pf-num-solo { font-size: 14px; }
-.pf-view .pf-cons-dot { fill: var(--color-section-title); }
-.pf-view .pf-bd-row:nth-child(even) .pf-num { stroke: var(--color-pf-band); }
-.pf-view .pf-num-me { fill: var(--color-heading); color: var(--color-heading); }
-.pf-view .pf-num-bpi { fill: var(--color-pf-bpi); color: var(--color-pf-bpi); }
-.pf-view .pf-num-sor { fill: var(--color-pf-sor); color: var(--color-pf-sor); }
-.pf-view .pf-lg-num { font-size: var(--text-xs); font-weight: 700; margin-right: 4px; }
-.pf-view .pf-span { stroke: var(--color-pf-field); stroke-width: 2; }
-.pf-view .pf-cons { stroke: var(--color-section-title); stroke-width: 2; stroke-linecap: round; }
+.pf-view .pf-num-bpi { color: var(--color-pf-bpi); }
+.pf-view .pf-num-sor { color: var(--color-pf-sor); }
 
-.pf-sep { width: 75%; margin: 4px auto; border: 0; border-top: 1px solid var(--color-section-title); opacity: 0.5; }
-.pf-bd-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 6px 12px; }
+.pf-bd-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
+.pf-bd-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.pf-bd-head .pf-sub { margin-top: 0; font-size: 16px; line-height: 1.2; }
+.pf-bd-head .pf-legend span { display: inline-flex; align-items: center; }
+.pf-bd-head .pf-legend i { vertical-align: 0; }
+/* Profile, one poll: changes bar (.ws-pollbar look), ballot list (renderVoterProfile()) */
+.pf-week { gap: 14px; width: min(828px, 79vw); }   /* ~10% narrower than .pf-view */
+.pf-changes button.ws-pb-team { font: inherit; color: inherit; background: none; border: 0; margin: 0; cursor: pointer; }
+.pf-ls { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.pf-lr { display: grid; grid-template-columns: 28px 124px 34px minmax(0, 1fr) 46px; gap: 8px; align-items: center; min-height: 27px; width: 100%; padding: 0 4px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--color-pf-grid); cursor: pointer; }
+.pf-lr:focus-visible { outline: 2px solid var(--color-heading); outline-offset: -2px; }
+.pf-lr-head { cursor: default; min-height: 22px; font-size: var(--text-xs); color: var(--color-avg-label); border-bottom-color: var(--color-section-title); }
+.pf-lr-rk { font-weight: 600; text-align: right; }
+.pf-lr-team { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; }
+.pf-lr-team span { overflow: hidden; text-overflow: ellipsis; }
+.pf-lr-team .records-logo { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.pf-lr-cmp, .pf-lr-gap { text-align: right; }
+.pf-lr-gap { font-weight: 600; }
+.pf-lr-plot { position: relative; height: 27px; }
+.pf-lr-plot i, .pf-lr-plot b { position: absolute; display: block; }
+.pf-ls-field .pf-lr { grid-template-columns: 28px 124px minmax(0, 1fr) 46px; }
+.pf-ls-bvs .pf-lr { grid-template-columns: 28px 124px minmax(0, 1fr); padding-right: 14px; }
+/* Field: the poll's rank as a number centred on its spot, haloed so it reads over the bands and dot */
+.pf-fr-poll, .pf-poll-key, .pf-bs-num { font-size: 13px; font-weight: 800; color: var(--color-heading); font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 2px var(--color-bg-modal), 0 0 2px var(--color-bg-modal), 0 0 3px var(--color-bg-modal); }
+.pf-fr-poll, .pf-bs-num { top: 50%; transform: translate(-50%, -50%); line-height: 1; }
+/* BPI v SOR numbers within a rank of each other stack, smaller */
+.pf-bs-num.pf-bs-hi, .pf-bs-num.pf-bs-lo { font-size: 11px; }
+.pf-bs-num.pf-bs-hi { top: 30%; }
+.pf-bs-num.pf-bs-lo { top: 72%; }
+.pf-poll-key { margin-right: 5px; }
+.pf-lr-gap.vp-pos, .pf-lr-moves .vp-pos, .pf-gm-r.vp-pos { color: var(--color-win); }
+.pf-lr-gap.vp-neg, .pf-lr-moves .vp-neg, .pf-gm-r.vp-neg { color: var(--color-loss); }
+/* Field bands: same width, shade alone tells them apart (the Year page's .ys-x-b50 / .ys-x-b80 colours) */
+.pf-fr-band { top: 9px; height: 9px; border-radius: 5px; margin: 0 -4.5px; }   /* padded half a height each side, so a one-rank band still shows */
+.pf-fr-b50 { background: color-mix(in srgb, var(--color-ink) 42%, var(--color-bg-modal)); }
+.pf-fr-b80 { background: color-mix(in srgb, var(--color-ink) 14%, var(--color-bg-modal)); }
+.pf-fr-key { display: inline-block; width: 16px; height: 9px; border-radius: 5px; margin-right: 5px; vertical-align: -1px; }
+.pf-fr-tick { top: 6px; height: 15px; border-left: 2px solid var(--color-avg-label); }
+.pf-fr-dot { top: 8px; width: 11px; height: 11px; margin-left: -6px; border-radius: 50%; background: var(--color-heading); border: 2px solid var(--color-bg-modal); box-sizing: border-box; }
+/* BPI v SOR lens: BPI and SOR dots joined by a bar, poll tick, this ballot's dot (on top) */
+.pf-bs-span { top: 12px; height: 3px; border-radius: 2px; background: var(--color-pf-field); }
+.pf-bs-key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.pf-bs-me { background: var(--color-heading); }
+.pf-sw-poll { display: inline-block; width: 2px; height: 12px; margin-right: 5px; vertical-align: -2px; background: var(--color-avg-label); }
+.pf-lr-detail { display: flex; flex-direction: column; gap: 5px; padding: 8px 10px 10px 40px; border-bottom: 1px solid var(--color-pf-grid); font-size: var(--text-sm); }
+.pf-lr-moves, .pf-lr-facts, .pf-lr-games { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.pf-gm { white-space: nowrap; }
+.pf-gm-r { margin-right: 4px; }
 .pf-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--color-pf-band); border: 1px solid var(--color-pf-grid); }
 .pf-seg button { font: inherit; font-size: var(--text-sm); color: var(--color-avg-label); background: transparent; border: 0; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
 .pf-seg button[aria-pressed="true"] { background: var(--color-bg-modal); color: var(--color-heading); font-weight: 600; }
-.pf-bd { display: flex; flex-direction: column; }
-.pf-bd-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 26px; }
-.pf-bd-row[data-team]:nth-child(even) { background: var(--color-pf-band); border-radius: 4px; }
-.pf-bd-team { display: flex; align-items: center; gap: 7px; min-width: 0; padding-left: 4px; white-space: nowrap; }
-.pf-bd-team span { overflow: hidden; text-overflow: ellipsis; }
-.pf-bd-team .records-logo { width: 18px; height: 18px; object-fit: contain; flex: none; }
-.pf-bd-plot { min-width: 0; }
 
 .pf-table-wrap { overflow: auto; max-height: 420px; border-top: 1px solid var(--color-pf-grid); }
 .pf-table { border-collapse: collapse; width: max-content; min-width: 100%; table-layout: auto; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
@@ -2390,7 +2421,8 @@ body.dark {
 #season-stats-box:has(#season-stats-table.season-vp) { max-height: 79vh; }
 .vp-view { width: min(920px, 77vw); }
 /* A profile opened from the Voters page sits above the Year window */
-#voter-history-modal[data-chart-type="profile"] { z-index: 1002; }
+#voter-history-modal[data-chart-type="profile"],
+#voter-history-modal[data-chart-type="history"] { z-index: 1002; }
 .vp-name { text-decoration: none; text-align: left; }
 .vp-name:hover { text-decoration: underline; }
 .pf-view .vp-band-outer { fill: var(--color-pf-field); fill-opacity: 0.18; }

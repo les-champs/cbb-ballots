@@ -1860,7 +1860,7 @@ const VOTER_MENU_ITEMS = [
         run: toggleRowConsensus,
     },
     {
-        id: "profile", show: voterMenuCanProfile, label: () => "Profile",
+        id: "profile", show: voterMenuCanProfile, label: () => "Ballot",
         run: row => showVoterProfile(getVoterName(row)),
     },
     {
@@ -2243,7 +2243,9 @@ const PROFILE_FIRST_YEAR = 2025;
 const PF_OUTLIER_MAX_LEVEL = 3;      // outlier zoom levels 0..3, see _pfOutlierSd()
 const _profileFiles = {};            // season → Promise<profiles payload>
 // compare = a voter clicked on the strips / compass, tagged beside the profile voter (cleared on voter change)
-const _profile = { name: null, compare: null, token: 0,
+const PF_LENS_IDS = ["field", "bvs"];
+const _profile = { name: null, compare: null, token: 0, ctx: null, open: null,
+    lens: PF_LENS_IDS.includes(localStorage.getItem("pfLens")) ? localStorage.getItem("pfLens") : "field",
     outlierLevel: Math.max(0, Math.min(PF_OUTLIER_MAX_LEVEL, parseInt(localStorage.getItem("pfHideOutliers") ?? "1", 10) || 0)) };
 
 const _pfEsc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2299,7 +2301,7 @@ function voterMenuCanProfile(row) {
 async function showVoterProfile(name) {
     const activeTab = document.querySelector(".week-tab.active");
     if (!activeTab || !profileSeasonAvailable(activeTab.dataset.year)) return;
-    if (name) { _profile.name = name; _profile.compare = null; }
+    if (name) { if (name !== _profile.name) _profile.open = null; _profile.name = name; _profile.compare = null; }
     if (!_profile.name) return;
     const year = activeTab.dataset.year;
     const token = ++_profile.token;
@@ -2310,7 +2312,7 @@ async function showVoterProfile(name) {
     table.classList.remove("week-stats-table");
     table.style.cssText = "display:block; white-space:normal; width:100%;";
     modal.dataset.chartType = "profile";
-    title.innerHTML = `${modalWeekArrowsHtml()}${year} #${_pfEsc(displayWeekNum(activeTab))} Profile — ${_pfEsc(_profile.name)}`;
+    title.innerHTML = `${modalWeekArrowsHtml()}${year} #${String(displayWeekNum(activeTab)).padStart(2, "0")} Ballot — ${_pfEsc(_profile.name)}`;
     if (!wasOpen || !table.querySelector(".pf-view")) table.innerHTML = `<div class="pf-view"><div class="pf-empty">Loading…</div></div>`;
     modal.classList.add("open");
 
@@ -2371,26 +2373,229 @@ function _pfDistView(data) {
 const _pfDistFmt = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
 
 function renderVoterProfile(table, data, snaps, activeTab) {
-    const esc = _pfEsc;
-    const year = data.season;
-    // The voter's season ballots (same grid as Menu › Year), then the active week team by team.
-    // The measure strips, compass and distance-by-week charts are hidden here (still on Year › Voters).
-    let html = "";
-    if (!data.voters.some(v => v.name.toLowerCase() === _profile.name.toLowerCase()))
-        html += `<div class="pf-note">${esc(_profile.name)} has no ${year} profile: profiles cover official voters with ${data.minBallots}+ ballots this season. Year › Voters lists every profiled voter.</div>`;
-    html += `<div class="pf-history" style="overflow-x:auto;"><table></table></div><hr class="pf-sep">`;
-    html += `<div class="pf-bd"></div><div class="pf-bd-legend pf-legend"></div>`;
-
+    // One poll at a time (2026-12-03, from the "Userpoll Voter Profile — idea mockups" canvas,
+    // boards 1–3): a changes bar, then the ballot against one lens with
+    // team rows that open to what moved and the team's results. The season grid is History's.
     const view = document.createElement("div");
-    view.className = "pf-view";
-    view.innerHTML = html;
+    view.className = "pf-view pf-week";
     table.innerHTML = "";
     table.appendChild(view);
+    const ctx = _pfSeasonCtx(activeTab.dataset.year);
+    const pi = ctx.polls.findIndex(p => p.weekId === activeTab.dataset.week);
+    if (pi === -1) { view.innerHTML = `<div class="pf-empty">This poll's ballots aren't loaded.</div>`; return; }
+    const W = _pfWeekModel(ctx, pi, snaps);
+    view.innerHTML = _pfWeekHtml(W, ctx);
+    view.addEventListener("click", e => _pfWeekClick(e, view, W));
+    _pfFillGames(view, W);
+    initRecordsLogos(view);
+}
 
-    const yearTabs = getSortedTabs().filter(t => t.dataset.year === String(year)).reverse();
-    renderVoterHistoryTable(buildSeasonDataForUser(_profile.name, yearTabs), yearTabs, view.querySelector(".pf-history table"));
-    _pfRenderBreakdown(view, activeTab, snaps);
-    bindTeamLogos();
+// The ballot list's two views, in ballot order: Field (where the field and the poll had each team)
+// and BPI v SOR (the snapshot matched to this poll)
+const PF_LENSES = [
+    { id: "field", label: "Field" },
+    { id: "bvs", label: "BPI v SOR" },
+];
+const PF_NR = 26;          // unranked counts as #26 in gaps
+const PF_BVS_MAX = 35;     // BPI v SOR axis: #1–#35, then NR (ranks past 35 sit at NR)
+
+// The season's polls from the DOM (official ballots, published order), cached per year / poll set
+function _pfSeasonCtx(year) {
+    const tabs = getSortedTabs().filter(t => t.dataset.year === String(year)).reverse();
+    const key = `${year}|${tabs.map(t => t.dataset.week).join(",")}`;
+    if (_profile.ctx?.key === key) return _profile.ctx;
+    const polls = seasonBallotStats(tabs).weekBallots.map(w => {
+        const official = {};
+        w.ballots.forEach(b => { if (b.teams.length) official[b.voter] = b.teams.slice(0, 25).filter(Boolean); });
+        let order = (w.consensusOrder || []).slice(0, 25);
+        if (!order.length) {
+            const pts = weekBallotPoints(official);
+            order = Object.keys(pts).sort((a, b) => pts[b] - pts[a]).slice(0, 25);
+        }
+        return { tab: w.tab, weekId: w.tab.dataset.week, official, order,
+            poll: Object.fromEntries(order.map((t, i) => [t, i + 1])), n: Object.keys(official).length };
+    });
+    return (_profile.ctx = { key, year: Number(year), polls, tabsDesc: tabs.slice().reverse() });
+}
+// The voter's career ballot number at poll pi: career ballots (TENURE_COUNTS, the Tenure leaderboard's
+// count) minus their ballots in later seasons (TENURE_BY_YEAR) and in this season's later polls
+function _pfBallotNumber(ctx, pi, name) {
+    const total = TENURE_COUNTS[name];
+    if (total == null) return null;
+    let later = Object.entries(TENURE_BY_YEAR[name] || {}).reduce((s, [y, n]) => s + (Number(y) > ctx.year ? n : 0), 0);
+    for (let j = pi + 1; j < ctx.polls.length; j++) if (_pfBallotIn(ctx.polls[j], name)) later++;
+    return total - later;
+}
+// The voter's ballot in a poll: official, else provisional (sections[1])
+function _pfBallotIn(p, name) {
+    const lower = name.toLowerCase();
+    const k = Object.keys(p.official).find(v => v.toLowerCase() === lower);
+    if (k) return { teams: p.official[k], key: k };
+    const sec = document.getElementById(p.weekId)?.querySelectorAll(".ballot-section")[1];
+    const row = sec && Array.from(sec.querySelectorAll(".voter-row")).find(r => getVoterName(r)?.toLowerCase() === lower);
+    return row ? { teams: Array.from(row.querySelectorAll(".team-logo")).map(i => i.dataset.team).slice(0, 25).filter(Boolean), key: null } : null;
+}
+
+function _pfWeekModel(ctx, pi, snaps) {
+    const p = ctx.polls[pi], name = _profile.name;
+    const mine = _pfBallotIn(p, name);
+    let prev = null, prevPoll = pi > 0 ? ctx.polls[pi - 1] : null;
+    for (let j = pi - 1; j >= 0 && !prev; j--) {
+        const b = _pfBallotIn(ctx.polls[j], name);
+        if (b) prev = { teams: b.teams, poll: ctx.polls[j] };
+    }
+    let snap = null;
+    try { snap = bpiSnapshotForTab(snaps || [], ctx.tabsDesc, ctx.tabsDesc.indexOf(p.tab)); } catch { snap = null; }
+    if (!snap?.sor?.length) snap = null;
+    const bpi = snap ? Object.fromEntries(snap.teams.map(t => [t[0], t[1]])) : null;
+    const sor = snap ? Object.fromEntries(snap.sor.map(t => [t[0], t[1]])) : null;
+    const W = { p, pi, name, mine, prev, prevPoll, bpi, sor, year: ctx.year };
+    if (!mine) return W;
+    const me = Object.fromEntries(mine.teams.map((t, i) => [t, i + 1]));
+    const last = prev ? Object.fromEntries(prev.teams.map((t, i) => [t, i + 1])) : null;
+    // Field: ballots per team, best / worst rank and the middle 50% / 80% of ballots (P25–P75 /
+    // P10–P90, unranked = NR, as on the Year page's team detail)
+    const ballots = Object.values(p.official), cnt = {}, best = {}, worst = {}, mid = {};
+    const teams = new Set([...mine.teams, ...p.order]);
+    teams.forEach(t => {
+        const rs = ballots.map(bb => bb.indexOf(t) + 1 || PF_NR).sort((a, b) => a - b);
+        cnt[t] = rs.filter(r => r < PF_NR).length; best[t] = rs[0] ?? PF_NR; worst[t] = rs[rs.length - 1] ?? PF_NR;
+        mid[t] = { p10: _wsPercentile(rs, 0.1), p25: _wsPercentile(rs, 0.25), p75: _wsPercentile(rs, 0.75), p90: _wsPercentile(rs, 0.9) };
+    });
+    Object.assign(W, { me, last, cnt, best, worst, mid,
+        moved: last ? mine.teams.filter(t => last[t] && last[t] !== me[t]).length : null,
+        newIn: last ? mine.teams.filter(t => !last[t]) : null,
+        out: last ? prev.teams.filter(t => !me[t]) : null });
+    W.ballotNo = _pfBallotNumber(ctx, pi, name);
+    return W;
+}
+
+function _pfWeekHtml(W, ctx) {
+    const esc = _pfEsc, rk = v => v == null || v >= PF_NR ? "NR" : `#${v}`;
+    if (!W.mine) return `<div class="pf-note">${esc(W.name)} has no ballot this poll.</div>`;
+    // Ballot bar (like Week Stats' poll bar): the voter's career ballot number, then the In / Out
+    // logos since their last ballot. In teams are on this ballot, so their logos open the team's row below.
+    let html = `<div class="ws-pollbar pf-changes"><span><b>Ballot${W.ballotNo ? ` #${W.ballotNo}` : ""}</b></span><span class="ws-pb-fill"></span>`;
+    if (W.moved != null) {
+        const logos = (ts, open) => ts.map(t => open
+            ? `<button type="button" class="ws-pb-team" data-pf-team="${esc(t)}" title="${esc(shortTeamName(t))}">${_vpLogo(t, "records-logo ws-pb-logo")}</button>`
+            : `<span class="ws-pb-team" title="${esc(shortTeamName(t))}">${_vpLogo(t, "records-logo ws-pb-logo")}</span>`).join("");
+        if (W.newIn.length) html += `<span class="ws-pb-io"><span class="ws-pb-tag ws-pos">In</span>${logos(W.newIn, true)}</span>`;
+        if (W.out.length) html += `<span class="ws-pb-io"><span class="ws-pb-tag ws-neg">Out</span>${logos(W.out, false)}</span>`;
+    }
+    html += `</div>`;
+    html += `<div class="pf-list-slot">${_pfListHtml(W)}</div>`;
+    return html;
+}
+
+// The ballot in ballot order, as Field (each team's middle 80% (light) and 50% (dark) of the official
+// ballots, the ballot's dot, the poll rank as a number; vs poll = poll rank − ballot rank, unranked = #26) or BPI v SOR
+// (BPI and SOR numbers joined by a bar on a #1–#35 axis, the poll tick, the ballot's dot)
+function _pfListHtml(W) {
+    const esc = _pfEsc, rk = v => v == null || v >= PF_NR ? "NR" : `#${v}`;
+    const bvs = _profile.lens === "bvs", noSnap = bvs && !W.bpi;
+    const capB = v => Math.min(v ?? PF_BVS_MAX + 1, PF_BVS_MAX + 1);
+    const X = r => ((Math.min(r ?? PF_NR, PF_NR) - 1) / (PF_NR - 1) * 100).toFixed(1);
+    const XB = r => ((capB(r) - 1) / PF_BVS_MAX * 100).toFixed(1);
+    // One header row: the open view's name and its legend on the left, the view switch on the right
+    const legend = noSnap ? `<span class="pf-cap">No BPI/SOR snapshot for this poll.</span>` : `<span class="pf-legend">` + (bvs
+        ? `<span><b class="pf-poll-key pf-num-bpi">#</b>BPI</span><span><b class="pf-poll-key pf-num-sor">#</b>SOR</span>`
+        : `<span><i class="pf-fr-key pf-fr-b50"></i>Middle 50% of ballots</span><span><i class="pf-fr-key pf-fr-b80"></i>Middle 80%</span>`)
+        + `<span><i class="pf-bs-key pf-bs-me"></i>This ballot</span>${bvs ? `<span><i class="pf-sw-poll"></i>Poll</span>` : `<span><b class="pf-poll-key">#</b>Poll rank</span>`}</span>`;
+    let h = `<div class="pf-bd-head"><span class="pf-bd-title"><span class="pf-sub">${(PF_LENSES.find(l => l.id === _profile.lens) || PF_LENSES[0]).label}</span>${legend}</span>`
+        + `<span class="pf-seg" role="group">${PF_LENSES.map(l => `<button type="button" data-pf-lens="${l.id}" aria-pressed="${_profile.lens === l.id}">${l.label}</button>`).join("")}</span></div>`;
+    // No number columns beside the plot: Field draws the poll rank as a number on it, BPI v SOR the
+    // BPI and SOR ranks (Field keeps its vs poll column)
+    h += `<div class="pf-ls ${bvs ? "pf-ls-bvs" : "pf-ls-field"}"><div class="pf-lr pf-lr-head"><span>#</span><span>Team</span><span>#1 → ${bvs ? `${PF_BVS_MAX}+` : "NR"}</span>${bvs ? "" : "<span>vs poll</span>"}</div>`;
+    W.mine.teams.forEach(t => {
+        const me = W.me[t], poll = W.p.poll[t], open = _profile.open === t;
+        let cmp, plot, end, tone = "";
+        if (bvs) {
+            const b = W.bpi?.[t], so = W.sor?.[t];
+            cmp = null; end = null;
+            // BPI and SOR as their numbers (ranks past PF_BVS_MAX at the right end); within a rank of
+            // each other they stack, BPI above SOR
+            const stack = Math.abs(capB(b) - capB(so)) <= 1, num = (v, cls, pos) =>
+                `<b class="pf-bs-num ${cls}${stack ? ` pf-bs-${pos}` : ""}" style="left:${XB(v)}%">${v ?? "—"}</b>`;
+            plot = noSnap ? "" : `<i class="pf-bs-span" style="left:${Math.min(XB(b), XB(so))}%;right:${(100 - Math.max(XB(b), XB(so))).toFixed(1)}%"></i>`
+                + (poll ? `<i class="pf-fr-tick" style="left:${XB(poll)}%"></i>` : "")
+                + `<i class="pf-fr-dot" style="left:${XB(me)}%"></i>` + num(b, "pf-num-bpi", "hi") + num(so, "pf-num-sor", "lo");
+        } else {
+            const g = (poll ?? PF_NR) - me;
+            tone = g > 0 ? " vp-pos" : g < 0 ? " vp-neg" : "";
+            cmp = null;
+            end = g === 0 ? "0" : `${g > 0 ? "▲" : "▼"}${Math.abs(g)}`;
+            const q = W.mid[t], band = (a, b, cls) => a > 25 ? "" : `<i class="pf-fr-band ${cls}" style="left:${X(Math.round(a))}%;right:${(100 - X(Math.round(b))).toFixed(1)}%"></i>`;
+            plot = band(q.p10, q.p90, "pf-fr-b80") + band(q.p25, q.p75, "pf-fr-b50")
+                + `<i class="pf-fr-dot" style="left:${X(me)}%"></i>` + (poll ? `<b class="pf-fr-poll" style="left:${X(poll)}%">${poll}</b>` : "");
+        }
+        h += `<button type="button" class="pf-lr${open ? " pf-lr-open" : ""}" data-pf-team="${esc(t)}" aria-expanded="${open}">`
+            + `<span class="pf-lr-rk">${me}</span><span class="pf-lr-team">${_vpLogo(t)}<span>${esc(shortTeamName(t))}</span></span>`
+            + (cmp == null ? "" : `<span class="pf-lr-cmp">${cmp}</span>`) + `<span class="pf-lr-plot">${plot}</span>`
+            + (end == null ? "" : `<span class="pf-lr-gap${tone}">${end}</span>`) + `</button>`;
+        if (open) h += _pfTeamDetailHtml(W, t);
+    });
+    return h + `</div>`;
+}
+
+// A team row opened: what moved on this ballot and in the poll, the other lenses' numbers, and
+// the team's results since the last poll (pollResultsWindow(), filled by _pfFillGames())
+function _pfTeamDetailHtml(W, t) {
+    const rk = v => v == null || v >= PF_NR ? "NR" : `#${v}`;
+    const me = W.me[t], was = W.last?.[t], pw = W.prevPoll?.poll[t], pn = W.p.poll[t];
+    const mv = (a, b) => { const d = (a ?? PF_NR) - (b ?? PF_NR); return d ? ` <span class="${d > 0 ? "vp-pos" : "vp-neg"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""; };
+    const d = (was ?? PF_NR) - me, dp = (pw ?? PF_NR) - (pn ?? PF_NR);
+    const read = !W.last ? "" : d === 0 ? "Held in place." : Math.sign(d) !== Math.sign(dp) && dp !== 0 ? "Against the way the poll moved."
+        : Math.abs(d) >= Math.abs(dp) + 5 ? "A bigger move than the poll's." : "In step with the poll.";
+    return `<div class="pf-lr-detail">`
+        + `<div class="pf-lr-moves"><span>Voter: <b>${W.last ? `${rk(was)} → ` : ""}${rk(me)}</b>${W.last ? mv(was, me) : ""}</span>`
+        + `<span>Poll <b>${W.prevPoll ? `${rk(pw)} → ` : ""}${rk(pn)}</b>${W.prevPoll ? mv(pw, pn) : ""}</span>`
+        + (read ? `<span class="vp-h-dim">${read}</span>` : "") + `</div>`
+        + `<div class="pf-lr-facts">${W.bpi ? `<span class="pf-num-bpi">BPI <b>${W.bpi[t] ?? "—"}</b></span><span class="pf-num-sor">SOR <b>${W.sor[t] ?? "—"}</b></span>` : ""}`
+        + `<span>Field <b>${rk(W.best[t])}–${rk(W.worst[t])}</b> · on ${W.cnt[t]} of ${W.p.n} ballots</span></div>`
+        + `<div class="pf-lr-games" data-team="${_pfEsc(t)}"></div></div>`;
+}
+
+function _pfWeekClick(e, view, W) {
+    const t = e.target.closest("[data-pf-lens], [data-pf-team]");
+    if (!t) return;
+    const d = t.dataset;
+    if (d.pfLens) { _profile.lens = d.pfLens; localStorage.setItem("pfLens", d.pfLens); }
+    else if (d.pfTeam) _profile.open = _profile.open === d.pfTeam ? null : d.pfTeam;
+    const slot = view.querySelector(".pf-list-slot");
+    slot.innerHTML = _pfListHtml(W);
+    _pfFillGames(slot, W);
+    initRecordsLogos(slot);
+    const again = d.pfLens ? slot.querySelector(`[data-pf-lens="${d.pfLens}"]`)
+        : slot.querySelector(`[data-pf-team="${CSS.escape(d.pfTeam)}"]`);
+    again?.focus();
+}
+
+// Results since the last poll for an opened row. fetchTeamSchedule(), memo _pfGameMemo.
+const _pfGameMemo = {};
+function _pfGames(W, team) {
+    const id = espnIdFor(team), win = pollResultsWindow(W.p.weekId);
+    if (!id) return Promise.resolve(null);
+    if (!win) return Promise.resolve([]);   // the preseason poll has no results window
+    return (_pfGameMemo[`${W.p.weekId}|${team}`] ||= fetchTeamSchedule(id, W.year).then(s => s.games.filter(g => {
+        const t = Date.parse(g.date);
+        return g.result && t > win.start && t <= win.end;
+    }), () => null));
+}
+function _pfFillGames(root, W) {
+    const opp = g => `${g.oppRank ? `#${g.oppRank} ` : ""}${_pfEsc(g.opp.key ? shortTeamName(g.opp.key) : g.opp.name || "?")}`;
+    const score = g => `${Math.max(g.us, g.them)}–${Math.min(g.us, g.them)}`;
+    root.querySelectorAll(".pf-lr-games:not([data-done])").forEach(el => {
+        el.dataset.done = "1";
+        el.innerHTML = `<span class="vp-h-dim">Loading results…</span>`;
+        _pfGames(W, el.dataset.team).then(games => {
+            if (!el.isConnected) return;
+            if (!games) { el.innerHTML = `<span class="vp-h-dim">Results unavailable.</span>`; return; }
+            el.innerHTML = games.length ? games.map(g => `<span class="pf-gm"><b class="pf-gm-r ${g.result === "W" ? "vp-pos" : "vp-neg"}">${g.result}</b>`
+                + `${g.site === "A" ? "@" : "vs"} ${opp(g)} ${score(g)}</span>`).join("")
+                : `<span class="vp-h-dim">No games since the last poll.</span>`;
+        });
+    });
 }
 
 // Value tag: "Name value" pill on a stem over a dot at cx. Clicking it clears the comparison.
@@ -2547,90 +2752,6 @@ function _pfWeeklySvg(data, me, W) {
         s += `<rect class="pf-hit pf-hit-quiet" x="${(X(i) - half).toFixed(1)}" y="${mg.t}" width="${(2 * half).toFixed(1)}" height="${H - mg.t - mg.b}"><title>${label}</title></rect>`;
     });
     return s + `</svg>`;
-}
-
-function _pfRenderBreakdown(view, activeTab, snaps) {
-    const esc = _pfEsc, CAP = 26, NR = 36, MAXR = 35;
-    const block = document.getElementById(activeTab.dataset.week);
-    const sections = block ? block.querySelectorAll(".ballot-section") : [];
-    let ballot = null;
-    for (const sec of [sections[0], sections[1]]) {
-        sec?.querySelectorAll(".voter-row").forEach(row => {
-            if (!ballot && getVoterName(row) === _profile.name)
-                ballot = Array.from(row.querySelectorAll(".team-logo")).map(i => i.dataset.team).slice(0, 25);
-        });
-        if (ballot) break;
-    }
-    const cons = (renderedConsensusOrder(sections) || []).slice(0, 25);
-    const tabs = getSortedTabs().filter(t => t.dataset.year === activeTab.dataset.year);
-    let snap = null;
-    try { snap = bpiSnapshotForTab(snaps || [], tabs, tabs.indexOf(activeTab)); } catch { snap = null; }
-    if (!snap?.sor?.length) snap = null;
-    const bpi = snap ? Object.fromEntries(snap.teams.map(t => [t[0], t[1]])) : {};
-    const sor = snap ? Object.fromEntries(snap.sor.map(t => [t[0], t[1]])) : {};
-    const vr = ballot ? Object.fromEntries(ballot.map((t, i) => [t, i + 1])) : null;
-    const cr = Object.fromEntries(cons.map((t, i) => [t, i + 1]));
-    const cap = v => Math.min(v ?? CAP, CAP);
-
-    view.querySelector(".pf-bd-legend").innerHTML = `<span><b class="pf-lg-num pf-num-me">#</b>This ballot</span><span><i class="pf-sw-tick"></i>Poll consensus</span>`
-        + (snap ? `<span><b class="pf-lg-num pf-num-bpi">#</b>BPI</span><span><b class="pf-lg-num pf-num-sor">#</b>SOR</span>` : "");
-
-    // Poll top 25 + this voter's ballot (BPI/SOR-only teams stay off)
-    let teams = [...new Set([...cons, ...(ballot || [])])];
-    teams.sort((a, b) => (cr[a] ?? 99) - (cr[b] ?? 99) || (vr?.[a] ?? 99) - (vr?.[b] ?? 99) || cap(bpi[a]) - cap(bpi[b]) || a.localeCompare(b));
-
-    const host = view.querySelector(".pf-bd");
-    let note = "";
-    if (!ballot) note += `<div class="pf-note">${esc(_profile.name)} has no ballot this week. The poll${snap ? ", BPI and SOR are" : " is"} shown without it.</div>`;
-    if (!snap) note += `<div class="pf-cap">No BPI/SOR snapshot for this week.</div>`;
-    host.innerHTML = note + (teams.length ? `<div class="pf-bd-row pf-bd-axis"><div></div><div class="pf-bd-plot"></div></div>`
-        + teams.map(t => `<div class="pf-bd-row" data-team="${esc(t)}"><div class="pf-bd-team"><img class="records-logo" data-team="${esc(t)}" alt=""><span>${esc(shortTeamName(t))}</span></div><div class="pf-bd-plot"></div></div>`).join("") : `<div class="pf-empty">No teams to show.</div>`);
-
-    const plot = host.querySelector(".pf-bd-plot");
-    if (!plot) return;
-    const W = Math.max(150, plot.clientWidth), pad = 9;
-    const X = _pfScale(1, NR, pad, W - pad), pos = v => X(v == null || v > MAXR ? NR : v);
-    let ax = `<svg width="${W}" height="20" viewBox="0 0 ${W} 20">`;
-    for (const t of [1, 5, 10, 15, 20, 25, 30]) ax += `<text class="pf-tick" x="${X(t)}" y="14" text-anchor="middle">#${t}</text>`;
-    ax += `<text class="pf-tick" x="${X(NR)}" y="14" text-anchor="middle">NR</text></svg>`;
-    plot.innerHTML = ax;
-    const rk = v => v == null ? "NR" : "#" + v;
-    host.querySelectorAll(".pf-bd-row[data-team] .pf-bd-plot").forEach(cell => {
-        const t = cell.parentElement.dataset.team, H = 26, y = H / 2;
-        const tip = `${shortTeamName(t)}: ${vr ? `${_profile.name} ${rk(vr[t])}, ` : ""}poll ${rk(cr[t])}${snap ? `, BPI ${rk(bpi[t])}, SOR ${rk(sor[t])}` : ""}`;
-        let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><title>${esc(tip)}</title>`;
-        for (const k of [5, 10, 15, 20, 25]) s += `<line class="pf-grid" x1="${X(k)}" x2="${X(k)}" y1="4" y2="${H - 4}"/>`;
-        if (snap) s += `<line class="pf-span" x1="${pos(bpi[t])}" x2="${pos(sor[t])}" y1="${y}" y2="${y}"/>`;
-        // Ranks as colored numbers (this ballot, BPI, SOR); ranks past MAXR sit at NR with their number.
-        // Numbers closer than BD_NUM_GAP px are stacked vertically (at the smaller size) so they stay readable.
-        const nums = [];
-        if (vr) nums.push(["me", vr[t]]);
-        if (snap) nums.push(["bpi", bpi[t]], ["sor", sor[t]]);
-        const items = nums.map(([k, v]) => ({ k, x: pos(v), label: v == null ? "NR" : String(v) })).sort((a, b) => a.x - b.x);
-        const BD_NUM_GAP = 16, offs = { 1: [0], 2: [-5, 5], 3: [-8, 0, 8] };
-        const groups = [];
-        for (let i = 0; i < items.length;) {
-            let j = i + 1;
-            while (j < items.length && items[j].x - items[j - 1].x < BD_NUM_GAP) j++;
-            groups.push(items.slice(i, j));
-            i = j;
-        }
-        // Poll consensus: a short hash mark. Where it would run into a number it becomes a small
-        // dot above and below that number instead, and nothing at all next to a stacked group.
-        if (cr[t] != null) {
-            const cx = pos(cr[t]);
-            const halfW = (it, solo) => it.label.length * (solo ? 4.3 : 3.4) + 1.5;   // ≈ half the text width at 14px / 11px bold
-            const hit = groups.find(g => g.some(it => Math.abs(cx - it.x) < halfW(it, g.length === 1)));
-            if (!hit) s += `<line class="pf-cons" x1="${cx}" x2="${cx}" y1="${y - 5.5}" y2="${y + 5.5}"/>`;
-            else if (hit.length === 1) s += `<circle class="pf-cons-dot" cx="${cx}" cy="${y - 10}" r="1.5"/><circle class="pf-cons-dot" cx="${cx}" cy="${y + 10}" r="1.5"/>`;
-        }
-        for (const grp of groups) {
-            const o = offs[grp.length];
-            grp.forEach((it, n) => s += `<text class="pf-num pf-num-${it.k}${grp.length === 1 ? " pf-num-solo" : ""}" x="${it.x}" y="${y + o[n]}" text-anchor="middle" dominant-baseline="central">${it.label}</text>`);
-        }
-        cell.innerHTML = s + `</svg>`;
-    });
-    initRecordsLogos(host);
 }
 
 // ── Voters page (Year window › Voters, Shift+V) ──────────────────────────────
@@ -3124,6 +3245,7 @@ function _vpDetailHtml(M, r) {
         + `<div class="vp-x-foot">${pal("Ballot twin", twin)}<span class="vp-x-gap"></span>`
         + (dev ? `<button type="button" class="vp-btn" data-vp-tag="${esc(r.name)}">${tagged ? "Untag" : "Tag"}</button>` : "")
         + (focus && !tagged ? `<button type="button" class="vp-btn" data-vp-cmp="${esc(r.name)}">Compare with ${esc(focus.name)}</button>` : "")
+        + `<button type="button" class="vp-btn" data-vp-hist="${esc(r.name)}">History</button>`
         + (dev ? `<button type="button" class="vp-btn vp-btn-main" data-vp-open="${esc(r.name)}">Profile</button>` : "") + `</div></div>`;
 }
 
@@ -3415,7 +3537,7 @@ function renderVotersPage() {
             }
             return;
         }
-        const t = e.target.closest("[data-vp-sort], [data-vp-open], [data-vp-cmp], [data-vp-tag], [data-pf-compare], [data-vp-more], [data-vp-filter], [data-vp-view], [data-vp-row]");
+        const t = e.target.closest("[data-vp-sort], [data-vp-open], [data-vp-hist], [data-vp-cmp], [data-vp-tag], [data-pf-compare], [data-vp-more], [data-vp-filter], [data-vp-view], [data-vp-row]");
         if (!t) return;
         const d = t.dataset;
         if (d.vpSort != null) {
@@ -3424,6 +3546,10 @@ function renderVotersPage() {
             else { S.sort = k; S.dir = k === "name" || k === "dist" ? "asc" : "desc"; }
         } else if (d.vpOpen != null) {
             showVoterProfile(d.vpOpen);
+            document.getElementById("voter-history-box").scrollTop = 0;
+            return;
+        } else if (d.vpHist != null) {
+            showVoterHistory(d.vpHist);
             document.getElementById("voter-history-box").scrollTop = 0;
             return;
         } else if (d.vpCmp != null) {

@@ -2324,7 +2324,6 @@ body.dark {
 
 .pf-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--text-sm); color: var(--color-avg-label); align-items: center; }
 .pf-legend i { display: inline-block; margin-right: 5px; vertical-align: -1px; }
-.pf-sw-tick { width: 2px; height: 12px; background: var(--color-section-title); }
 .pf-sw-line { width: 18px; height: 2px; background: var(--color-heading); vertical-align: 3px; }
 .pf-sw-dash { width: 18px; border-top: 2px dashed var(--color-section-title); vertical-align: 3px; }
 
@@ -2371,29 +2370,61 @@ body.dark {
 .pf-view .pf-hit { fill: transparent; }
 .pf-view .pf-hit:hover { fill: var(--color-pf-grid); fill-opacity: 0.5; }
 .pf-view .pf-hit-quiet:hover { fill: transparent; }
-.pf-view .pf-num { font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--color-bg-modal); stroke-width: 3px; stroke-linejoin: round; }
-.pf-view .pf-num-solo { font-size: 14px; }
-.pf-view .pf-cons-dot { fill: var(--color-section-title); }
-.pf-view .pf-bd-row:nth-child(even) .pf-num { stroke: var(--color-pf-band); }
-.pf-view .pf-num-me { fill: var(--color-heading); color: var(--color-heading); }
-.pf-view .pf-num-bpi { fill: var(--color-pf-bpi); color: var(--color-pf-bpi); }
-.pf-view .pf-num-sor { fill: var(--color-pf-sor); color: var(--color-pf-sor); }
-.pf-view .pf-lg-num { font-size: var(--text-xs); font-weight: 700; margin-right: 4px; }
-.pf-view .pf-span { stroke: var(--color-pf-field); stroke-width: 2; }
-.pf-view .pf-cons { stroke: var(--color-section-title); stroke-width: 2; stroke-linecap: round; }
+.pf-view .pf-num-bpi { color: var(--color-pf-bpi); }
+.pf-view .pf-num-sor { color: var(--color-pf-sor); }
 
-.pf-sep { width: 75%; margin: 4px auto; border: 0; border-top: 1px solid var(--color-section-title); opacity: 0.5; }
-.pf-bd-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 6px 12px; }
+.pf-bd-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
+.pf-bd-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.pf-bd-head .pf-sub { margin-top: 0; font-size: 16px; line-height: 1.2; }
+.pf-bd-head .pf-legend span { display: inline-flex; align-items: center; }
+.pf-bd-head .pf-legend i { vertical-align: 0; }
+/* Profile, one poll: changes bar (.ws-pollbar look), ballot list (renderVoterProfile()) */
+.pf-week { gap: 14px; width: min(828px, 79vw); }   /* ~10% narrower than .pf-view */
+.pf-changes button.ws-pb-team { font: inherit; color: inherit; background: none; border: 0; margin: 0; cursor: pointer; }
+.pf-ls { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.pf-lr { display: grid; grid-template-columns: 28px 124px 34px minmax(0, 1fr) 46px; gap: 8px; align-items: center; min-height: 27px; width: 100%; padding: 0 4px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--color-pf-grid); cursor: pointer; }
+.pf-lr:focus-visible { outline: 2px solid var(--color-heading); outline-offset: -2px; }
+.pf-lr-head { cursor: default; min-height: 22px; font-size: var(--text-xs); color: var(--color-avg-label); border-bottom-color: var(--color-section-title); }
+.pf-lr-rk { font-weight: 600; text-align: right; }
+.pf-lr-team { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; }
+.pf-lr-team span { overflow: hidden; text-overflow: ellipsis; }
+.pf-lr-team .records-logo { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.pf-lr-cmp, .pf-lr-gap { text-align: right; }
+.pf-lr-gap { font-weight: 600; }
+.pf-lr-plot { position: relative; height: 27px; }
+.pf-lr-plot i, .pf-lr-plot b { position: absolute; display: block; }
+.pf-ls-field .pf-lr { grid-template-columns: 28px 124px minmax(0, 1fr) 46px; }
+.pf-ls-bvs .pf-lr { grid-template-columns: 28px 124px minmax(0, 1fr); padding-right: 14px; }
+/* Field: the poll's rank as a number centred on its spot, haloed so it reads over the bands and dot */
+.pf-fr-poll, .pf-poll-key, .pf-bs-num { font-size: 13px; font-weight: 800; color: var(--color-heading); font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 2px var(--color-bg-modal), 0 0 2px var(--color-bg-modal), 0 0 3px var(--color-bg-modal); }
+.pf-fr-poll, .pf-bs-num { top: 50%; transform: translate(-50%, -50%); line-height: 1; }
+/* BPI v SOR numbers within a rank of each other stack, smaller */
+.pf-bs-num.pf-bs-hi, .pf-bs-num.pf-bs-lo { font-size: 11px; }
+.pf-bs-num.pf-bs-hi { top: 30%; }
+.pf-bs-num.pf-bs-lo { top: 72%; }
+.pf-poll-key { margin-right: 5px; }
+.pf-lr-gap.vp-pos, .pf-lr-moves .vp-pos, .pf-gm-r.vp-pos { color: var(--color-win); }
+.pf-lr-gap.vp-neg, .pf-lr-moves .vp-neg, .pf-gm-r.vp-neg { color: var(--color-loss); }
+/* Field bands: same width, shade alone tells them apart (the Year page's .ys-x-b50 / .ys-x-b80 colours) */
+.pf-fr-band { top: 9px; height: 9px; border-radius: 5px; margin: 0 -4.5px; }   /* padded half a height each side, so a one-rank band still shows */
+.pf-fr-b50 { background: color-mix(in srgb, var(--color-ink) 42%, var(--color-bg-modal)); }
+.pf-fr-b80 { background: color-mix(in srgb, var(--color-ink) 14%, var(--color-bg-modal)); }
+.pf-fr-key { display: inline-block; width: 16px; height: 9px; border-radius: 5px; margin-right: 5px; vertical-align: -1px; }
+.pf-fr-tick { top: 6px; height: 15px; border-left: 2px solid var(--color-avg-label); }
+.pf-fr-dot { top: 8px; width: 11px; height: 11px; margin-left: -6px; border-radius: 50%; background: var(--color-heading); border: 2px solid var(--color-bg-modal); box-sizing: border-box; }
+/* BPI v SOR lens: BPI and SOR dots joined by a bar, poll tick, this ballot's dot (on top) */
+.pf-bs-span { top: 12px; height: 3px; border-radius: 2px; background: var(--color-pf-field); }
+.pf-bs-key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.pf-bs-me { background: var(--color-heading); }
+.pf-sw-poll { display: inline-block; width: 2px; height: 12px; margin-right: 5px; vertical-align: -2px; background: var(--color-avg-label); }
+.pf-lr-detail { display: flex; flex-direction: column; gap: 5px; padding: 8px 10px 10px 40px; border-bottom: 1px solid var(--color-pf-grid); font-size: var(--text-sm); }
+.pf-lr-moves, .pf-lr-facts, .pf-lr-games { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.pf-gm { white-space: nowrap; }
+.pf-gm-r { margin-right: 4px; }
 .pf-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--color-pf-band); border: 1px solid var(--color-pf-grid); }
 .pf-seg button { font: inherit; font-size: var(--text-sm); color: var(--color-avg-label); background: transparent; border: 0; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
 .pf-seg button[aria-pressed="true"] { background: var(--color-bg-modal); color: var(--color-heading); font-weight: 600; }
-.pf-bd { display: flex; flex-direction: column; }
-.pf-bd-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 26px; }
-.pf-bd-row[data-team]:nth-child(even) { background: var(--color-pf-band); border-radius: 4px; }
-.pf-bd-team { display: flex; align-items: center; gap: 7px; min-width: 0; padding-left: 4px; white-space: nowrap; }
-.pf-bd-team span { overflow: hidden; text-overflow: ellipsis; }
-.pf-bd-team .records-logo { width: 18px; height: 18px; object-fit: contain; flex: none; }
-.pf-bd-plot { min-width: 0; }
 
 .pf-table-wrap { overflow: auto; max-height: 420px; border-top: 1px solid var(--color-pf-grid); }
 .pf-table { border-collapse: collapse; width: max-content; min-width: 100%; table-layout: auto; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
@@ -2416,7 +2447,8 @@ body.dark {
 #season-stats-box:has(#season-stats-table.season-vp) { max-height: 79vh; }
 .vp-view { width: min(920px, 77vw); }
 /* A profile opened from the Voters page sits above the Year window */
-#voter-history-modal[data-chart-type="profile"] { z-index: 1002; }
+#voter-history-modal[data-chart-type="profile"],
+#voter-history-modal[data-chart-type="history"] { z-index: 1002; }
 .vp-name { text-decoration: none; text-align: left; }
 .vp-name:hover { text-decoration: underline; }
 .pf-view .vp-band-outer { fill: var(--color-pf-field); fill-opacity: 0.18; }
@@ -3250,6 +3282,7 @@ const IS_AP_PAGE = true;
 const FRAG_PATH_PREFIX = 'data-appage-';
 const FRAGMENT_YEARS = ["2022", "2023", "2024", "2025", "2026"];
 const TENURE_COUNTS = {};
+const TENURE_BY_YEAR = {};
 const AP_TENURE_COUNTS = {"Andrew Kahn": 42, "Aria Gerson": 37, "B.J. Rains": 4, "Ben Steele": 47, "Bennett Conlin": 1, "Bob Ballou": 102, "Bob Holt": 61, "Bret Bloomquist": 78, "Brian Holland": 97, "Bruce Pascoe": 98, "Bryce Miller": 19, "Chad Leistikow": 58, "Chris Basnett": 19, "Chris Murray": 102, "Clayton Collier": 38, "Dave Borges": 102, "Dave Matter": 38, "Dave Preston": 102, "David Cloninger": 38, "David Jablonski": 102, "Dick Vitale": 102, "Donald Hunt": 19, "Donna Ditota": 102, "Ethan Joyce": 12, "Geoff Grammer": 102, "James Crepea": 19, "Jeff Borzello": 102, "Jeff Call": 38, "Jeff Rabjohns": 55, "Jeff Welsch": 58, "Jerry Carino": 58, "Jerry DiPaola": 56, "Jesse Newell": 19, "John Werner": 38, "Jon Rothstein": 102, "Jon Wilner": 101, "Justin Jackson": 101, "Kelly Hines": 38, "Kevin Brockway": 56, "Kevin McNamara": 102, "Lauren Brownlow": 19, "Luke DeCock": 29, "Marcus Fuller": 78, "Mark Berman": 98, "Matt Murschel": 19, "Mia O'Brien": 102, "Mike Rodak": 38, "Nick Kelly": 19, "Nick Suss": 19, "Paul Klee": 19, "Rick Bozich": 78, "Scott Richey": 99, "Scott Wolf": 1, "Seth Davis": 101, "Sheldon Mickles": 58, "Stephen Means": 99, "Stephen Tsai": 23, "Steve Greenberg": 77, "Steve Hewitt": 58, "Terry Toohey": 19, "Theo Lawson": 19, "Wayne Epps": 20, "Zach Klein": 100, "Jay Tust": 73, "David Thompson": 24, "Abby Schnable": 26, "Adam Cole": 39, "Brenna Greene": 82, "C.L. Brown": 19, "Dylan Sinn": 83, "Jimmy Watkins": 2, "Jordan Crammer": 19, "Mark Zeigler": 83, "Matt Charboneau": 19, "Matt Tait": 19, "Michelle Gardner": 39, "Michelle Kaufman": 1, "Mike Carmin": 5, "Pat Rooney": 83, "Percy Allen": 42, "Sam Connon": 19, "Stefan Krajisnik": 39, "David Jones": 20, "Greg Madia": 18, "Kevin Sjuts": 81, "Todd Golden": 34, "Matt Daniels": 3, "Andrew Quinn": 62, "Brice Cherry": 60, "Calum McAndrew": 14, "Chandler Mack": 18, "Darnell Dickson": 39, "Dave Reardon": 20, "JB Ricks": 20, "Justin Martinez": 18, "Kate Rogerson": 64, "Kellis Robinett": 20, "Kyle Austin": 20, "Lauren Walsh": 20, "Luca Evans": 31, "Nick Alvarez": 20, "Parth Upadhyaya": 59, "Shane Mettlen": 64, "Tony Garcia": 18, "Jeff Neiburg": 60, "Rodd Baxley": 10, "Adam Lichtenstein": 20, "Benjamin Rosenberg": 20, "C.J. Moore": 44, "Eric Newman": 19, "Ian Kress": 24, "Johnny Congdon": 38, "Kyle Franko": 44, "Louis Fernandez": 20, "Michael McCleary": 40, "Mick Shaffer": 40, "Mike Hlas": 20, "Peter Rauterkus": 40, "Randy Heitz": 44, "Reece Van Haaften": 20, "Scott Hamilton": 42, "Stephen Thompson": 20, "Tony Paul": 40, "Trevor Hass": 44, "Victor Flores": 40, "Mitchell Northam": 19, "Toyloy Brown": 43, "Anthony Kristensen": 39, "Andy Greder": 20, "Brenden Martin": 20, "Chris Lea": 24, "Chris Nee": 24, "Connor Earegood": 20, "Eric Crawford": 24, "Jackson Payne": 24, "Joe Cook": 23, "John Johnson": 24, "John Wustrow": 24, "Matt Young": 20, "Owen Siebring": 19, "Sam Rothman": 24, "Andrew Krammer": 4, "Dave Mackall": 4, "Davis Baker": 4, "Harold Kuntz": 4, "Izzie Begley": 4, "Janyre Cooper": 4, "Joseph Duarte": 4, "Keith Farmer": 4, "Kellan Olson": 4, "Kendall Duncan": 4, "Lance Allan": 4, "Peter Rauterkaus": 4, "Rob Gray": 4, "Pete Hayes": 3};
 const DARK_LOGO_TEAMS = new Set(["AbileneChristian", "AirForce", "Akron", "Alabama", "AlabamaAM", "AlabamaState", "AlcornState", "Arizona", "ArizonaState", "Arkansas", "ArkansasState", "Army", "Auburn", "AustinPeay", "BYU", "BallState", "Baylor", "Bellarmine", "Belmont", "Binghamton", "BoiseState", "BostonCollege", "BostonUniversity", "BowlingGreen", "Bradley", "Brown", "Bryant", "Bucknell", "Buffalo", "Butler", "CSUBakersfield", "CSUN", "CalPoly", "CalStateFullerton", "CaliforniaBaptist", "Campbell", "Canisius", "CentralArkansas", "CentralConnecticut", "CentralMichigan", "Charleston", "CharlestonSouthern", "Charlotte", "Chattanooga", "ChicagoState", "Cincinnati", "Clemson", "ClevelandState", "CoastalCarolina", "Colgate", "Colorado", "ColoradoState", "Columbia", "CoppinState", "Cornell", "Creighton", "Dartmouth", "Davidson", "Dayton", "DePaul", "Delaware", "DelawareState", "Denver", "DetroitMercy", "Drake", "Drexel", "Duke", "Duquesne", "EastCarolina", "EastTennesseeState", "EasternIllinois", "EasternKentucky", "EasternMichigan", "EasternWashington", "Elon", "Evansville", "Fairfield", "FairleighDickinson", "Florida", "FloridaAM", "FloridaAtlantic", "FloridaGulfCoast", "FloridaState", "Fordham", "FresnoState", "Furman", "GeorgeMason", "GeorgeWashington", "Georgetown", "Georgia", "GeorgiaSouthern", "GeorgiaState", "GeorgiaTech", "Gonzaga", "GrandCanyon", "GreenBay", "Hampton", "Harvard", "HighPoint", "Hofstra", "HolyCross", "Houston", "HoustonChristian", "Howard", "Idaho", "IdahoState", "Illinois", "IllinoisState", "IncarnateWord", "Indiana", "IndianaState", "Iona", "Iowa", "IowaState", "JacksonState", "Jacksonville", "JacksonvilleState", "JamesMadison", "Kansas", "KansasCity", "KansasState", "KennesawState", "KentState", "Kentucky", "LSU", "LaSalle", "Lafayette", "Lamar", "LeMoyne", "Lehigh", "Liberty", "Lindenwood", "Lipscomb", "LittleRock", "LongBeachState", "Longwood", "Louisiana", "LouisianaMonroe", "LouisianaTech", "Louisville", "LoyolaChicago", "LoyolaMD", "LoyolaMarymount", "Maine", "Manhattan", "Marist", "Marquette", "Marshall", "Maryland", "McNeese", "Memphis", "Mercer", "Mercyhurst", "Merrimack", "MiamiFL", "MiamiOH", "Michigan", "MichiganState", "MiddleTennessee", "Milwaukee", "Minnesota", "MississippiState", "MississippiValleyState", "Missouri", "MissouriState", "Monmouth", "Montana", "MontanaState", "MoreheadState", "MorganState", "MurrayState", "NCState", "NJIT", "Navy", "Nebraska", "Nevada", "NewHampshire", "NewHaven", "NewMexico", "NewMexicoState", "NewOrleans", "Niagara", "Nicholls", "NorfolkState", "NorthAlabama", "NorthCarolinaAT", "NorthCarolinaCentral", "NorthDakota", "NorthDakotaState", "NorthFlorida", "NorthTexas", "Northeastern", "NorthernArizona", "NorthernColorado", "NorthernIllinois", "NorthernIowa", "NorthernKentucky", "Northwestern", "NorthwesternState", "NotreDame", "Oakland", "Ohio", "OhioState", "Oklahoma", "OklahomaState", "OldDominion", "OleMiss", "Omaha", "OralRoberts", "Oregon", "OregonState", "Pacific", "PennState", "Pepperdine", "Pitt", "Portland", "PortlandState", "PrairieViewAM", "Presbyterian", "Princeton", "Providence", "Purdue", "PurdueFortWayne", "Queens", "Quinnipiac", "Radford", "RhodeIsland", "Rice", "Richmond", "Rider", "RobertMorris", "Rutgers", "SELouisiana", "SIUEdwardsville", "SMU", "SacramentoState", "SacredHeart", "SaintFrancisPA", "SaintLouis", "SamHouston", "Samford", "SanDiego", "SanDiegoState", "SanFrancisco", "SantaClara", "Seattle", "SetonHall", "Siena", "SouthAlabama", "SouthCarolina", "SouthDakota", "SouthDakotaState", "SouthFlorida", "Southern", "SouthernIllinois", "SouthernIndiana", "SouthernMiss", "SouthernUtah", "StJohns", "Stanford", "StephenFAustin", "Stetson", "Stonehill", "StonyBrook", "Syracuse", "TCU", "TarletonState", "Temple", "TennesseeState", "TennesseeTech", "Texas", "TexasAM", "TexasSouthern", "TexasState", "TexasTech", "TheCitadel", "Toledo", "Towson", "Troy", "Tulane", "Tulsa", "UAB", "UCDavis", "UCF", "UCIrvine", "UCLA", "UCRiverside", "UCSanDiego", "UCSantaBarbara", "UConn", "UIC", "UMBC", "UMass", "UMassLowell", "UNCAsheville", "UNCGreensboro", "UNCWilmington", "UNLV", "USC", "UTArlington", "UTEP", "UTMartin", "UTRGV", "UTSA", "Utah", "UtahState", "UtahTech", "UtahValley", "VCU", "VMI", "Valparaiso", "Vanderbilt", "Vermont", "Villanova", "Virginia", "VirginiaTech", "Wagner", "WakeForest", "Washington", "WashingtonState", "WeberState", "WestFlorida", "WestGeorgia", "WestVirginia", "WesternCarolina", "WesternIllinois", "WesternKentucky", "WesternMichigan", "WichitaState", "WilliamandMary", "Winthrop", "Wisconsin", "Wofford", "WrightState", "Wyoming", "Xavier", "Yale", "YoungstownState", "ncaa-107554", "ncaa-108807", "ncaa-108818", "ncaa-108822", "ncaa-108838", "ncaa-108842", "ncaa-108859", "ncaa-108860", "ncaa-108874", "ncaa-109567", "ncaa-109636", "ncaa-109656", "ncaa-109658", "ncaa-109684", "ncaa-110412", "ncaa-110414", "ncaa-110437", "ncaa-110450", "ncaa-111170", "ncaa-111171", "ncaa-111172", "ncaa-111179", "ncaa-111242", "ncaa-111902", "ncaa-111914", "ncaa-111943", "ncaa-111947", "ncaa-111949", "ncaa-111950", "ncaa-112694", "ncaa-121894", "ncaa-122196", "ncaa-123306", "ncaa-123366", "ncaa-124846", "ncaa-124851", "ncaa-124947", "ncaa-126821", "ncaa-126848", "ncaa-126956", "ncaa-128342", "ncaa-128531", "ncaa-130199", "ncaa-131584", "ncaa-131640", "ncaa-141", "ncaa-14632", "ncaa-157", "ncaa-177", "ncaa-181", "ncaa-18131", "ncaa-185", "ncaa-2040", "ncaa-2041", "ncaa-2059", "ncaa-2070", "ncaa-2088", "ncaa-2092", "ncaa-2114", "ncaa-212", "ncaa-2129", "ncaa-2131", "ncaa-2133", "ncaa-2150", "ncaa-2153", "ncaa-2157", "ncaa-2163", "ncaa-2167", "ncaa-2177", "ncaa-2192", "ncaa-220", "ncaa-2204", "ncaa-2211", "ncaa-2215", "ncaa-224", "ncaa-2248", "ncaa-2251", "ncaa-2267", "ncaa-229", "ncaa-2295", "ncaa-230", "ncaa-2322", "ncaa-2327", "ncaa-2332", "ncaa-2355", "ncaa-2358", "ncaa-2361", "ncaa-2372", "ncaa-2380", "ncaa-2381", "ncaa-2387", "ncaa-2395", "ncaa-2404", "ncaa-2409", "ncaa-2418", "ncaa-244", "ncaa-2455", "ncaa-2462", "ncaa-2468", "ncaa-2474", "ncaa-2475", "ncaa-2476", "ncaa-2479", "ncaa-2488", "ncaa-2489", "ncaa-2496", "ncaa-2512", "ncaa-2517", "ncaa-2518", "ncaa-2544", "ncaa-2576", "ncaa-2589", "ncaa-2590", "ncaa-2601", "ncaa-2610", "ncaa-2626", "ncaa-2642", "ncaa-2660", "ncaa-2662", "ncaa-2666", "ncaa-267", "ncaa-2672", "ncaa-2693", "ncaa-2720", "ncaa-2732", "ncaa-274", "ncaa-2824", "ncaa-2846", "ncaa-2854", "ncaa-2861", "ncaa-2862", "ncaa-2866", "ncaa-287", "ncaa-2874", "ncaa-2879", "ncaa-2887", "ncaa-289", "ncaa-2892", "ncaa-2899", "ncaa-2901", "ncaa-2902", "ncaa-2917", "ncaa-2944", "ncaa-2945", "ncaa-2957", "ncaa-2965", "ncaa-2976", "ncaa-3078", "ncaa-3082", "ncaa-3085", "ncaa-310", "ncaa-3109", "ncaa-3119", "ncaa-3122", "ncaa-3136", "ncaa-3149", "ncaa-3153", "ncaa-3156", "ncaa-3167", "ncaa-3182", "ncaa-3183", "ncaa-3216", "ncaa-35", "ncaa-353", "ncaa-355", "ncaa-370", "ncaa-39", "ncaa-401", "ncaa-407", "ncaa-408", "ncaa-413", "ncaa-425", "ncaa-429", "ncaa-450", "ncaa-461", "ncaa-465", "ncaa-469", "ncaa-476", "ncaa-477", "ncaa-478", "ncaa-50024", "ncaa-520", "ncaa-5308", "ncaa-5345", "ncaa-538", "ncaa-542", "ncaa-556", "ncaa-589", "ncaa-5901", "ncaa-597", "ncaa-606", "ncaa-6304", "ncaa-6319", "ncaa-6371", "ncaa-66786", "ncaa-6760", "ncaa-7298", "ncaa-73", "ncaa-7933", "ncaa-86853", "ncaa-92", "ncaa-94822"]);
 const LOGO_TEAMS = new Set(["AbileneChristian", "AirForce", "Akron", "Alabama", "AlabamaAM", "AlabamaState", "Albany", "AlcornState", "American", "AppalachianState", "Arizona", "ArizonaState", "Arkansas", "ArkansasPineBluff", "ArkansasState", "Army", "Auburn", "AustinPeay", "BYU", "BallState", "Baylor", "Bellarmine", "Belmont", "BethuneCookman", "Binghamton", "BoiseState", "BostonCollege", "BostonUniversity", "BowlingGreen", "Bradley", "Brown", "Bryant", "Bucknell", "Buffalo", "Butler", "CSUBakersfield", "CSUN", "CalPoly", "CalStateFullerton", "California", "CaliforniaBaptist", "Campbell", "Canisius", "CentralArkansas", "CentralConnecticut", "CentralMichigan", "Charleston", "CharlestonSouthern", "Charlotte", "Chattanooga", "ChicagoState", "Cincinnati", "Citadel", "Clemson", "ClevelandState", "CoastalCarolina", "Colgate", "CollegeofCharleston", "Colorado", "ColoradoState", "Columbia", "CoppinState", "Cornell", "Creighton", "Dartmouth", "Davidson", "Dayton", "DePaul", "Delaware", "DelawareState", "Denver", "DetroitMercy", "Drake", "Drexel", "Duke", "Duquesne", "EastCarolina", "EastTennesseeState", "EasternIllinois", "EasternKentucky", "EasternMichigan", "EasternWashington", "Elon", "Evansville", "FIU", "Fairfield", "FairleighDickinson", "Florida", "FloridaAM", "FloridaAtlantic", "FloridaGulfCoast", "FloridaState", "Fordham", "FresnoState", "Furman", "GardnerWebb", "GeorgeMason", "GeorgeWashington", "Georgetown", "Georgia", "GeorgiaSouthern", "GeorgiaState", "GeorgiaTech", "Gonzaga", "GramblingState", "GrandCanyon", "GreenBay", "Hampton", "Hartford", "Harvard", "Hawaii", "HighPoint", "Hofstra", "HolyCross", "Houston", "HoustonChristian", "Howard", "IUPUI", "Idaho", "IdahoState", "Illinois", "IllinoisState", "IncarnateWord", "Indiana", "IndianaState", "Iona", "Iowa", "IowaState", "JacksonState", "Jacksonville", "JacksonvilleState", "JamesMadison", "Kansas", "KansasCity", "KansasState", "KennesawState", "KentState", "Kentucky", "LIU", "LSU", "LaSalle", "Lafayette", "Lamar", "LeMoyne", "Lehigh", "Liberty", "Lindenwood", "Lipscomb", "LittleRock", "LongBeachState", "Longwood", "Louisiana", "LouisianaMonroe", "LouisianaTech", "Louisville", "LoyolaChicago", "LoyolaMD", "LoyolaMarymount", "MT", "Maine", "Manhattan", "Marist", "Marquette", "Marshall", "Maryland", "McNeese", "Memphis", "Mercer", "Mercyhurst", "Merrimack", "MiamiFL", "MiamiOH", "Michigan", "MichiganState", "MiddleTennessee", "Milwaukee", "Minnesota", "MississippiState", "MississippiValleyState", "Missouri", "MissouriState", "Monmouth", "Montana", "MontanaState", "MoreheadState", "MorganState", "MountStMarys", "MurrayState", "NCState", "NJIT", "Navy", "Nebraska", "NebraskaOmaha", "Nevada", "NewHampshire", "NewHaven", "NewMexico", "NewMexicoState", "NewOrleans", "Niagara", "Nicholls", "NorfolkState", "NorthAlabama", "NorthCarolina", "NorthCarolinaAT", "NorthCarolinaCentral", "NorthDakota", "NorthDakotaState", "NorthFlorida", "NorthTexas", "Northeastern", "NorthernArizona", "NorthernColorado", "NorthernIllinois", "NorthernIowa", "NorthernKentucky", "Northwestern", "NorthwesternState", "NotreDame", "Oakland", "Ohio", "OhioState", "Oklahoma", "OklahomaState", "OldDominion", "OleMiss", "Omaha", "OralRoberts", "Oregon", "OregonState", "Pacific", "Penn", "PennState", "Pepperdine", "Pitt", "Portland", "PortlandState", "PrairieViewAM", "Presbyterian", "Princeton", "Providence", "Purdue", "PurdueFortWayne", "Queens", "Quinnipiac", "Radford", "RhodeIsland", "Rice", "Richmond", "Rider", "RobertMorris", "Rutgers", "SCState", "SELouisiana", "SEMissouriState", "SIUEdwardsville", "SMU", "SacramentoState", "SacredHeart", "SaintFrancisPA", "SaintJosephs", "SaintLouis", "SaintMarys", "SaintPeters", "SamHouston", "Samford", "SanDiego", "SanDiegoState", "SanFrancisco", "SanJoseState", "SantaClara", "Seattle", "SetonHall", "Siena", "SouthAlabama", "SouthCarolina", "SouthDakota", "SouthDakotaState", "SouthFlorida", "Southern", "SouthernIllinois", "SouthernIndiana", "SouthernMiss", "SouthernUtah", "StBonaventure", "StJohns", "StThomas", "Stanford", "StephenFAustin", "Stetson", "Stonehill", "StonyBrook", "Syracuse", "TCU", "TarletonState", "Temple", "Tennessee", "TennesseeState", "TennesseeTech", "Texas", "TexasAM", "TexasAMCommerce", "TexasAMCorpusChristi", "TexasSouthern", "TexasState", "TexasTech", "TheCitadel", "Toledo", "Towson", "Troy", "Tulane", "Tulsa", "UAB", "UCDavis", "UCF", "UCIrvine", "UCLA", "UCRiverside", "UCSanDiego", "UCSantaBarbara", "UConn", "UIC", "UMBC", "UMES", "UMass", "UMassLowell", "UNCAsheville", "UNCGreensboro", "UNCWilmington", "UNLV", "USC", "USCUpstate", "USF", "UTArlington", "UTEP", "UTMartin", "UTRGV", "UTSA", "Utah", "UtahState", "UtahTech", "UtahValley", "VCU", "VMI", "Valparaiso", "Vanderbilt", "Vermont", "Villanova", "Virginia", "VirginiaTech", "Wagner", "WakeForest", "Washington", "WashingtonState", "WeberState", "WestFlorida", "WestGeorgia", "WestVirginia", "WesternCarolina", "WesternIllinois", "WesternKentucky", "WesternMichigan", "WichitaState", "WilliamandMary", "Winthrop", "Wisconsin", "Wofford", "WrightState", "Wyoming", "Xavier", "Yale", "YoungstownState"]);
@@ -4759,7 +4792,7 @@ active:isRowConsensusShown,
 run:toggleRowConsensus,
 },
 {
-id:"profile",show:voterMenuCanProfile,label:()=>"Profile",
+id:"profile",show:voterMenuCanProfile,label:()=>"Ballot",
 run:row=>showVoterProfile(getVoterName(row)),
 },
 {
@@ -5078,7 +5111,9 @@ if(e.target===e.currentTarget)e.currentTarget.classList.remove("open");
 const PROFILE_FIRST_YEAR=2025;
 const PF_OUTLIER_MAX_LEVEL=3;
 const _profileFiles={};
-const _profile={name:null,compare:null,token:0,
+const PF_LENS_IDS=["field","bvs"];
+const _profile={name:null,compare:null,token:0,ctx:null,open:null,
+lens:PF_LENS_IDS.includes(localStorage.getItem("pfLens"))?localStorage.getItem("pfLens"):"field",
 outlierLevel:Math.max(0,Math.min(PF_OUTLIER_MAX_LEVEL,parseInt(localStorage.getItem("pfHideOutliers")??"1",10)||0))};
 const _pfEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const _pfFixed=(v,d)=>(Math.abs(v)<0.5*10**-d?0:v).toFixed(d).replace("-","−");
@@ -5125,7 +5160,7 @@ return profileSeasonAvailable(document.querySelector(".week-tab.active")?.datase
 async function showVoterProfile(name){
 const activeTab=document.querySelector(".week-tab.active");
 if(!activeTab||!profileSeasonAvailable(activeTab.dataset.year))return;
-if(name){_profile.name=name;_profile.compare=null;}
+if(name){if(name!==_profile.name)_profile.open=null;_profile.name=name;_profile.compare=null;}
 if(!_profile.name)return;
 const year=activeTab.dataset.year;
 const token=++_profile.token;
@@ -5136,7 +5171,7 @@ const wasOpen=modal.classList.contains("open")&&modal.dataset.chartType==="profi
 table.classList.remove("week-stats-table");
 table.style.cssText="display:block; white-space:normal; width:100%;";
 modal.dataset.chartType="profile";
-title.innerHTML=`${modalWeekArrowsHtml()}${year} #${_pfEsc(displayWeekNum(activeTab))} Profile — ${_pfEsc(_profile.name)}`;
+title.innerHTML=`${modalWeekArrowsHtml()}${year} #${String(displayWeekNum(activeTab)).padStart(2,"0")} Ballot — ${_pfEsc(_profile.name)}`;
 if(!wasOpen||!table.querySelector(".pf-view"))table.innerHTML=`<div class="pf-view"><div class="pf-empty">Loading…</div></div>`;
 modal.classList.add("open");
 let data,snaps;
@@ -5185,22 +5220,197 @@ voters:data.voters.map(v=>({...v,dist:v.distW,weekly:v.weekly.map(r=>[r[0],r[3],
 }
 const _pfDistFmt=v=>Number.isInteger(v)?String(v):v.toFixed(1);
 function renderVoterProfile(table,data,snaps,activeTab){
-const esc=_pfEsc;
-const year=data.season;
-let html="";
-if(!data.voters.some(v=>v.name.toLowerCase()===_profile.name.toLowerCase()))
-html +=`<div class="pf-note">${esc(_profile.name)} has no ${year} profile: profiles cover official voters with ${data.minBallots}+ ballots this season. Year › Voters lists every profiled voter.</div>`;
-html +=`<div class="pf-history" style="overflow-x:auto;"><table></table></div><hr class="pf-sep">`;
-html +=`<div class="pf-bd"></div><div class="pf-bd-legend pf-legend"></div>`;
 const view=document.createElement("div");
-view.className="pf-view";
-view.innerHTML=html;
+view.className="pf-view pf-week";
 table.innerHTML="";
 table.appendChild(view);
-const yearTabs=getSortedTabs().filter(t=>t.dataset.year===String(year)).reverse();
-renderVoterHistoryTable(buildSeasonDataForUser(_profile.name,yearTabs),yearTabs,view.querySelector(".pf-history table"));
-_pfRenderBreakdown(view,activeTab,snaps);
-bindTeamLogos();
+const ctx=_pfSeasonCtx(activeTab.dataset.year);
+const pi=ctx.polls.findIndex(p=>p.weekId===activeTab.dataset.week);
+if(pi===-1){view.innerHTML=`<div class="pf-empty">This poll's ballots aren't loaded.</div>`;return;}
+const W=_pfWeekModel(ctx,pi,snaps);
+view.innerHTML=_pfWeekHtml(W,ctx);
+view.addEventListener("click",e=>_pfWeekClick(e,view,W));
+_pfFillGames(view,W);
+initRecordsLogos(view);
+}
+const PF_LENSES=[
+{id:"field",label:"Field"},
+{id:"bvs",label:"BPI v SOR"},
+];
+const PF_NR=26;
+const PF_BVS_MAX=35;
+function _pfSeasonCtx(year){
+const tabs=getSortedTabs().filter(t=>t.dataset.year===String(year)).reverse();
+const key=`${year}|${tabs.map(t=>t.dataset.week).join(",")}`;
+if(_profile.ctx?.key===key)return _profile.ctx;
+const polls=seasonBallotStats(tabs).weekBallots.map(w=>{
+const official={};
+w.ballots.forEach(b=>{if(b.teams.length)official[b.voter]=b.teams.slice(0,25).filter(Boolean);});
+let order=(w.consensusOrder||[]).slice(0,25);
+if(!order.length){
+const pts=weekBallotPoints(official);
+order=Object.keys(pts).sort((a,b)=>pts[b]- pts[a]).slice(0,25);
+}
+return{tab:w.tab,weekId:w.tab.dataset.week,official,order,
+poll:Object.fromEntries(order.map((t,i)=>[t,i + 1])),n:Object.keys(official).length};
+});
+return(_profile.ctx={key,year:Number(year),polls,tabsDesc:tabs.slice().reverse()});
+}
+function _pfBallotNumber(ctx,pi,name){
+const total=TENURE_COUNTS[name];
+if(total==null)return null;
+let later=Object.entries(TENURE_BY_YEAR[name]||{}).reduce((s,[y,n])=>s +(Number(y)>ctx.year?n:0),0);
+for(let j=pi + 1;j<ctx.polls.length;j++)if(_pfBallotIn(ctx.polls[j],name))later++;
+return total - later;
+}
+function _pfBallotIn(p,name){
+const lower=name.toLowerCase();
+const k=Object.keys(p.official).find(v=>v.toLowerCase()===lower);
+if(k)return{teams:p.official[k],key:k};
+const sec=document.getElementById(p.weekId)?.querySelectorAll(".ballot-section")[1];
+const row=sec&&Array.from(sec.querySelectorAll(".voter-row")).find(r=>getVoterName(r)?.toLowerCase()===lower);
+return row?{teams:Array.from(row.querySelectorAll(".team-logo")).map(i=>i.dataset.team).slice(0,25).filter(Boolean),key:null}:null;
+}
+function _pfWeekModel(ctx,pi,snaps){
+const p=ctx.polls[pi],name=_profile.name;
+const mine=_pfBallotIn(p,name);
+let prev=null,prevPoll=pi>0?ctx.polls[pi - 1]:null;
+for(let j=pi - 1;j>=0&&!prev;j--){
+const b=_pfBallotIn(ctx.polls[j],name);
+if(b)prev={teams:b.teams,poll:ctx.polls[j]};
+}
+let snap=null;
+try{snap=bpiSnapshotForTab(snaps||[],ctx.tabsDesc,ctx.tabsDesc.indexOf(p.tab));}catch{snap=null;}
+if(!snap?.sor?.length)snap=null;
+const bpi=snap?Object.fromEntries(snap.teams.map(t=>[t[0],t[1]])):null;
+const sor=snap?Object.fromEntries(snap.sor.map(t=>[t[0],t[1]])):null;
+const W={p,pi,name,mine,prev,prevPoll,bpi,sor,year:ctx.year};
+if(!mine)return W;
+const me=Object.fromEntries(mine.teams.map((t,i)=>[t,i + 1]));
+const last=prev?Object.fromEntries(prev.teams.map((t,i)=>[t,i + 1])):null;
+const ballots=Object.values(p.official),cnt={},best={},worst={},mid={};
+const teams=new Set([...mine.teams,...p.order]);
+teams.forEach(t=>{
+const rs=ballots.map(bb=>bb.indexOf(t)+ 1||PF_NR).sort((a,b)=>a - b);
+cnt[t]=rs.filter(r=>r<PF_NR).length;best[t]=rs[0]??PF_NR;worst[t]=rs[rs.length - 1]??PF_NR;
+mid[t]={p10:_wsPercentile(rs,0.1),p25:_wsPercentile(rs,0.25),p75:_wsPercentile(rs,0.75),p90:_wsPercentile(rs,0.9)};
+});
+Object.assign(W,{me,last,cnt,best,worst,mid,
+moved:last?mine.teams.filter(t=>last[t]&&last[t]!==me[t]).length:null,
+newIn:last?mine.teams.filter(t=>!last[t]):null,
+out:last?prev.teams.filter(t=>!me[t]):null});
+W.ballotNo=_pfBallotNumber(ctx,pi,name);
+return W;
+}
+function _pfWeekHtml(W,ctx){
+const esc=_pfEsc,rk=v=>v==null||v>=PF_NR?"NR":`#${v}`;
+if(!W.mine)return `<div class="pf-note">${esc(W.name)} has no ballot this poll.</div>`;
+let html=`<div class="ws-pollbar pf-changes"><span><b>Ballot${W.ballotNo?` #${W.ballotNo}`:""}</b></span><span class="ws-pb-fill"></span>`;
+if(W.moved!=null){
+const logos=(ts,open)=>ts.map(t=>open
+?`<button type="button" class="ws-pb-team" data-pf-team="${esc(t)}" title="${esc(shortTeamName(t))}">${_vpLogo(t,"records-logo ws-pb-logo")}</button>`
+:`<span class="ws-pb-team" title="${esc(shortTeamName(t))}">${_vpLogo(t,"records-logo ws-pb-logo")}</span>`).join("");
+if(W.newIn.length)html +=`<span class="ws-pb-io"><span class="ws-pb-tag ws-pos">In</span>${logos(W.newIn,true)}</span>`;
+if(W.out.length)html +=`<span class="ws-pb-io"><span class="ws-pb-tag ws-neg">Out</span>${logos(W.out,false)}</span>`;
+}
+html +=`</div>`;
+html +=`<div class="pf-list-slot">${_pfListHtml(W)}</div>`;
+return html;
+}
+function _pfListHtml(W){
+const esc=_pfEsc,rk=v=>v==null||v>=PF_NR?"NR":`#${v}`;
+const bvs=_profile.lens==="bvs",noSnap=bvs&&!W.bpi;
+const capB=v=>Math.min(v??PF_BVS_MAX + 1,PF_BVS_MAX + 1);
+const X=r=>((Math.min(r??PF_NR,PF_NR)- 1)/(PF_NR - 1)*100).toFixed(1);
+const XB=r=>((capB(r)- 1)/ PF_BVS_MAX*100).toFixed(1);
+const legend=noSnap?`<span class="pf-cap">No BPI/SOR snapshot for this poll.</span>`:`<span class="pf-legend">` +(bvs
+?`<span><b class="pf-poll-key pf-num-bpi">#</b>BPI</span><span><b class="pf-poll-key pf-num-sor">#</b>SOR</span>`
+:`<span><i class="pf-fr-key pf-fr-b50"></i>Middle 50% of ballots</span><span><i class="pf-fr-key pf-fr-b80"></i>Middle 80%</span>`)
++ `<span><i class="pf-bs-key pf-bs-me"></i>This ballot</span>${bvs?`<span><i class="pf-sw-poll"></i>Poll</span>`:`<span><b class="pf-poll-key">#</b>Poll rank</span>`}</span>`;
+let h=`<div class="pf-bd-head"><span class="pf-bd-title"><span class="pf-sub">${(PF_LENSES.find(l=>l.id===_profile.lens)||PF_LENSES[0]).label}</span>${legend}</span>`
++ `<span class="pf-seg" role="group">${PF_LENSES.map(l=>`<button type="button" data-pf-lens="${l.id}" aria-pressed="${_profile.lens===l.id}">${l.label}</button>`).join("")}</span></div>`;
+h +=`<div class="pf-ls ${bvs?"pf-ls-bvs":"pf-ls-field"}"><div class="pf-lr pf-lr-head"><span>#</span><span>Team</span><span>#1 → ${bvs?`${PF_BVS_MAX}+`:"NR"}</span>${bvs?"":"<span>vs poll</span>"}</div>`;
+W.mine.teams.forEach(t=>{
+const me=W.me[t],poll=W.p.poll[t],open=_profile.open===t;
+let cmp,plot,end,tone="";
+if(bvs){
+const b=W.bpi?.[t],so=W.sor?.[t];
+cmp=null;end=null;
+const stack=Math.abs(capB(b)- capB(so))<=1,num=(v,cls,pos)=>
+`<b class="pf-bs-num ${cls}${stack?` pf-bs-${pos}`:""}" style="left:${XB(v)}%">${v??"—"}</b>`;
+plot=noSnap?"":`<i class="pf-bs-span" style="left:${Math.min(XB(b),XB(so))}%;right:${(100 - Math.max(XB(b),XB(so))).toFixed(1)}%"></i>`
++(poll?`<i class="pf-fr-tick" style="left:${XB(poll)}%"></i>`:"")
++ `<i class="pf-fr-dot" style="left:${XB(me)}%"></i>` + num(b,"pf-num-bpi","hi")+ num(so,"pf-num-sor","lo");
+}else{
+const g=(poll??PF_NR)- me;
+tone=g>0?" vp-pos":g<0?" vp-neg":"";
+cmp=null;
+end=g===0?"0":`${g>0?"▲":"▼"}${Math.abs(g)}`;
+const q=W.mid[t],band=(a,b,cls)=>a>25?"":`<i class="pf-fr-band ${cls}" style="left:${X(Math.round(a))}%;right:${(100 - X(Math.round(b))).toFixed(1)}%"></i>`;
+plot=band(q.p10,q.p90,"pf-fr-b80")+ band(q.p25,q.p75,"pf-fr-b50")
++ `<i class="pf-fr-dot" style="left:${X(me)}%"></i>` +(poll?`<b class="pf-fr-poll" style="left:${X(poll)}%">${poll}</b>`:"");
+}
+h +=`<button type="button" class="pf-lr${open?" pf-lr-open":""}" data-pf-team="${esc(t)}" aria-expanded="${open}">`
++ `<span class="pf-lr-rk">${me}</span><span class="pf-lr-team">${_vpLogo(t)}<span>${esc(shortTeamName(t))}</span></span>`
++(cmp==null?"":`<span class="pf-lr-cmp">${cmp}</span>`)+ `<span class="pf-lr-plot">${plot}</span>`
++(end==null?"":`<span class="pf-lr-gap${tone}">${end}</span>`)+ `</button>`;
+if(open)h +=_pfTeamDetailHtml(W,t);
+});
+return h + `</div>`;
+}
+function _pfTeamDetailHtml(W,t){
+const rk=v=>v==null||v>=PF_NR?"NR":`#${v}`;
+const me=W.me[t],was=W.last?.[t],pw=W.prevPoll?.poll[t],pn=W.p.poll[t];
+const mv=(a,b)=>{const d=(a??PF_NR)-(b??PF_NR);return d?` <span class="${d>0?"vp-pos":"vp-neg"}">${d>0?"▲":"▼"}${Math.abs(d)}</span>`:"";};
+const d=(was??PF_NR)- me,dp=(pw??PF_NR)-(pn??PF_NR);
+const read=!W.last?"":d===0?"Held in place.":Math.sign(d)!==Math.sign(dp)&&dp!==0?"Against the way the poll moved."
+:Math.abs(d)>=Math.abs(dp)+ 5?"A bigger move than the poll's.":"In step with the poll.";
+return `<div class="pf-lr-detail">`
++ `<div class="pf-lr-moves"><span>Voter: <b>${W.last?`${rk(was)} → `:""}${rk(me)}</b>${W.last?mv(was,me):""}</span>`
++ `<span>Poll <b>${W.prevPoll?`${rk(pw)} → `:""}${rk(pn)}</b>${W.prevPoll?mv(pw,pn):""}</span>`
++(read?`<span class="vp-h-dim">${read}</span>`:"")+ `</div>`
++ `<div class="pf-lr-facts">${W.bpi?`<span class="pf-num-bpi">BPI <b>${W.bpi[t]??"—"}</b></span><span class="pf-num-sor">SOR <b>${W.sor[t]??"—"}</b></span>`:""}`
++ `<span>Field <b>${rk(W.best[t])}–${rk(W.worst[t])}</b> · on ${W.cnt[t]} of ${W.p.n} ballots</span></div>`
++ `<div class="pf-lr-games" data-team="${_pfEsc(t)}"></div></div>`;
+}
+function _pfWeekClick(e,view,W){
+const t=e.target.closest("[data-pf-lens], [data-pf-team]");
+if(!t)return;
+const d=t.dataset;
+if(d.pfLens){_profile.lens=d.pfLens;localStorage.setItem("pfLens",d.pfLens);}
+else if(d.pfTeam)_profile.open=_profile.open===d.pfTeam?null:d.pfTeam;
+const slot=view.querySelector(".pf-list-slot");
+slot.innerHTML=_pfListHtml(W);
+_pfFillGames(slot,W);
+initRecordsLogos(slot);
+const again=d.pfLens?slot.querySelector(`[data-pf-lens="${d.pfLens}"]`)
+:slot.querySelector(`[data-pf-team="${CSS.escape(d.pfTeam)}"]`);
+again?.focus();
+}
+const _pfGameMemo={};
+function _pfGames(W,team){
+const id=espnIdFor(team),win=pollResultsWindow(W.p.weekId);
+if(!id)return Promise.resolve(null);
+if(!win)return Promise.resolve([]);
+return(_pfGameMemo[`${W.p.weekId}|${team}`]||=fetchTeamSchedule(id,W.year).then(s=>s.games.filter(g=>{
+const t=Date.parse(g.date);
+return g.result&&t>win.start&&t<=win.end;
+}),()=>null));
+}
+function _pfFillGames(root,W){
+const opp=g=>`${g.oppRank?`#${g.oppRank} `:""}${_pfEsc(g.opp.key?shortTeamName(g.opp.key):g.opp.name||"?")}`;
+const score=g=>`${Math.max(g.us,g.them)}–${Math.min(g.us,g.them)}`;
+root.querySelectorAll(".pf-lr-games:not([data-done])").forEach(el=>{
+el.dataset.done="1";
+el.innerHTML=`<span class="vp-h-dim">Loading results…</span>`;
+_pfGames(W,el.dataset.team).then(games=>{
+if(!el.isConnected)return;
+if(!games){el.innerHTML=`<span class="vp-h-dim">Results unavailable.</span>`;return;}
+el.innerHTML=games.length?games.map(g=>`<span class="pf-gm"><b class="pf-gm-r ${g.result==="W"?"vp-pos":"vp-neg"}">${g.result}</b>`
++ `${g.site==="A"?"@":"vs"} ${opp(g)} ${score(g)}</span>`).join("")
+:`<span class="vp-h-dim">No games since the last poll.</span>`;
+});
+});
 }
 let _pfMeasureCtx=null;
 function _pfTextW(t){
@@ -5334,80 +5544,6 @@ const half=(W - mg.l - mg.r)/ Math.max(1,weeks.length - 1)/ 2;
 s +=`<rect class="pf-hit pf-hit-quiet" x="${(X(i)- half).toFixed(1)}" y="${mg.t}" width="${(2*half).toFixed(1)}" height="${H - mg.t - mg.b}"><title>${label}</title></rect>`;
 });
 return s + `</svg>`;
-}
-function _pfRenderBreakdown(view,activeTab,snaps){
-const esc=_pfEsc,CAP=26,NR=36,MAXR=35;
-const block=document.getElementById(activeTab.dataset.week);
-const sections=block?block.querySelectorAll(".ballot-section"):[];
-let ballot=null;
-for(const sec of[sections[0],sections[1]]){
-sec?.querySelectorAll(".voter-row").forEach(row=>{
-if(!ballot&&getVoterName(row)===_profile.name)
-ballot=Array.from(row.querySelectorAll(".team-logo")).map(i=>i.dataset.team).slice(0,25);
-});
-if(ballot)break;
-}
-const cons=(renderedConsensusOrder(sections)||[]).slice(0,25);
-const tabs=getSortedTabs().filter(t=>t.dataset.year===activeTab.dataset.year);
-let snap=null;
-try{snap=bpiSnapshotForTab(snaps||[],tabs,tabs.indexOf(activeTab));}catch{snap=null;}
-if(!snap?.sor?.length)snap=null;
-const bpi=snap?Object.fromEntries(snap.teams.map(t=>[t[0],t[1]])):{};
-const sor=snap?Object.fromEntries(snap.sor.map(t=>[t[0],t[1]])):{};
-const vr=ballot?Object.fromEntries(ballot.map((t,i)=>[t,i + 1])):null;
-const cr=Object.fromEntries(cons.map((t,i)=>[t,i + 1]));
-const cap=v=>Math.min(v??CAP,CAP);
-view.querySelector(".pf-bd-legend").innerHTML=`<span><b class="pf-lg-num pf-num-me">#</b>This ballot</span><span><i class="pf-sw-tick"></i>Poll consensus</span>`
-+(snap?`<span><b class="pf-lg-num pf-num-bpi">#</b>BPI</span><span><b class="pf-lg-num pf-num-sor">#</b>SOR</span>`:"");
-let teams=[...new Set([...cons,...(ballot||[])])];
-teams.sort((a,b)=>(cr[a]??99)-(cr[b]??99)||(vr?.[a]??99)-(vr?.[b]??99)||cap(bpi[a])- cap(bpi[b])||a.localeCompare(b));
-const host=view.querySelector(".pf-bd");
-let note="";
-if(!ballot)note +=`<div class="pf-note">${esc(_profile.name)} has no ballot this week. The poll${snap?", BPI and SOR are":" is"} shown without it.</div>`;
-if(!snap)note +=`<div class="pf-cap">No BPI/SOR snapshot for this week.</div>`;
-host.innerHTML=note +(teams.length?`<div class="pf-bd-row pf-bd-axis"><div></div><div class="pf-bd-plot"></div></div>`
-+ teams.map(t=>`<div class="pf-bd-row" data-team="${esc(t)}"><div class="pf-bd-team"><img class="records-logo" data-team="${esc(t)}" alt=""><span>${esc(shortTeamName(t))}</span></div><div class="pf-bd-plot"></div></div>`).join(""):`<div class="pf-empty">No teams to show.</div>`);
-const plot=host.querySelector(".pf-bd-plot");
-if(!plot)return;
-const W=Math.max(150,plot.clientWidth),pad=9;
-const X=_pfScale(1,NR,pad,W - pad),pos=v=>X(v==null||v>MAXR?NR:v);
-let ax=`<svg width="${W}" height="20" viewBox="0 0 ${W} 20">`;
-for(const t of[1,5,10,15,20,25,30])ax +=`<text class="pf-tick" x="${X(t)}" y="14" text-anchor="middle">#${t}</text>`;
-ax +=`<text class="pf-tick" x="${X(NR)}" y="14" text-anchor="middle">NR</text></svg>`;
-plot.innerHTML=ax;
-const rk=v=>v==null?"NR":"#" + v;
-host.querySelectorAll(".pf-bd-row[data-team] .pf-bd-plot").forEach(cell=>{
-const t=cell.parentElement.dataset.team,H=26,y=H / 2;
-const tip=`${shortTeamName(t)}: ${vr?`${_profile.name} ${rk(vr[t])}, `:""}poll ${rk(cr[t])}${snap?`, BPI ${rk(bpi[t])}, SOR ${rk(sor[t])}`:""}`;
-let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><title>${esc(tip)}</title>`;
-for(const k of[5,10,15,20,25])s +=`<line class="pf-grid" x1="${X(k)}" x2="${X(k)}" y1="4" y2="${H - 4}"/>`;
-if(snap)s +=`<line class="pf-span" x1="${pos(bpi[t])}" x2="${pos(sor[t])}" y1="${y}" y2="${y}"/>`;
-const nums=[];
-if(vr)nums.push(["me",vr[t]]);
-if(snap)nums.push(["bpi",bpi[t]],["sor",sor[t]]);
-const items=nums.map(([k,v])=>({k,x:pos(v),label:v==null?"NR":String(v)})).sort((a,b)=>a.x - b.x);
-const BD_NUM_GAP=16,offs={1:[0],2:[-5,5],3:[-8,0,8]};
-const groups=[];
-for(let i=0;i<items.length;){
-let j=i + 1;
-while(j<items.length&&items[j].x - items[j - 1].x<BD_NUM_GAP)j++;
-groups.push(items.slice(i,j));
-i=j;
-}
-if(cr[t]!=null){
-const cx=pos(cr[t]);
-const halfW=(it,solo)=>it.label.length*(solo?4.3:3.4)+ 1.5;
-const hit=groups.find(g=>g.some(it=>Math.abs(cx - it.x)<halfW(it,g.length===1)));
-if(!hit)s +=`<line class="pf-cons" x1="${cx}" x2="${cx}" y1="${y - 5.5}" y2="${y + 5.5}"/>`;
-else if(hit.length===1)s +=`<circle class="pf-cons-dot" cx="${cx}" cy="${y - 10}" r="1.5"/><circle class="pf-cons-dot" cx="${cx}" cy="${y + 10}" r="1.5"/>`;
-}
-for(const grp of groups){
-const o=offs[grp.length];
-grp.forEach((it,n)=>s +=`<text class="pf-num pf-num-${it.k}${grp.length===1?" pf-num-solo":""}" x="${it.x}" y="${y + o[n]}" text-anchor="middle" dominant-baseline="central">${it.label}</text>`);
-}
-cell.innerHTML=s + `</svg>`;
-});
-initRecordsLogos(host);
 }
 const VP_TABLE_SHOWN=25;
 const VP_ACTIVE_RATE=0.8;
@@ -5820,6 +5956,7 @@ return `<div class="vp-x">`
 + `<div class="vp-x-foot">${pal("Ballot twin",twin)}<span class="vp-x-gap"></span>`
 +(dev?`<button type="button" class="vp-btn" data-vp-tag="${esc(r.name)}">${tagged?"Untag":"Tag"}</button>`:"")
 +(focus&&!tagged?`<button type="button" class="vp-btn" data-vp-cmp="${esc(r.name)}">Compare with ${esc(focus.name)}</button>`:"")
++ `<button type="button" class="vp-btn" data-vp-hist="${esc(r.name)}">History</button>`
 +(dev?`<button type="button" class="vp-btn vp-btn-main" data-vp-open="${esc(r.name)}">Profile</button>`:"")+ `</div></div>`;
 }
 function _vpFillDetails(root){
@@ -6076,7 +6213,7 @@ const btns=[...document.querySelectorAll("#season-stats-title .vp-zoom-btn")].fi
 }
 return;
 }
-const t=e.target.closest("[data-vp-sort], [data-vp-open], [data-vp-cmp], [data-vp-tag], [data-pf-compare], [data-vp-more], [data-vp-filter], [data-vp-view], [data-vp-row]");
+const t=e.target.closest("[data-vp-sort], [data-vp-open], [data-vp-hist], [data-vp-cmp], [data-vp-tag], [data-pf-compare], [data-vp-more], [data-vp-filter], [data-vp-view], [data-vp-row]");
 if(!t)return;
 const d=t.dataset;
 if(d.vpSort!=null){
@@ -6085,6 +6222,10 @@ if(k===S.sort)S.dir=S.dir==="asc"?"desc":"asc";
 else{S.sort=k;S.dir=k==="name"||k==="dist"?"asc":"desc";}
 }else if(d.vpOpen!=null){
 showVoterProfile(d.vpOpen);
+document.getElementById("voter-history-box").scrollTop=0;
+return;
+}else if(d.vpHist!=null){
+showVoterHistory(d.vpHist);
 document.getElementById("voter-history-box").scrollTop=0;
 return;
 }else if(d.vpCmp!=null){

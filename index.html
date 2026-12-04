@@ -2324,7 +2324,6 @@ body.dark {
 
 .pf-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--text-sm); color: var(--color-avg-label); align-items: center; }
 .pf-legend i { display: inline-block; margin-right: 5px; vertical-align: -1px; }
-.pf-sw-tick { width: 2px; height: 12px; background: var(--color-section-title); }
 .pf-sw-line { width: 18px; height: 2px; background: var(--color-heading); vertical-align: 3px; }
 .pf-sw-dash { width: 18px; border-top: 2px dashed var(--color-section-title); vertical-align: 3px; }
 
@@ -2371,29 +2370,61 @@ body.dark {
 .pf-view .pf-hit { fill: transparent; }
 .pf-view .pf-hit:hover { fill: var(--color-pf-grid); fill-opacity: 0.5; }
 .pf-view .pf-hit-quiet:hover { fill: transparent; }
-.pf-view .pf-num { font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--color-bg-modal); stroke-width: 3px; stroke-linejoin: round; }
-.pf-view .pf-num-solo { font-size: 14px; }
-.pf-view .pf-cons-dot { fill: var(--color-section-title); }
-.pf-view .pf-bd-row:nth-child(even) .pf-num { stroke: var(--color-pf-band); }
-.pf-view .pf-num-me { fill: var(--color-heading); color: var(--color-heading); }
-.pf-view .pf-num-bpi { fill: var(--color-pf-bpi); color: var(--color-pf-bpi); }
-.pf-view .pf-num-sor { fill: var(--color-pf-sor); color: var(--color-pf-sor); }
-.pf-view .pf-lg-num { font-size: var(--text-xs); font-weight: 700; margin-right: 4px; }
-.pf-view .pf-span { stroke: var(--color-pf-field); stroke-width: 2; }
-.pf-view .pf-cons { stroke: var(--color-section-title); stroke-width: 2; stroke-linecap: round; }
+.pf-view .pf-num-bpi { color: var(--color-pf-bpi); }
+.pf-view .pf-num-sor { color: var(--color-pf-sor); }
 
-.pf-sep { width: 75%; margin: 4px auto; border: 0; border-top: 1px solid var(--color-section-title); opacity: 0.5; }
-.pf-bd-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 6px 12px; }
+.pf-bd-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
+.pf-bd-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.pf-bd-head .pf-sub { margin-top: 0; font-size: 16px; line-height: 1.2; }
+.pf-bd-head .pf-legend span { display: inline-flex; align-items: center; }
+.pf-bd-head .pf-legend i { vertical-align: 0; }
+/* Profile, one poll: changes bar (.ws-pollbar look), ballot list (renderVoterProfile()) */
+.pf-week { gap: 14px; width: min(828px, 79vw); }   /* ~10% narrower than .pf-view */
+.pf-changes button.ws-pb-team { font: inherit; color: inherit; background: none; border: 0; margin: 0; cursor: pointer; }
+.pf-ls { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.pf-lr { display: grid; grid-template-columns: 28px 124px 34px minmax(0, 1fr) 46px; gap: 8px; align-items: center; min-height: 27px; width: 100%; padding: 0 4px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--color-pf-grid); cursor: pointer; }
+.pf-lr:focus-visible { outline: 2px solid var(--color-heading); outline-offset: -2px; }
+.pf-lr-head { cursor: default; min-height: 22px; font-size: var(--text-xs); color: var(--color-avg-label); border-bottom-color: var(--color-section-title); }
+.pf-lr-rk { font-weight: 600; text-align: right; }
+.pf-lr-team { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; }
+.pf-lr-team span { overflow: hidden; text-overflow: ellipsis; }
+.pf-lr-team .records-logo { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.pf-lr-cmp, .pf-lr-gap { text-align: right; }
+.pf-lr-gap { font-weight: 600; }
+.pf-lr-plot { position: relative; height: 27px; }
+.pf-lr-plot i, .pf-lr-plot b { position: absolute; display: block; }
+.pf-ls-field .pf-lr { grid-template-columns: 28px 124px minmax(0, 1fr) 46px; }
+.pf-ls-bvs .pf-lr { grid-template-columns: 28px 124px minmax(0, 1fr); padding-right: 14px; }
+/* Field: the poll's rank as a number centred on its spot, haloed so it reads over the bands and dot */
+.pf-fr-poll, .pf-poll-key, .pf-bs-num { font-size: 13px; font-weight: 800; color: var(--color-heading); font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 2px var(--color-bg-modal), 0 0 2px var(--color-bg-modal), 0 0 3px var(--color-bg-modal); }
+.pf-fr-poll, .pf-bs-num { top: 50%; transform: translate(-50%, -50%); line-height: 1; }
+/* BPI v SOR numbers within a rank of each other stack, smaller */
+.pf-bs-num.pf-bs-hi, .pf-bs-num.pf-bs-lo { font-size: 11px; }
+.pf-bs-num.pf-bs-hi { top: 30%; }
+.pf-bs-num.pf-bs-lo { top: 72%; }
+.pf-poll-key { margin-right: 5px; }
+.pf-lr-gap.vp-pos, .pf-lr-moves .vp-pos, .pf-gm-r.vp-pos { color: var(--color-win); }
+.pf-lr-gap.vp-neg, .pf-lr-moves .vp-neg, .pf-gm-r.vp-neg { color: var(--color-loss); }
+/* Field bands: same width, shade alone tells them apart (the Year page's .ys-x-b50 / .ys-x-b80 colours) */
+.pf-fr-band { top: 9px; height: 9px; border-radius: 5px; margin: 0 -4.5px; }   /* padded half a height each side, so a one-rank band still shows */
+.pf-fr-b50 { background: color-mix(in srgb, var(--color-ink) 42%, var(--color-bg-modal)); }
+.pf-fr-b80 { background: color-mix(in srgb, var(--color-ink) 14%, var(--color-bg-modal)); }
+.pf-fr-key { display: inline-block; width: 16px; height: 9px; border-radius: 5px; margin-right: 5px; vertical-align: -1px; }
+.pf-fr-tick { top: 6px; height: 15px; border-left: 2px solid var(--color-avg-label); }
+.pf-fr-dot { top: 8px; width: 11px; height: 11px; margin-left: -6px; border-radius: 50%; background: var(--color-heading); border: 2px solid var(--color-bg-modal); box-sizing: border-box; }
+/* BPI v SOR lens: BPI and SOR dots joined by a bar, poll tick, this ballot's dot (on top) */
+.pf-bs-span { top: 12px; height: 3px; border-radius: 2px; background: var(--color-pf-field); }
+.pf-bs-key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.pf-bs-me { background: var(--color-heading); }
+.pf-sw-poll { display: inline-block; width: 2px; height: 12px; margin-right: 5px; vertical-align: -2px; background: var(--color-avg-label); }
+.pf-lr-detail { display: flex; flex-direction: column; gap: 5px; padding: 8px 10px 10px 40px; border-bottom: 1px solid var(--color-pf-grid); font-size: var(--text-sm); }
+.pf-lr-moves, .pf-lr-facts, .pf-lr-games { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.pf-gm { white-space: nowrap; }
+.pf-gm-r { margin-right: 4px; }
 .pf-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--color-pf-band); border: 1px solid var(--color-pf-grid); }
 .pf-seg button { font: inherit; font-size: var(--text-sm); color: var(--color-avg-label); background: transparent; border: 0; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
 .pf-seg button[aria-pressed="true"] { background: var(--color-bg-modal); color: var(--color-heading); font-weight: 600; }
-.pf-bd { display: flex; flex-direction: column; }
-.pf-bd-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 26px; }
-.pf-bd-row[data-team]:nth-child(even) { background: var(--color-pf-band); border-radius: 4px; }
-.pf-bd-team { display: flex; align-items: center; gap: 7px; min-width: 0; padding-left: 4px; white-space: nowrap; }
-.pf-bd-team span { overflow: hidden; text-overflow: ellipsis; }
-.pf-bd-team .records-logo { width: 18px; height: 18px; object-fit: contain; flex: none; }
-.pf-bd-plot { min-width: 0; }
 
 .pf-table-wrap { overflow: auto; max-height: 420px; border-top: 1px solid var(--color-pf-grid); }
 .pf-table { border-collapse: collapse; width: max-content; min-width: 100%; table-layout: auto; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
@@ -2416,7 +2447,8 @@ body.dark {
 #season-stats-box:has(#season-stats-table.season-vp) { max-height: 79vh; }
 .vp-view { width: min(920px, 77vw); }
 /* A profile opened from the Voters page sits above the Year window */
-#voter-history-modal[data-chart-type="profile"] { z-index: 1002; }
+#voter-history-modal[data-chart-type="profile"],
+#voter-history-modal[data-chart-type="history"] { z-index: 1002; }
 .vp-name { text-decoration: none; text-align: left; }
 .vp-name:hover { text-decoration: underline; }
 .pf-view .vp-band-outer { fill: var(--color-pf-field); fill-opacity: 0.18; }
@@ -3642,6 +3674,7 @@ body.dark {
 const AP_FRAGMENT_YEARS = ["2022", "2023", "2024", "2025", "2026", "2027"];
 const FRAGMENT_YEARS = ["2016", "2017", "2018", "2019", "2020", "2021", "2022", "2024", "2025", "2026"];
 const TENURE_COUNTS = {"_Nava_CBB": 5, "ALStark69": 163, "aman7564": 5, "Antopher64": 3, "Arsid": 5, "ASpeciesBeing": 4, "AwkGiraffe1257": 5, "Axgwd1": 133, "bakonydraco": 170, "Balloutonu": 1, "bkervick": 57, "Blazeth": 205, "Boilers11": 113, "brendan0305": 78, "brvheart": 156, "Chasea24": 18, "Critical-Mango-341": 5, "danielshap2": 65, "DaRockyRock": 1, "darrylweenus": 175, "DCProf": 96, "DeepBlue_8": 38, "DEP61": 135, "drcollegehoops": 214, "drowse": 98, "Equivalent-Yard3824": 82, "ferrett3": 221, "Flat-Astronomer287": 21, "Former_Past_2353": 4, "frumpybuffalo": 102, "Gavigator": 72, "Greyson04": 139, "Hackasizlak": 155, "Hambone721": 227, "INeedMoreCreativity": 159, "IrishBall": 136, "ItsCommonGamer": 6, "JamesBouknightStan": 41, "Jaymoney00": 65, "Jaze1": 34, "JazzyJonah13": 14, "jjmaddila": 5, "JJuva13": 18, "Jomosensual": 81, "JuliePepperwood": 137, "Karltowns17": 1, "KingInDaNorf34": 21, "LagJetGameThe": 28, "Les-Champs": 14, "Logamer1012": 1, "lukedux": 10, "MainPeanut25": 72, "Maison-Marthgiela": 20, "Marvellent": 7, "maybeSkywalker": 13, "Middle_Gain1767": 1, "milianlou": 1, "minicoop69": 2, "Monkey832": 96, "Mr_Gagman": 4, "oddcharisma": 81, "OliviaPG1": 72, "Otakufan5": 1, "Pale-Pay8772": 26, "PancakesAndPunk": 5, "pete4999": 137, "Piglee_037": 22, "Pure-Shirt-5831": 22, "runamokduck": 4, "Senior_Chang": 200, "Sharpe318": 98, "ShogunAshoka": 129, "Slight-Crab2086": 1, "SpeedLegend": 150, "SufferingfOrLife": 15, "Sup3rStup": 7, "The0verlord-": 3, "theiwc0303": 22, "Travbowman": 86, "TSL5_CBB": 12, "Tygorz": 40, "uconnball17": 6, "ukfan515": 134, "UncleSam_HS": 90, "Unlucky_Let2495": 1, "Wazzup44": 126, "Zloggt": 94, "zzer0tonin": 24, "jloose128": 196, "BamStreak": 4, "Call_Mee_Santa": 27, "DeadmanPete": 4, "Emerxld07": 1, "jackmc04": 28, "Mills_Miles": 123, "Mirko__Czentovic": 3, "pikafreakinchu": 4, "pongislame": 96, "PSUMediaPA": 36, "SeanPFly": 11, "CentenarioAvalanche": 3, "Dolphinz811": 17, "Icy-Chart-6453": 11, "johnjones55": 134, "No_Toe_6703": 2, "SaguaroCactus19": 40, "Strangah": 3, "Jaguar4728": 94, "1Subject": 13, "34payton07": 1, "bocnj": 1, "Responsible-Ebb-503": 1, "80katrillion": 188, "ab163": 4, "arbysguy": 46, "badjazzmaverick": 5, "Barnhard": 74, "BeardyMcJew": 16, "Bleacherblues": 29, "boeheim": 3, "CantFindMyWallet": 20, "chadmb2003": 53, "cincyXU": 16, "ClaudeLemieux": 41, "Concision": 14, "crappysandwich": 17, "Ctkevb": 2, "DCorNothing": 3, "Digz4Gallia": 17, "ExtremelySexyMan": 13, "geoffreyh76": 43, "grahoben": 14, "Gregorian1": 45, "gregorykoch11": 31, "HannibalK": 4, "henryshort": 3, "honar": 32, "hotspencer": 19, "igloo_assassin": 135, "jayhawx19": 49, "jjparker084": 46, "jkclone": 81, "JonJaysBooty": 26, "jpj77": 82, "Justinhub2003": 70, "KalifAlhassan": 11, "kimjongunnumerouno": 9, "Korn28": 12, "marktheshark34": 7, "Meowing_Cows": 14, "mitchdwx": 62, "mountm": 103, "Mr_Otters": 109, "MrCoolHand": 10, "nostempore": 21, "OhioBornSoonerBred": 133, "Onegreatrace": 10, "peachios": 112, "Pmoney51": 115, "Protoman12": 13, "Quaddlebaum": 8, "redblue_22": 26, "rednip_mada": 9, "ReegsShannon": 24, "RMGH": 54, "rockchalk": 18, "Roper92391": 67, "ruwisc": 76, "scarycamel": 51, "seaotter2": 54, "skinz4life": 24, "SlightlyBiased": 55, "snlutnas": 4, "splenda806": 8, "strongscience62": 29, "tACorruption": 119, "terker": 24, "TheBen15": 15, "thecrispybacon": 134, "TheGimper": 21, "TheRealFrankLongo": 29, "thevorminatheria": 36, "ThuggsyBogues": 21, "Tiibou": 11, "tumblingtower": 5, "uvafan": 19, "VarnerBeast14": 31, "wichita_gator": 75, "WickedUMD": 4, "xBRxNecromancer": 8, "benjay67": 1, "boiling_friars": 3, "bwburke94": 2, "cavahoos": 7, "CKpsu5220": 1, "crossedsabres8": 2, "dcsportsfan1234": 6, "deltadore": 1, "eatapenny": 21, "ElysiumUS": 6, "esc1010": 1, "ESPbeN": 116, "fancygama": 1, "flynndarealest": 1, "fogell2013": 4, "Forever_Mirin_Brah": 5, "golframfan": 1, "hammerjkt": 36, "Home_sweet_dome": 1, "HoopsU": 4, "IrritatedQuail": 78, "JamesBCrazy": 45, "JDesq2015": 2, "jodatoufin": 2, "Jojo1691": 5, "jrlund2": 5, "jsmith4415": 2, "kmart2129": 1, "lieutenantcumbucket": 1, "marack99": 3, "MobyDickOfDopeness": 1, "MrBMac": 6, "NateOwns": 5, "pantherhawk17": 34, "PM_ME_YOUR_STERNUM": 103, "Refahcs": 2, "remfan477": 24, "s_carn6": 3, "sibewolf": 6, "SLR52": 7, "SSJRoshi": 1, "Tarheels96": 1, "tekmonkey": 4, "thesidestepkids": 2, "tjmullen94": 2, "treasCoastFish": 1, "Twosixtytwo": 22, "wajomc": 30, "WinstonWolf77": 27, "Yankeefan333": 6, "zalemam": 5, "LareTheBear": 15, "shaidar9haran": 47, "206-Ginge": 83, "3cardblindbot": 3, "A_Zone_Of_Danger_": 1, "alexthegreat217": 1, "alijimando": 7, "atthebuzzer21": 4, "BigSetzy": 6, "BugsSuck": 1, "captain_reddit_": 1, "CavalierPB": 6, "dconn501": 1, "FireBreathingPanda": 1, "GreatEnigma": 3, "greeninator": 1, "interesting1235799": 3, "OQAudi": 3, "PolyMatt98": 40, "sharknado3": 4, "Simba_Swish": 5, "stocktonisgoat": 204, "thequietpenguin": 8, "ukfan8293": 8, "XCCadet": 1, "xtroreddit": 1, "ahmed_iAm": 2, "BettingJays": 1, "Cwebfan23": 18, "Duhawk": 49, "grimes19": 1, "natethe247": 82, "OldManEllus": 91, "rbhindepmo": 53, "SubmitToTheFunk": 12, "therichone509": 1, "Ukmeteorunner": 1, "ethantm": 3, "falconlover79": 117, "grubberbeb": 50, "JamaalFuckinCharles": 3, "lewalani": 13, "Shaudius": 7, "StewieTheBlueDevil": 20, "WMMRT": 5, "Chuckmac88": 10, "dtread7": 6, "muskiechip": 5, "SKyJ007": 11, "sloppybuttmustard": 3, "XAV_mn": 1, "cav4life": 2, "cft4nh": 1, "GimmeTacos2": 3, "hagenation": 11, "kanshawk15": 1, "MBakhsh": 61, "Quattlebomber": 4, "Shinanigins1": 3, "BU_Milksteak": 1, "HoosierFanBoy": 4, "MartinBrodyMcFly": 10, "quintuscicero": 1, "RoidingOldMan": 1, "SecretComposer": 4, "thatkid1441": 2, "asap_cocky": 2, "b0flex": 10, "BearDownTacoShop": 1, "bwalter2595": 1, "HumbleMoses": 14, "jedibill": 1, "Rathartic": 2, "The_Tobaughn": 4, "YellowSkarmory": 79, "804ian": 1, "bluejaysfan21": 7, "bryceryals42": 63, "koehler05": 1, "ouguy2017": 66, "Wtayjay": 10, "AHxRazr": 1, "Arrow2dakneeftw": 1, "cscout": 1, "ed_merckx": 5, "elefish92": 14, "JR97111": 8, "maschwa": 1, "newportnik": 77, "shrimcentral": 1, "svvansea": 47, "Toastiify": 139, "BleedBlackGold": 7, "Cryptacity": 2, "cshaps": 1, "pepperoniroll": 2, "Robey2": 1, "shrimpfriedrice66": 3, "TheChr0nic2001": 1, "TheOtherLeftCoast": 1, "cnterps": 6, "goregousdreamer": 1, "JetRush": 3, "PieDisliker": 4, "tehtsar": 1, "ToneLoak95": 2, "dalematt88": 1, "Jlevy34": 10, "Lukeisabeast": 1, "soonerfreak": 1, "SquintySquidX": 1, "apricotcoast": 12, "DaneCooper": 1, "jeezum_crow": 1, "jrrullo06": 28, "Shalmanesser": 2, "allezrafa": 1, "BumpyBob0007": 172, "chechockey": 3, "Dano21": 1, "DeNovoReview": 5, "Schnectadyslim": 2, "TrueBlue41": 1, "Villanova15": 3, "drunkenAmoeba": 1, "elschultheis": 1, "simmar13": 65, "ztrobin5": 17, "blckjack": 1, "R99": 1, "SexualEarwax": 19, "SpartyOn75": 1, "1hive": 17, "8thave": 43, "_TD3": 16, "Akiraptor": 38, "amopeyzoolion": 13, "asaprocket": 27, "bluedsrule": 17, "Bradcav1": 33, "cinciforthewin": 87, "dluby": 18, "Fifth_Down": 52, "Food_Fight_Please": 12, "InHoc12": 3, "jckund": 81, "JerryTheManager": 6, "kdcoltred": 7, "kmckeon2": 17, "KUmitch": 9, "KUSmurf": 2, "Lex_Ludorum": 114, "loomerr": 5, "MoneyManeVick": 65, "njhokie5": 32, "PillPushr": 14, "Random__User": 35, "recklessfive": 17, "Shiftz": 4, "southsidesenator": 15, "swarlyisback": 14, "yankees32123": 1, "-kale-": 1, "3isfordale": 80, "Abombinator": 1, "anethor": 1, "bencoleLAD": 1, "BleedBlue__": 2, "BRNXB0MBERS": 60, "cardsfan98": 3, "Careerbeef": 3, "conair513": 1, "CountryTimeLemonlade": 1, "cwrogers0530": 1, "drknight": 1, "dwyyyyyyanewade": 1, "emmer15": 1, "hfj8120": 73, "ihawkMLG": 65, "jack3moto": 1, "JS3Baylor": 1, "JustinJacksonsRunner": 1, "jwjwjwjwjw": 1, "kdiuro13": 5, "KingofJewz": 1, "Losh923": 1, "manofruber": 1, "marcushorton": 1, "mewfert": 1, "MichaelsMotorcycle": 1, "MikeTheMagnific": 11, "mountaineer2016": 6, "MrGoodieMob": 1, "naughtthatdrunk": 1, "noseris": 2, "OhioUPilot12": 5, "OptimalAudio": 1, "reddevilhusky": 1, "rsaale": 1, "slipinr": 1, "smaroo": 1, "sportsfan0620": 3, "thelongderek": 69, "thrashboy": 1, "tsluder19": 1, "Whoseawhat": 2, "willsg": 1, "WMcKSquared": 1, "yungloudancolin": 5, "Boontz13": 13, "gogglesup859": 57, "MrTheSpork": 12, "NanananaFAPMAN": 13, "retnuh101": 32, "SpookyCaster": 2, "themidnightmamba": 110, "topher9595": 11, "BabyPandaBear2": 1, "Banks44": 3, "bearcatsnation": 3, "Brett420": 2, "brettslo12": 2, "cappow26": 26, "chem031": 15, "mpejkrm": 2, "sasmith2015": 47, "_drjack_": 4, "DinoJockeyTebow": 2, "MRolly24": 33, "ncaafan2": 41, "pasis": 2, "peterm0198": 2, "removepoutine": 4, "SJ_Diesel": 2, "SodaPawp": 7, "SuperScott97": 1, "1RedHouND1": 9, "AlternateShapes": 1, "Hank_Scorpio74": 7, "hazyel": 35, "Phphphonograph": 4, "trouble982": 3, "vikinick": 9, "Wzvd": 1, "MixonWitDaWrongCrowd": 1, "Jaydubzsc2": 4, "thecoffeecake1": 43, "titty_boi_420": 11, "BobbyL1ght": 2, "DerpCoop": 1, "metjetnet": 31, "Ronzoni_": 1, "WahooNerd": 1, "qngff": 13, "r3cebarnett": 1, "TheRammer": 21, "wbw03": 12, "AStrangerWCandy": 2, "markboidman": 1, "beermit": 1, "billsnewera": 19, "Intelligente": 2, "Lexical_Analysis": 5, "shutentsatsu": 8, "UnholyNarwhal": 1, "Ghee___Buttersnaps": 2, "Joey_Rogers": 2, "SportAnalyst": 1, "420memelordharambe69": 2, "abovemars": 9, "bobthepotato11": 1, "CJ29DJ": 26, "CrimsonHawk21": 1, "Himmerius": 7, "Jonathan_AP": 1, "mmccarthy14": 2, "_zachhall": 6, "Gobearcats99": 4, "marcus_trout": 3, "politicalmetrics": 4, "sully_felton": 20, "the_doormatt23": 6, "CrusherTusher": 3, "wisconsinrules8": 2, "buttermc14": 5, "jtd2013": 1, "kanyebear": 2, "MadokaAndBulletClub": 3, "NevermindJamba": 3, "o_Stereotype_o": 2, "ty5486": 3, "AngeredSnowmen": 1, "Blakedude21": 19, "brayley": 39, "cjmich11": 1, "CopperWalrus": 45, "CordialCalamity": 1, "cycguy": 1, "deetmonster": 1, "dodo1672": 25, "febrezzeman": 1, "hailoran": 1, "italiansguybl": 9, "ItsMrBlackout": 1, "jacobguo95": 1, "Jakesnake42": 1, "JaykeJacobs": 1, "Mknot_uh_rbt": 2, "mrb11n": 1, "MrIceCreamCow": 1, "PM_YOUR_BOOBIES_": 1, "RedMamba13": 1, "squeakysprings": 1, "tmlarsen96": 1, "_Jetto_": 57, "boregon": 19, "Imperialism32": 28, "pricelescracker": 5, "tiqmiq": 11, "0Bry": 1, "aboyd14": 1, "arbadak": 1, "ArmaniWindbreaker": 2, "austinwer": 1, "BassettHound": 1, "BenDubie7": 3, "bicknob": 1, "Big_Morf": 1, "bjennings210": 16, "bluemanredstate": 2, "BlueTeamRuless": 1, "boiler2000": 1, "boltfromtheblue98": 2, "bombers92": 1, "Boredomis_real": 2, "BracewellBeast": 1, "BrewDowden": 1, "brosk34": 2, "Cameter44": 1, "cartkp": 42, "CdotLykins4": 1, "ChannelSERFER": 1, "cheeks_mcgoo": 46, "clipstep": 1, "collegescaresme": 14, "DabbyGilmore": 1, "dallas1289": 1, "dchalk": 1, "dereleek07": 2, "devinup": 39, "DJSquiggle": 2, "Dont_Jimmy_Me": 2, "DontPanak": 1, "dstone108": 1, "elusabcmpters": 1, "FadedCrown95": 67, "freeMCW": 1, "gelmaster189": 1, "GimmeDixon": 3, "gm4n22": 1, "go_uw": 89, "gotta_be_kidding": 1, "GreenGuy27": 1, "havingfun89": 1, "hillsonn": 1, "HuskerDeuce402": 1, "ilo4645": 1, "imanidiot2012": 2, "jakedasnake1": 1, "JankFromStateFarm": 1, "jdiene01": 18, "Joeskithejoe": 1, "Jpcjr17": 4, "JunkyardMccants": 1, "kfdbjjgdxb": 2, "KJones77": 15, "kpowtp": 1, "kychleap": 3, "LackOfAnotherName": 3, "Laxrools2": 1, "lipperypickels": 4, "LostCanadianGoose": 4, "lukasmotley3": 1, "Manelk": 1, "Maxreds19": 58, "meek_cubs": 1, "MIZ_CFC": 1, "nleloia42": 13, "nojeanshere": 14, "NQwerty1234": 2, "Patb1489": 1, "pengle8807": 2, "PessimistMinnyFan": 1, "Puregamergames": 1, "Ralphie_V": 5, "RegulatorRWF": 1, "Rhancock19": 1, "rutterb0": 1, "sacred421": 1, "shartney": 10, "ShockerSeahawkRoyal": 1, "ShutemdownD": 1, "slideintoyoDL": 1, "Slimg7": 20, "Snasty728": 11, "soccernamlak": 38, "sportsfan-25": 2, "Sprizzo11": 2, "sskor": 1, "stxrunner": 13, "t_V0": 1, "the-great-masticator": 1, "Theevun": 1, "tylong93": 1, "UK1721": 1, "Ultimatephenom": 3, "unique_name_02": 1, "vcuramsrva": 1, "Vignogna1": 1, "wolverheel": 1, "your_username_here_": 2, "bpletch05": 4, "BrandonRK": 2, "Clipdodgecharge": 6, "DrHokie13": 12, "felix39": 2, "golferhoops": 16, "jfb_20": 4, "KC_Kat": 2, "Kingkoch32": 6, "PoopyJoe420": 1, "samylam": 1, "AsheliaDalmasca": 17, "LucasErb": 4, "masterofawesomeness2": 2, "NorthStRussia": 2, "Sproded": 1, "Vrtrahan": 5, "CentreDem": 35, "crazychica5": 5, "gp_13": 3, "Jacoangel123": 28, "MikeyDoug98": 7, "nabraun03": 1, "rickym24": 34, "wcb34": 10, "zjl539": 56, "cavfan22": 2, "jwk1988": 7, "PiazzaDelivery": 4, "pogopony": 17, "Adaomi00": 1, "BigThomsd": 64, "CLCUBING": 2, "dc912": 1, "furrytoe819": 6, "HickeysBay": 13, "I_CAN_SMELL_U": 7, "jerlambert": 21, "Just-Vince": 1, "MsxArty": 3, "Reisende3": 3, "RetMaestro": 77, "seahawkspwn": 1, "smashhog": 14, "TheFoxAtNight": 1, "uncleSamuelg": 3, "bmehrmann": 1, "bobsaget824": 5, "12panther": 152, "Eska": 89, "GreatGeeko": 1, "iBlaire": 10, "knicolex": 3, "nnnnnvvvvv": 1, "NonstandardFactor": 1, "Sir_Richard_Rose": 1, "colby983": 1, "rscp1123": 9, "TheBaconDrinker": 8, "audiodiscovideo": 1, "eklosier": 4, "jmciesla": 10, "coreynj2461": 1, "crazygringo12": 3, "albusdumblederp": 8, "GHooLion": 9, "ismyusernameallowed": 1, "MatthewSulls": 20, "Rainmaker203": 6, "SamArc6": 2, "Theicecreamman3": 2, "zmp1924": 1, "EvanGelos99": 2, "geo2197": 2, "racernate30": 4, "sawyrs11": 1, "ttturk": 32, "EndangeredKoala": 4, "Kyounggun": 11, "RealGreen4": 4, "Sip_py": 2, "DrewSaylor": 2, "JakobJanoski": 1, "jmartn23": 6, "elmos-wurld": 3, "Merpninja": 23, "clemay14": 20, "Ifeelstronglyabout": 6, "NateDawg498": 3, "Bazralian": 59, "dominicex": 21, "jmandel9": 1, "BarackaYoMama": 3, "MetaKoopa99": 56, "The_Jesus_Beast": 1, "10011002": 39, "AlexAiley": 1, "Alprazolam_1": 3, "BoilerCrum": 1, "co_dehart": 38, "doctershaw": 75, "Elitefourbrad": 27, "Killerbob424": 5, "kjking70": 22, "mattc1714": 1, "Mr-Mutant": 30, "nontoaster": 7, "okamonk": 1, "SleveMcDichael4": 66, "themdh": 53, "Webs_7": 8, "ZB4CY": 1, "221bb": 1, "Austin_LSU_Fan22": 1, "Babirusas": 2, "benfreeman114": 1, "BJD1379": 12, "bobsbballblog": 1, "Btamres": 2, "Captain_T": 3, "Cubator": 22, "dajoeysims": 1, "Dtlgolf1": 1, "Eluvio_Vale": 3, "Flair-Up": 1, "Flattishsassy": 1, "ForeverPhilosophical": 1, "fucktard_": 3, "giodude2626": 1, "Gvanders": 2, "GWB_Sparta": 1, "imajadedpanda": 4, "JayhawkBball": 5, "JonathonWarriner": 1, "jski19233645": 10, "KalonKral": 19, "markstouffer": 1, "Matti_ice_21": 1, "maxipad4": 3, "maxis99swat": 4, "mccoyconundrum": 1, "MEmerson14": 16, "michahs": 3, "mija78504": 1, "MonteGoesWeGo": 3, "Offtheheazy": 2, "patohara1": 1, "paxxyagent": 1, "rccola4422": 4, "RobertELeeLoL": 1, "scoobydoobymutley": 1, "SethShubert": 1, "soccerpro5674": 1, "softkitty84": 1, "SpadeRyker": 20, "stepback34": 1, "The_Real_Jar": 1, "The_Wikipedia_Vandal": 15, "tmoneylegend": 1, "TotallynotfromDallas": 3, "Train350": 1, "unc_at_duke": 1, "yungkennie": 1, "zachhampu32": 1, "zachpaul15": 1, "zwickmanchia": 1, "Pesgato": 5, "CFC_MacK22": 4, "franky2580": 2, "hickeysbat": 3, "needaboat4": 23, "RiseAndFire69": 152, "The_Trombone_Winner": 3, "TimelyTint": 4, "Vhyris19": 2, "BluOmega": 69, "btd2310": 2, "FC_Cincy12": 4, "AetherAnaconda": 1, "BT121904": 2, "cubiqxe": 17, "giddy_up_up": 49, "leprachaun77": 2, "moopl": 9, "OsgSandmanZC": 18, "pkw0101": 6, "RockyNite": 1, "TPM_23": 33, "alexc4761": 1, "brodysully": 7, "chappersflappers": 2, "eise87": 4, "fallenangels_angels": 24, "iDevourer": 56, "slippers03": 1, "sluggerrr24": 31, "7_marko": 8, "kittysbybob": 1, "ssb_hopeless": 7, "stevenpham01": 1, "TallLatvianLad": 73, "The_DoubleHelix": 5, "Boombox4153": 1, "Esteban95": 38, "OwenProGolfer": 34, "phoenixphan87": 69, "PuckFurdue": 10, "VerySeriousBanana": 1, "22Graeme": 7, "anonymous_puffin": 2, "koestekn": 1, "MilkyWayNights": 5, "MoistWillingness": 1, "moneyhandzzz": 1, "rbga": 4, "Trucker1911": 47, "Victory_Screeeeeech": 11, "54321Newcomb": 65, "BlackSquirrelMed": 2, "darkwulf32": 2, "Disciple_of_Oedon": 1, "JayP0003": 1, "jbor_9": 4, "len_bias7": 2, "MiddleWord": 2, "shnikeys22": 12, "WalkingCalculator": 2, "CanadianShadow": 49, "DifferentCattle": 9, "JCPoly": 2, "jgaarnell": 4, "keatlib29": 24, "Nick_GoVols": 1, "QMaroonQ": 9, "StudiousBroccoli": 2, "ThePUNisher96": 1, "xJPF11x": 2, "Jagacin": 1, "JCS-13": 2, "MrAtlantic": 6, "OGTraveler": 1, "oncearunner": 48, "Rcy4122": 1, "byzantiums": 16, "chadercheese": 16, "phawkins30": 6, "plainvintage": 5, "trust_the_process__": 1, "UrgyUrgenson": 3, "BrokenBat4": 57, "DrMantis_Tobbagan": 33, "Greenbayfan93": 35, "primepierce34": 2, "samstrong35": 2, "Strikesuit": 24, "ZachBearcats": 2, "archi_hoo": 19, "HeelsFan27": 1, "MatteoBaresi": 1, "pmwhitehead": 1, "TheRealHenryG": 66, "theZcuber": 52, "tlahwm": 1, "Blazer2223": 54, "Hungry_Huskies": 24, "ionlypwn": 3, "PMro1210": 1, "Rew615": 3, "TerribleTryhard": 2, "tkrie": 3, "BurkePhotography": 1, "EagleswonSuperBowl52": 1, "Kaledasm13": 10, "matt714matt": 3, "ShamWow517": 1, "Townkrier": 42, "WrongDonkeyKongBong": 4, "2integral": 1, "97soryva": 1, "greenoranges": 4, "GuyOnTheMike": 1, "laflame301": 3, "nkingsley8": 3, "straightperson11": 6, "Username_taken99": 6, "intronexondna": 3, "JesusDaBeast": 1, "kbuva19": 1, "owencrook": 1, "Snarlycarl": 3, "Tortsl93l": 4, "XtraDucks4": 1, "alexpieguy": 55, "brobroma": 14, "BurritoHombre": 5, "daswassup13": 28, "GradedA": 11, "igniteshield": 43, "martingale18": 45, "MattyIceM": 23, "PNWSwag": 13, "rileydavis3": 38, "SorrowPlots": 1, "taukapp": 35, "Weathergeekal": 113, "zacheiny": 6, "zpjohnson3": 6, "11trobo": 5, "AdrianMojnarowski": 1, "alloythepunny": 4, "AllTarHeelDan": 18, "azgx29": 6, "bark98": 1, "BE______________": 1, "benf1999": 1, "BenJ06257": 1, "BottasGOAT": 1, "BrocavindCoD": 1, "Brotato_Man": 1, "CG2028": 1, "ChadKroger": 2, "Chance_The_Clapper": 1, "CHSLAX15": 13, "ConstantMadness": 1, "coogs35": 1, "cvcv12": 1, "DeificWhiteBoy": 1, "Devbucks": 7, "DoubleChalupaBox": 1, "dukeeaglesfan": 1, "EUFanhardstuckinNA": 2, "FlyingPheonix": 1, "geauxblue43": 1, "gmills87": 3, "gregorz17": 1, "Guhraffe": 2, "hainesj2": 1, "Hampton64": 1, "HorseRacingGuy": 10, "human_being44": 4, "iadozer": 1, "icameinyourmom": 1, "IDukie10": 1, "ItsAesthus": 56, "jbadlato": 1, "jchurch8073": 1, "jhall901": 1, "JonnyStatic": 1, "Keeg9351": 1, "Letsgomountaineers5": 5, "LowcountryTarHeels": 3, "macole29": 1, "MightyChunks": 1, "mlfsport88": 1, "nburt13": 1, "OneAdhesiveness": 1, "overeastover": 1, "OxycontinRain": 1, "Phillyfan3": 56, "Pieisgood186": 1, "PotassiumPills": 3, "Prlmitive": 1, "QuantumDonger": 1, "Quidster4040": 4, "RareRotten": 1, "Rattus375": 6, "Rector1219": 8, "RheagarTargaryen": 1, "Smitty1029": 1, "Sweeny75": 2, "T_R--7": 6, "terroristically": 1, "TigerSpartan04": 1, "tjones1000": 2, "YMCMBlamp": 2, "gwhuskyfan": 11, "corndogshuffle": 104, "giantraisin": 6, "Qioxa": 3, "tgriffith1992": 1, "Ununhexium1999": 4, "AYUtheEpic": 2, "confusedwalrus4": 31, "FinnBiscuit181": 4, "ld012": 2, "Leukeme": 7, "PgFalcons": 2, "Smurffor3": 27, "unitedRuminations": 1, "Yoshi123YT": 48, "zr8915": 8, "AcceptableExample2": 2, "boobalah10": 1, "Grady_Yeet": 4, "jarnold6997": 3, "jkulpa27": 2, "odetostillsleeping": 24, "ryanpickle": 53, "VillanovaMildcats": 10, "BanditC4Why": 1, "depaulbluedemon": 1, "guyman3": 1, "jgro97": 15, "kuhawk5": 1, "matthewz17": 13, "notarealwoodcarver": 1, "Plat3kSZN": 1, "SpailsJr": 3, "unkemptrage": 74, "WorldyTrip54": 1, "DasDerp": 18, "EricTalksSports": 2, "hardadar": 4, "nolemanwsu": 1, "TheOblitratr": 9, "Tinynapkins": 1, "wr888": 1, "cbojdak": 10, "nerfmybum": 2, "OrangePlasma": 31, "phpMyPython": 1, "Matchbeak": 2, "sam_roop": 3, "tmuma": 2, "adamjthomas11": 1, "Ap_Sona_Bot": 1, "aztecdude": 7, "Fireyisthebest101": 5, "jroe0704": 1, "ni3t": 9, "okayalrightthen": 1, "zawmc33": 1, "askpat13": 1, "ev_moran": 4, "horse-cock-lock": 9, "King_Dong12": 4, "smolboi69420-57": 4, "UrAverageHuman": 10, "DDog20": 1, "ninjatom21": 1, "sneky_snek_": 1, "KPV922": 2, "Lem2798": 3, "Pengu-in-the-hood": 5, "therealtand": 77, "Argiii": 4, "Cyberchao_X": 6, "patodro": 3, "sixseven89": 4, "dyldandr338": 2, "eandy14": 5, "nicodf3": 2, "swagzaphone": 2, "177676ers": 1, "DConrad0": 1, "MilesMisfit": 4, "mjostudios": 4, "reddit7457": 2, "texas2089": 1, "Eldubano": 5, "quan1754": 2, "shark522": 2, "ThunderKent69": 1, "eug11": 2, "liamliam1234liam": 2, "31caleb": 1, "moyboi2112": 1, "Steed_Davidson": 1, "nattydread6": 1, "verdenvidia": 59, "BigBoutros": 37, "GoldPantsTerrelle": 15, "hamalex2000": 16, "Item-Upstairs": 10, "jackcutch1": 5, "JH_181301": 92, "Jippylong12": 18, "Kiing_Kyle": 14, "KimJongBen": 36, "RevolutionarySort6": 87, "T8mascari": 4, "tbirdie_21": 12, "tclark8995": 3, "A_Delicious_Soda": 2, "alexkwin9": 1, "bsuracer": 2, "BuckybadgerW": 1, "Da-Pheeds": 1, "Drake0Malfoy": 1, "dwrakes": 1, "foggycactus7": 21, "iamalord": 6, "Isolatedbamafan": 1, "jackschaedi": 1, "JFA1996": 1, "jga620": 1, "Jpmiller7243": 4, "jules99b": 6, "koke012": 1, "landonrenard": 1, "LiterateWildcat": 1, "mistermachiano": 37, "MrSteely": 1, "Pugz4Life16": 1, "Quann345838": 4, "Rude-Employer9453": 1, "shrimppuertoricojr": 27, "snarfchomp": 2, "SnooCupcakes2460": 83, "The_Fighting_Wildcat": 9, "Unknown_Enigma10": 1, "WilliamStableCube": 4, "mpleafan": 5, "roaddogg": 2, "WhiteChocolate12": 29, "Beneficial-Board3508": 1, "dgi02": 1, "Eric18utah": 1, "evanky01": 5, "Fucktrump74839": 7, "hipsterhipst": 18, "JasterMereel11": 1, "kpp1252": 3, "LocksmithPrudent3357": 1, "LynkinPark": 19, "Mgtnquasar": 17, "Moorehunter89": 1, "MyAnswerIsMaybe": 53, "One_Run": 33, "StrangeCandle5534": 6, "ARentPayingSpider": 3, "Calm_Geologist_2330": 1, "ChantiHawk": 1, "Legitimate_Carry47": 3, "mynamejeeeeeff": 8, "nfeidt3": 14, "QWERTYUIOPquinn": 3, "raulmccartney": 1, "sinister4545": 1, "websterracing": 1, "WhiteGiraffe2020": 8, "DominiqueTrillkins": 1, "globalhighlander": 2, "I_hate_fritz_bot": 18, "jacobvarner": 8, "klondike838": 2, "ns1396": 2, "Select_Protection818": 2, "SwissArmyScythe": 17, "AwesomeCat14": 22, "Burn_2001": 2, "cyberchaox": 10, "dterp13": 73, "Flatt12": 2, "sam00121": 12, "Ultiplayers": 1, "Aidang317": 9, "ApprehensiveShop5": 1, "Boise_Wright": 29, "Reg-Dunlop": 3, "Somali-Pirate-Lvl100": 1, "Staind075": 1, "sweekley34": 8, "wtf-is_juice": 1, "cooperg25": 1, "ethanbcook22": 5, "Gallaxee": 1, "JJPower2": 6, "Old_Win5361": 6, "RVP_DFS": 6, "taliarus": 1, "AshamedMusician5482": 17, "GoLionsJD107": 2, "lilpoststamp": 1, "MiniShaug": 2, "RandomGuy643": 3, "ErectEeyore": 1, "iSpazem": 1, "Jaemason19": 8, "Minnesnowtaaa": 1, "PapaNacho7": 3, "SharpHD7": 3, "SportsMadness": 9, "0pticle": 6, "Apes2520": 1, "CheapTrickIsOkay": 14, "ds1224": 10, "No_Bet4646": 5, "KDog13k": 2, "d_on_": 2, "Ryannevadafan1": 17, "KTurnUp": 4, "starace39": 2, "FieldKey5359": 4, "froman21": 1, "ZucchiniKnown1160": 1, "apk0605": 1, "arjunpatelmail": 1, "DusdyDurdle19": 4, "evilmangoes": 2, "Gods_Ego": 3, "vindictivejazz": 1, "The_Duck27": 1, "amad97": 15, "Ayo_Me_Cockburns": 12, "BeanMachine5555": 20, "BigPlayJ1220": 7, "BoolaBoolaBoi": 18, "Brained07": 16, "chet_w": 5, "emunchkinman": 47, "feeling-orange": 5, "Felix_Tholomyes": 5, "gettinreadyATW": 5, "GingerGod69": 2, "HenraldFunk": 16, "hilltopper06": 18, "ImAndytimbo": 2, "itsbrytonyo": 5, "JordanHerald5": 7, "King_Bumi_Of_Omashu": 5, "Lobro986": 15, "lukedmpeak": 43, "m_swansonn": 1, "mangcity": 20, "maxwell6233": 75, "natedog1097": 20, "occasional_user": 14, "OsmosisFillmore_": 15, "RobHD4": 14, "RocketsGuy": 3, "sleepymike01101101": 13, "SportsDude012": 5, "TheTiranian": 14, "tropic_gnome_hunter": 11, "0aguywithglasses0": 1, "asketch_": 1, "avgjoe10": 1, "bigbird727": 1, "Breakfast_Virtual": 1, "CardinalGlickWOW": 41, "Cdsnz23": 1, "Coollidinthefridge": 1, "CoomeyLoomey": 3, "Gammapotatoe": 1, "HamiltonSamuel": 3, "iLikeApples116": 1, "IllAd4178": 1, "juul_daydream": 1, "kujo77777": 2, "M3L0NM4N": 1, "MasterOogway-2003": 1, "Natural_Eye_2309": 1, "PoloNewt": 1, "Purdue4lyfe": 4, "shaleum": 1, "tdsn-sports": 1, "Trappist1": 18, "Wangchief": 1, "windypalmtree": 1, "yaboicasey32": 2, "zachw900": 4, "arkm114": 1, "brainj5471": 56, "E_Shaped_Pie": 7, "Hubertisthegoat": 5, "iam_alittlestitious": 17, "Sal514": 13, "ehunta11": 1, "geauxsaints777": 3, "HopscotchChampion69": 4, "Rhcbearsfan": 1, "SavageSquirl": 1, "the_windsurfer": 18, "BoJack_Horseman1338": 1, "Excellent-Wishbone68": 2, "GrootLovesFunions": 6, "boiler1101": 2, "Champion-raven": 5, "finalfourcuse": 54, "idkmannnnnnnnnm": 1, "NickFromNewGirl": 1, "SilentZzShane": 1, "slider12-6": 15, "AL3XD": 1, "Berks2381": 1, "BigBaller331": 12, "RagingLasagna": 69, "Available-Reserve329": 1, "Dellerly": 2, "brady11": 3, "Darnoc27": 1, "JKramer421": 3, "GreenAndYellow12": 4, "SnooPeppers1563": 1, "TommyTwoTaps": 49, "Weary_Spot9880": 1, "Hoosier2016": 1, "mill1634": 64, "Newman1938": 4, "RootBeerBloat": 4, "cdbjj22": 6, "ericfisher4": 3, "marquardt_": 3, "TheFluffyClouds": 2, "BrodieCollins": 2, "tattedmonster999": 2, "Critical-Savings-830": 1, "trickleupgangsta": 6, "TSC_12": 6, "According-Pay-3371": 3, "Broncofan101": 1, "Clarinetist22": 59, "GreedyRhombus": 1, "Lobro9": 45, "Mangotheory97": 2, "quadruplehaitch": 2, "z_banks24": 2, "averyvick": 5, "Ghost_TTV_1": 2, "SteelHeelNittanyLion": 2, "Stepkeyt": 63, "ink625": 1, "MetsJetsKnicksFan": 1, "Spider_The_Cat": 1, "TheThunder165": 2, "North_Use5348": 2, "zacvoynow": 1, "LoadedTots18": 1, "goodwriterer": 1, "_C1ty": 18, "Col_Pol": 18, "Di9ForLife": 37, "JazzYotesRSL": 17, "Life-Veterinarian699": 16, "LordRotharoth": 9, "Nacos2001": 74, "RutabagaReady3370": 34, "Soterios": 32, "TheKarateFan": 20, "willweaverrva": 28, "yung_communism": 20, "yzerman8": 19, "Icy_Machinery736": 1, "Mission_Big_2145": 1, "OrangeSean": 7, "Thickrichchicken": 18, "Baz4700": 16, "dukenukeeee": 19, "Huge_Public_1437": 11, "maddydotcom": 56, "NewRCTID22": 14, "One_Expert_1111": 9, "pacman-2022": 28, "dstick2323": 12, "ggbinc": 17, "Gamer0o0o": 1, "KwameBaguette": 4, "SantiBigBaller": 1, "bentj101": 13, "Josh_5890": 6, "lilguccipurpledrank": 14, "Yoshi111599": 15, "Gangsta_Shark037": 4, "pupupp42069": 7, "KDogCaden55": 7, "OneandonlyTiran": 10, "57namkrod": 1, "phnnydntm": 1, "NJP-CogitoEonPardon": 1, "Thebballchemist16": 10, "donut066": 7, "KampferV": 3, "manbeqrpig": 3, "okoios": 1, "Bengjumping": 6, "BensenJensen": 6, "MisterPotato11": 3, "koltonm23": 8, "ballerwill23": 2, "Pratt-and-Whitney": 3, "thrownaway12211": 3, "bh6891": 1, "RCKaos7": 1, "Worldly-Repair-7698": 1, "cdc030402": 4, "THE_HUMAN_TREE": 4, "Able_Enthusiasm7739": 1, "ione107": 4, "zags-not-zogs": 19, "Mundane-Platform7735": 10, "riddledwithdoubt": 5, "the_sword_of_brunch": 5, "noahbird25": 1, "Swovine": 1, "zerafan19": 2, "kesodop": 4, "Ok_Professional_5998": 2, "Ori311": 4, "yellowstones_fav": 1, "Affectionate-Cup9340": 3, "nike-addias-99": 2, "phatLhoops": 3, "TheScarletSeahawk": 3, "casconed": 1, "ResidentRunner1": 1, "TheSandMan713": 1, "broadwaystarVGC": 3, "LaconianSalvage": 1, "melikefiddle": 1, "ababababab_okay": 1, "Ac91722": 1, "Aidanj927": 1, "ApprehensivePace2661": 1, "balconesescarpment": 1, "BSUFan07": 1, "Busy_Fig2574": 1, "coilmeup": 1, "edgyusernameguy": 1, "ftskeebo": 1, "HydeHawk": 1, "Ill_Ad_4429": 1, "KatzDeli": 1, "littlvinny": 1, "Low_Bad_9936": 1, "Miserable-Chart-9479": 1, "Mon5teRico": 1, "notnonoseven": 1, "Routine-Remove8750": 1, "Sportzfanatic_001": 1, "Trujiogriz": 1, "WetDreaminOfParadise": 1, "Wings4514": 1, "DealerNo4908": 14, "Gabe_i_guess": 16, "NickDrummer": 20, "Pro-1st-Amendment": 19, "Yellow_Evan": 19, "dubscurry30": 17, "Impossible-Still-349": 4, "Mission_Pay_3373": 3, "Mother_Boss_4140": 2, "scumbag46": 13, "Character_Moment9959": 3, "IndigoExpress13": 1, "squibKickFanatic": 2, "39_Ringo": 2, "DarensHyper": 1, "Shpion007": 1, "bbbredy": 39, "Da_Bears17": 4, "generally-mediocre": 8, "WWG_Fire": 7, "zvexler": 6, "DaK1ngA1den": 1, "ObiLaurie311": 11, "rainymarimba": 2, "younggun92": 3, "Anduril1776": 12, "jdb5173": 6, "Mr-Cantaloupe": 2, "WillingRestaurant483": 12, "ohayden02": 2, "zombielovertrio": 2, "Automatic_Clerk_1106": 1, "AsFTW": 1, "OkRole82": 1, "TommyWiseau22": 2, "Nanananora": 1, "thonmaker4mvp": 4, "NeoDucky": 1, "HealthyPapaya8206": 2, "Sauronthegreat0610": 1, "Background-Coast8430": 1, "Feisty-Piano-7086": 3, "3236-on-MC": 1, "cardracer270": 1, "chief_sitass": 1, "flightsim9fan": 1, "Old_Policy89": 1, "Versigot": 1, "VisibleConcern": 1, "Zagineer": 1, "daredassdude": 1};
+const TENURE_BY_YEAR = {"12panther":{"2025":19,"2026":18},"1Subject":{"2026":12,"2027":1},"3236-on-MC":{"2026":1},"34payton07":{"2027":1},"39_Ringo":{"2026":2},"57namkrod":{"2025":1},"80katrillion":{"2025":20,"2026":3},"ALStark69":{"2025":19,"2026":18,"2027":5},"ASpeciesBeing":{"2027":4},"Able_Enthusiasm7739":{"2025":1},"Ac91722":{"2025":1},"Affectionate-Cup9340":{"2025":3},"Aidanj927":{"2025":1},"Anduril1776":{"2026":12},"Antopher64":{"2027":3},"ApprehensivePace2661":{"2025":1},"Arsid":{"2027":2},"AsFTW":{"2026":1},"Automatic_Clerk_1106":{"2026":1},"AwkGiraffe1257":{"2027":5},"Axgwd1":{"2025":15,"2026":12,"2027":4},"BRNXB0MBERS":{"2025":2},"BSUFan07":{"2025":1},"Background-Coast8430":{"2026":1},"Balloutonu":{"2027":1},"BamStreak":{"2027":4},"Baz4700":{"2025":16},"Bengjumping":{"2025":6},"BensenJensen":{"2025":6},"Blazeth":{"2025":19,"2026":19,"2027":5},"Boilers11":{"2025":20,"2026":19,"2027":5},"BumpyBob0007":{"2025":18},"Busy_Fig2574":{"2025":1},"Call_Mee_Santa":{"2025":16,"2026":9,"2027":2},"CardinalGlickWOW":{"2025":4},"CentenarioAvalanche":{"2026":2,"2027":1},"Character_Moment9959":{"2026":3},"Chasea24":{"2026":13,"2027":5},"Clarinetist22":{"2025":11,"2026":8},"Col_Pol":{"2025":18},"Critical-Mango-341":{"2027":5},"DCProf":{"2025":20,"2026":20,"2027":5},"DEP61":{"2026":16,"2027":5},"DaK1ngA1den":{"2026":1},"DaRockyRock":{"2027":1},"Da_Bears17":{"2026":4},"DarensHyper":{"2026":1},"DeadmanPete":{"2027":4},"DealerNo4908":{"2026":14},"DeepBlue_8":{"2025":13,"2026":20,"2027":5},"Di9ForLife":{"2025":20,"2026":17},"Dolphinz811":{"2026":15,"2027":2},"Emerxld07":{"2027":1},"Equivalent-Yard3824":{"2025":19,"2026":11,"2027":5},"FadedCrown95":{"2025":6},"Feisty-Piano-7086":{"2026":3},"Flat-Astronomer287":{"2025":16,"2027":5},"Former_Past_2353":{"2027":4},"Gabe_i_guess":{"2026":16},"Gamer0o0o":{"2025":1},"Gangsta_Shark037":{"2025":4},"Gavigator":{"2025":20,"2026":16,"2027":5},"Greyson04":{"2025":20,"2026":21,"2027":5},"Hackasizlak":{"2025":20,"2026":19,"2027":5},"Hambone721":{"2025":19,"2026":20,"2027":5},"HealthyPapaya8206":{"2026":2},"Huge_Public_1437":{"2025":7,"2026":4},"HydeHawk":{"2025":1},"INeedMoreCreativity":{"2025":20,"2026":20,"2027":5},"Icy-Chart-6453":{"2025":2,"2026":8,"2027":1},"Icy_Machinery736":{"2025":1},"Ill_Ad_4429":{"2025":1},"Impossible-Still-349":{"2026":4},"IndigoExpress13":{"2026":1},"IrishBall":{"2025":16,"2026":18,"2027":5},"ItsCommonGamer":{"2026":4,"2027":2},"JH_181301":{"2025":19},"JJuva13":{"2026":9,"2027":5},"Jaguar4728":{"2025":18,"2026":16,"2027":2},"JamesBouknightStan":{"2025":18,"2026":19,"2027":4},"Jaymoney00":{"2025":15,"2026":3,"2027":3},"Jaze1":{"2025":6,"2026":10,"2027":4},"JazzYotesRSL":{"2025":17},"JazzyJonah13":{"2026":10,"2027":4},"Jomosensual":{"2025":18,"2026":15,"2027":5},"Josh_5890":{"2025":6},"JuliePepperwood":{"2025":13,"2026":19,"2027":5},"KDogCaden55":{"2025":7},"KampferV":{"2025":3},"Karltowns17":{"2027":1},"KatzDeli":{"2025":1},"KingInDaNorf34":{"2026":16,"2027":5},"KwameBaguette":{"2025":4},"LaconianSalvage":{"2025":1},"LagJetGameThe":{"2025":11,"2026":6,"2027":2},"Les-Champs":{"2026":10,"2027":5},"Leukeme":{"2026":3},"Life-Veterinarian699":{"2025":16},"Lobro9":{"2025":4},"Logamer1012":{"2027":1},"LordRotharoth":{"2025":3,"2026":6},"Low_Bad_9936":{"2025":1},"MainPeanut25":{"2025":18,"2026":13,"2027":5},"Maison-Marthgiela":{"2025":2,"2027":5},"Marvellent":{"2026":2,"2027":5},"Middle_Gain1767":{"2027":1},"Mills_Miles":{"2025":20,"2026":18,"2027":3},"Mirko__Czentovic":{"2027":3},"Miserable-Chart-9479":{"2025":1},"Mission_Big_2145":{"2025":1},"Mission_Pay_3373":{"2026":3},"MisterPotato11":{"2025":3},"Mon5teRico":{"2025":1},"Monkey832":{"2025":18,"2026":16,"2027":4},"Mother_Boss_4140":{"2026":2},"Mr-Cantaloupe":{"2026":2},"MrAtlantic":{"2026":1},"Mr_Gagman":{"2027":2},"Mundane-Platform7735":{"2025":5,"2026":5},"MyAnswerIsMaybe":{"2025":1},"NJP-CogitoEonPardon":{"2025":1},"Nacos2001":{"2025":19,"2026":19},"Nanananora":{"2026":1},"NeoDucky":{"2026":1},"NewRCTID22":{"2025":14},"NickDrummer":{"2026":20},"No_Toe_6703":{"2027":2},"ObiLaurie311":{"2026":11},"OkRole82":{"2026":1},"Ok_Professional_5998":{"2025":2},"Old_Policy89":{"2026":1},"OliviaPG1":{"2025":11,"2026":9,"2027":4},"One_Expert_1111":{"2025":8,"2026":1},"OneandonlyTiran":{"2025":10},"OrangeSean":{"2025":7},"Ori311":{"2025":4},"Otakufan5":{"2027":1},"PSUMediaPA":{"2025":18,"2026":17,"2027":1},"Pale-Pay8772":{"2025":13,"2026":10,"2027":3},"PancakesAndPunk":{"2027":5},"Piglee_037":{"2026":19,"2027":4},"Pratt-and-Whitney":{"2025":3},"Pro-1st-Amendment":{"2026":19},"Pure-Shirt-5831":{"2026":18,"2027":5},"RCKaos7":{"2025":1},"RagingLasagna":{"2025":18},"ResidentRunner1":{"2025":1},"Responsible-Ebb-503":{"2027":1},"RevolutionarySort6":{"2025":14,"2026":3},"RiseAndFire69":{"2025":20,"2026":20},"Routine-Remove8750":{"2025":1},"RutabagaReady3370":{"2025":16,"2026":18},"SaguaroCactus19":{"2025":18,"2026":19,"2027":3},"SantiBigBaller":{"2025":1},"Sauronthegreat0610":{"2026":1},"SeanPFly":{"2026":8,"2027":3},"Senior_Chang":{"2025":17,"2026":18,"2027":4},"Sharpe318":{"2025":18,"2026":18,"2027":5},"ShogunAshoka":{"2025":18,"2026":18,"2027":5},"Shpion007":{"2026":1},"Slight-Crab2086":{"2027":1},"SnooCupcakes2460":{"2025":15},"Soterios":{"2025":18,"2026":14},"SpeedLegend":{"2025":18,"2026":20,"2027":5},"Sportzfanatic_001":{"2025":1},"Stepkeyt":{"2025":14,"2026":10},"Strangah":{"2027":3},"SufferingfOrLife":{"2025":3,"2026":7,"2027":5},"Sup3rStup":{"2027":5},"SwissArmyScythe":{"2026":14},"Swovine":{"2025":1},"THE_HUMAN_TREE":{"2025":4},"TSL5_CBB":{"2025":9,"2027":3},"The0verlord-":{"2027":3},"TheKarateFan":{"2025":20},"TheRealHenryG":{"2025":8},"TheSandMan713":{"2025":1},"TheScarletSeahawk":{"2025":3},"Thebballchemist16":{"2025":10},"Thickrichchicken":{"2025":18},"TimelyTint":{"2026":1},"Toastiify":{"2025":14,"2026":9},"TommyTwoTaps":{"2025":1},"TommyWiseau22":{"2026":2},"Travbowman":{"2025":20,"2026":20,"2027":5},"Trujiogriz":{"2025":1},"Tygorz":{"2025":18,"2026":17,"2027":4},"UncleSam_HS":{"2025":17,"2026":17,"2027":5},"Unlucky_Let2495":{"2027":1},"Versigot":{"2026":1},"VisibleConcern":{"2026":1},"WWG_Fire":{"2026":7},"Wazzup44":{"2025":6,"2026":4,"2027":4},"Weathergeekal":{"2025":19,"2026":19},"WetDreaminOfParadise":{"2025":1},"WillingRestaurant483":{"2026":12},"Wings4514":{"2025":1},"Worldly-Repair-7698":{"2025":1},"YellowSkarmory":{"2025":13},"Yellow_Evan":{"2026":19},"Yoshi111599":{"2025":15},"Zagineer":{"2026":1},"Zloggt":{"2025":17,"2026":20,"2027":5},"_C1ty":{"2025":18},"_Nava_CBB":{"2027":5},"ababababab_okay":{"2025":1},"amad97":{"2026":5},"aman7564":{"2027":5},"bakonydraco":{"2025":20,"2026":21,"2027":5},"balconesescarpment":{"2025":1},"ballerwill23":{"2025":2},"bbbredy":{"2026":3},"bentj101":{"2025":13},"bh6891":{"2025":1},"bkervick":{"2025":18,"2026":15,"2027":5},"bocnj":{"2027":1},"brainj5471":{"2025":1},"brendan0305":{"2025":18,"2026":3,"2027":5},"broadwaystarVGC":{"2025":2,"2026":1},"brvheart":{"2025":13,"2026":8,"2027":3},"cardracer270":{"2026":1},"casconed":{"2025":1},"cdc030402":{"2025":4},"chief_sitass":{"2026":1},"coilmeup":{"2025":1},"corndogshuffle":{"2025":17,"2026":18},"danielshap2":{"2025":17,"2026":12,"2027":3},"daredassdude":{"2026":1},"darrylweenus":{"2025":20,"2026":19,"2027":5},"donut066":{"2025":7},"drcollegehoops":{"2025":20,"2026":21,"2027":5},"drowse":{"2025":20,"2026":21,"2027":5},"dstick2323":{"2025":12},"dterp13":{"2025":19,"2026":3},"dubscurry30":{"2026":17},"dukenukeeee":{"2025":14,"2026":5},"edgyusernameguy":{"2025":1},"emunchkinman":{"2025":1},"ferrett3":{"2025":20,"2026":21,"2027":5},"finalfourcuse":{"2025":3},"flightsim9fan":{"2026":1},"frumpybuffalo":{"2025":14,"2026":19,"2027":5},"ftskeebo":{"2025":1},"generally-mediocre":{"2026":8},"ggbinc":{"2025":17},"hfj8120":{"2025":14},"imanidiot2012":{"2026":1},"ione107":{"2025":4},"jackmc04":{"2025":18,"2026":7,"2027":3},"jdb5173":{"2026":6},"jjmaddila":{"2027":5},"jloose128":{"2025":19,"2026":21,"2027":4},"johnjones55":{"2025":16,"2026":5,"2027":3},"kesodop":{"2025":4},"koltonm23":{"2025":8},"leprachaun77":{"2025":1},"lilguccipurpledrank":{"2025":14},"littlvinny":{"2025":1},"lukedmpeak":{"2025":1},"lukedux":{"2026":5,"2027":5},"maddydotcom":{"2025":14,"2026":6},"manbeqrpig":{"2025":3},"maxwell6233":{"2025":20},"maybeSkywalker":{"2026":10,"2027":3},"melikefiddle":{"2025":1},"milianlou":{"2027":1},"mill1634":{"2025":18},"minicoop69":{"2027":2},"nike-addias-99":{"2025":2},"noahbird25":{"2025":1},"notnonoseven":{"2025":1},"oddcharisma":{"2025":19,"2026":17,"2027":5},"ohayden02":{"2026":2},"okoios":{"2025":1},"pacman-2022":{"2025":15,"2026":13},"pete4999":{"2025":20,"2026":20,"2027":5},"phatLhoops":{"2025":3},"phnnydntm":{"2025":1},"pikafreakinchu":{"2026":1,"2027":3},"pongislame":{"2025":19,"2026":20,"2027":4},"pupupp42069":{"2025":7},"rainymarimba":{"2026":2},"riddledwithdoubt":{"2025":5},"runamokduck":{"2027":4},"scumbag46":{"2026":13},"squibKickFanatic":{"2026":2},"stocktonisgoat":{"2025":19,"2026":20},"the_sword_of_brunch":{"2025":5},"theiwc0303":{"2026":17,"2027":5},"thequietpenguin":{"2025":4,"2026":3},"therealtand":{"2025":1,"2026":1},"thonmaker4mvp":{"2026":4},"thrownaway12211":{"2025":3},"uconnball17":{"2027":5},"ukfan515":{"2027":1},"unkemptrage":{"2025":14,"2026":11},"verdenvidia":{"2025":3},"willweaverrva":{"2025":19,"2026":9},"yellowstones_fav":{"2025":1},"younggun92":{"2026":3},"yung_communism":{"2025":20},"yzerman8":{"2025":19},"zags-not-zogs":{"2025":4,"2026":15},"zerafan19":{"2025":2},"zombielovertrio":{"2026":2},"zvexler":{"2026":6},"zzer0tonin":{"2026":20,"2027":5}};
 const AP_TENURE_COUNTS = {"Andrew Kahn": 42, "Aria Gerson": 37, "B.J. Rains": 4, "Ben Steele": 47, "Bennett Conlin": 1, "Bob Ballou": 102, "Bob Holt": 61, "Bret Bloomquist": 78, "Brian Holland": 97, "Bruce Pascoe": 98, "Bryce Miller": 19, "Chad Leistikow": 58, "Chris Basnett": 19, "Chris Murray": 102, "Clayton Collier": 38, "Dave Borges": 102, "Dave Matter": 38, "Dave Preston": 102, "David Cloninger": 38, "David Jablonski": 102, "Dick Vitale": 102, "Donald Hunt": 19, "Donna Ditota": 102, "Ethan Joyce": 12, "Geoff Grammer": 102, "James Crepea": 19, "Jeff Borzello": 102, "Jeff Call": 38, "Jeff Rabjohns": 55, "Jeff Welsch": 58, "Jerry Carino": 58, "Jerry DiPaola": 56, "Jesse Newell": 19, "John Werner": 38, "Jon Rothstein": 102, "Jon Wilner": 101, "Justin Jackson": 101, "Kelly Hines": 38, "Kevin Brockway": 56, "Kevin McNamara": 102, "Lauren Brownlow": 19, "Luke DeCock": 29, "Marcus Fuller": 78, "Mark Berman": 98, "Matt Murschel": 19, "Mia O'Brien": 102, "Mike Rodak": 38, "Nick Kelly": 19, "Nick Suss": 19, "Paul Klee": 19, "Rick Bozich": 78, "Scott Richey": 99, "Scott Wolf": 1, "Seth Davis": 101, "Sheldon Mickles": 58, "Stephen Means": 99, "Stephen Tsai": 23, "Steve Greenberg": 77, "Steve Hewitt": 58, "Terry Toohey": 19, "Theo Lawson": 19, "Wayne Epps": 20, "Zach Klein": 100, "Jay Tust": 73, "David Thompson": 24, "Abby Schnable": 26, "Adam Cole": 39, "Brenna Greene": 82, "C.L. Brown": 19, "Dylan Sinn": 83, "Jimmy Watkins": 2, "Jordan Crammer": 19, "Mark Zeigler": 83, "Matt Charboneau": 19, "Matt Tait": 19, "Michelle Gardner": 39, "Michelle Kaufman": 1, "Mike Carmin": 5, "Pat Rooney": 83, "Percy Allen": 42, "Sam Connon": 19, "Stefan Krajisnik": 39, "David Jones": 20, "Greg Madia": 18, "Kevin Sjuts": 81, "Todd Golden": 34, "Matt Daniels": 3, "Andrew Quinn": 62, "Brice Cherry": 60, "Calum McAndrew": 14, "Chandler Mack": 18, "Darnell Dickson": 39, "Dave Reardon": 20, "JB Ricks": 20, "Justin Martinez": 18, "Kate Rogerson": 64, "Kellis Robinett": 20, "Kyle Austin": 20, "Lauren Walsh": 20, "Luca Evans": 31, "Nick Alvarez": 20, "Parth Upadhyaya": 59, "Shane Mettlen": 64, "Tony Garcia": 18, "Jeff Neiburg": 60, "Rodd Baxley": 10, "Adam Lichtenstein": 20, "Benjamin Rosenberg": 20, "C.J. Moore": 44, "Eric Newman": 19, "Ian Kress": 24, "Johnny Congdon": 38, "Kyle Franko": 44, "Louis Fernandez": 20, "Michael McCleary": 40, "Mick Shaffer": 40, "Mike Hlas": 20, "Peter Rauterkus": 40, "Randy Heitz": 44, "Reece Van Haaften": 20, "Scott Hamilton": 42, "Stephen Thompson": 20, "Tony Paul": 40, "Trevor Hass": 44, "Victor Flores": 40, "Mitchell Northam": 19, "Toyloy Brown": 43, "Anthony Kristensen": 39, "Andy Greder": 20, "Brenden Martin": 20, "Chris Lea": 24, "Chris Nee": 24, "Connor Earegood": 20, "Eric Crawford": 24, "Jackson Payne": 24, "Joe Cook": 23, "John Johnson": 24, "John Wustrow": 24, "Matt Young": 20, "Owen Siebring": 19, "Sam Rothman": 24, "Andrew Krammer": 4, "Dave Mackall": 4, "Davis Baker": 4, "Harold Kuntz": 4, "Izzie Begley": 4, "Janyre Cooper": 4, "Joseph Duarte": 4, "Keith Farmer": 4, "Kellan Olson": 4, "Kendall Duncan": 4, "Lance Allan": 4, "Peter Rauterkaus": 4, "Rob Gray": 4, "Pete Hayes": 3};
 const DARK_LOGO_TEAMS = new Set(["AbileneChristian", "AirForce", "Akron", "Alabama", "AlabamaAM", "AlabamaState", "AlcornState", "Arizona", "ArizonaState", "Arkansas", "ArkansasState", "Army", "Auburn", "AustinPeay", "BYU", "BallState", "Baylor", "Bellarmine", "Belmont", "Binghamton", "BoiseState", "BostonCollege", "BostonUniversity", "BowlingGreen", "Bradley", "Brown", "Bryant", "Bucknell", "Buffalo", "Butler", "CSUBakersfield", "CSUN", "CalPoly", "CalStateFullerton", "CaliforniaBaptist", "Campbell", "Canisius", "CentralArkansas", "CentralConnecticut", "CentralMichigan", "Charleston", "CharlestonSouthern", "Charlotte", "Chattanooga", "ChicagoState", "Cincinnati", "Clemson", "ClevelandState", "CoastalCarolina", "Colgate", "Colorado", "ColoradoState", "Columbia", "CoppinState", "Cornell", "Creighton", "Dartmouth", "Davidson", "Dayton", "DePaul", "Delaware", "DelawareState", "Denver", "DetroitMercy", "Drake", "Drexel", "Duke", "Duquesne", "EastCarolina", "EastTennesseeState", "EasternIllinois", "EasternKentucky", "EasternMichigan", "EasternWashington", "Elon", "Evansville", "Fairfield", "FairleighDickinson", "Florida", "FloridaAM", "FloridaAtlantic", "FloridaGulfCoast", "FloridaState", "Fordham", "FresnoState", "Furman", "GeorgeMason", "GeorgeWashington", "Georgetown", "Georgia", "GeorgiaSouthern", "GeorgiaState", "GeorgiaTech", "Gonzaga", "GrandCanyon", "GreenBay", "Hampton", "Harvard", "HighPoint", "Hofstra", "HolyCross", "Houston", "HoustonChristian", "Howard", "Idaho", "IdahoState", "Illinois", "IllinoisState", "IncarnateWord", "Indiana", "IndianaState", "Iona", "Iowa", "IowaState", "JacksonState", "Jacksonville", "JacksonvilleState", "JamesMadison", "Kansas", "KansasCity", "KansasState", "KennesawState", "KentState", "Kentucky", "LSU", "LaSalle", "Lafayette", "Lamar", "LeMoyne", "Lehigh", "Liberty", "Lindenwood", "Lipscomb", "LittleRock", "LongBeachState", "Longwood", "Louisiana", "LouisianaMonroe", "LouisianaTech", "Louisville", "LoyolaChicago", "LoyolaMD", "LoyolaMarymount", "Maine", "Manhattan", "Marist", "Marquette", "Marshall", "Maryland", "McNeese", "Memphis", "Mercer", "Mercyhurst", "Merrimack", "MiamiFL", "MiamiOH", "Michigan", "MichiganState", "MiddleTennessee", "Milwaukee", "Minnesota", "MississippiState", "MississippiValleyState", "Missouri", "MissouriState", "Monmouth", "Montana", "MontanaState", "MoreheadState", "MorganState", "MurrayState", "NCState", "NJIT", "Navy", "Nebraska", "Nevada", "NewHampshire", "NewHaven", "NewMexico", "NewMexicoState", "NewOrleans", "Niagara", "Nicholls", "NorfolkState", "NorthAlabama", "NorthCarolinaAT", "NorthCarolinaCentral", "NorthDakota", "NorthDakotaState", "NorthFlorida", "NorthTexas", "Northeastern", "NorthernArizona", "NorthernColorado", "NorthernIllinois", "NorthernIowa", "NorthernKentucky", "Northwestern", "NorthwesternState", "NotreDame", "Oakland", "Ohio", "OhioState", "Oklahoma", "OklahomaState", "OldDominion", "OleMiss", "Omaha", "OralRoberts", "Oregon", "OregonState", "Pacific", "PennState", "Pepperdine", "Pitt", "Portland", "PortlandState", "PrairieViewAM", "Presbyterian", "Princeton", "Providence", "Purdue", "PurdueFortWayne", "Queens", "Quinnipiac", "Radford", "RhodeIsland", "Rice", "Richmond", "Rider", "RobertMorris", "Rutgers", "SELouisiana", "SIUEdwardsville", "SMU", "SacramentoState", "SacredHeart", "SaintFrancisPA", "SaintLouis", "SamHouston", "Samford", "SanDiego", "SanDiegoState", "SanFrancisco", "SantaClara", "Seattle", "SetonHall", "Siena", "SouthAlabama", "SouthCarolina", "SouthDakota", "SouthDakotaState", "SouthFlorida", "Southern", "SouthernIllinois", "SouthernIndiana", "SouthernMiss", "SouthernUtah", "StJohns", "Stanford", "StephenFAustin", "Stetson", "Stonehill", "StonyBrook", "Syracuse", "TCU", "TarletonState", "Temple", "TennesseeState", "TennesseeTech", "Texas", "TexasAM", "TexasSouthern", "TexasState", "TexasTech", "TheCitadel", "Toledo", "Towson", "Troy", "Tulane", "Tulsa", "UAB", "UCDavis", "UCF", "UCIrvine", "UCLA", "UCRiverside", "UCSanDiego", "UCSantaBarbara", "UConn", "UIC", "UMBC", "UMass", "UMassLowell", "UNCAsheville", "UNCGreensboro", "UNCWilmington", "UNLV", "USC", "UTArlington", "UTEP", "UTMartin", "UTRGV", "UTSA", "Utah", "UtahState", "UtahTech", "UtahValley", "VCU", "VMI", "Valparaiso", "Vanderbilt", "Vermont", "Villanova", "Virginia", "VirginiaTech", "Wagner", "WakeForest", "Washington", "WashingtonState", "WeberState", "WestFlorida", "WestGeorgia", "WestVirginia", "WesternCarolina", "WesternIllinois", "WesternKentucky", "WesternMichigan", "WichitaState", "WilliamandMary", "Winthrop", "Wisconsin", "Wofford", "WrightState", "Wyoming", "Xavier", "Yale", "YoungstownState", "ncaa-107554", "ncaa-108807", "ncaa-108818", "ncaa-108822", "ncaa-108838", "ncaa-108842", "ncaa-108859", "ncaa-108860", "ncaa-108874", "ncaa-109567", "ncaa-109636", "ncaa-109656", "ncaa-109658", "ncaa-109684", "ncaa-110412", "ncaa-110414", "ncaa-110437", "ncaa-110450", "ncaa-111170", "ncaa-111171", "ncaa-111172", "ncaa-111179", "ncaa-111242", "ncaa-111902", "ncaa-111914", "ncaa-111943", "ncaa-111947", "ncaa-111949", "ncaa-111950", "ncaa-112694", "ncaa-121894", "ncaa-122196", "ncaa-123306", "ncaa-123366", "ncaa-124846", "ncaa-124851", "ncaa-124947", "ncaa-126821", "ncaa-126848", "ncaa-126956", "ncaa-128342", "ncaa-128531", "ncaa-130199", "ncaa-131584", "ncaa-131640", "ncaa-141", "ncaa-14632", "ncaa-157", "ncaa-177", "ncaa-181", "ncaa-18131", "ncaa-185", "ncaa-2040", "ncaa-2041", "ncaa-2059", "ncaa-2070", "ncaa-2088", "ncaa-2092", "ncaa-2114", "ncaa-212", "ncaa-2129", "ncaa-2131", "ncaa-2133", "ncaa-2150", "ncaa-2153", "ncaa-2157", "ncaa-2163", "ncaa-2167", "ncaa-2177", "ncaa-2192", "ncaa-220", "ncaa-2204", "ncaa-2211", "ncaa-2215", "ncaa-224", "ncaa-2248", "ncaa-2251", "ncaa-2267", "ncaa-229", "ncaa-2295", "ncaa-230", "ncaa-2322", "ncaa-2327", "ncaa-2332", "ncaa-2355", "ncaa-2358", "ncaa-2361", "ncaa-2372", "ncaa-2380", "ncaa-2381", "ncaa-2387", "ncaa-2395", "ncaa-2404", "ncaa-2409", "ncaa-2418", "ncaa-244", "ncaa-2455", "ncaa-2462", "ncaa-2468", "ncaa-2474", "ncaa-2475", "ncaa-2476", "ncaa-2479", "ncaa-2488", "ncaa-2489", "ncaa-2496", "ncaa-2512", "ncaa-2517", "ncaa-2518", "ncaa-2544", "ncaa-2576", "ncaa-2589", "ncaa-2590", "ncaa-2601", "ncaa-2610", "ncaa-2626", "ncaa-2642", "ncaa-2660", "ncaa-2662", "ncaa-2666", "ncaa-267", "ncaa-2672", "ncaa-2693", "ncaa-2720", "ncaa-2732", "ncaa-274", "ncaa-2824", "ncaa-2846", "ncaa-2854", "ncaa-2861", "ncaa-2862", "ncaa-2866", "ncaa-287", "ncaa-2874", "ncaa-2879", "ncaa-2887", "ncaa-289", "ncaa-2892", "ncaa-2899", "ncaa-2901", "ncaa-2902", "ncaa-2917", "ncaa-2944", "ncaa-2945", "ncaa-2957", "ncaa-2965", "ncaa-2976", "ncaa-3078", "ncaa-3082", "ncaa-3085", "ncaa-310", "ncaa-3109", "ncaa-3119", "ncaa-3122", "ncaa-3136", "ncaa-3149", "ncaa-3153", "ncaa-3156", "ncaa-3167", "ncaa-3182", "ncaa-3183", "ncaa-3216", "ncaa-35", "ncaa-353", "ncaa-355", "ncaa-370", "ncaa-39", "ncaa-401", "ncaa-407", "ncaa-408", "ncaa-413", "ncaa-425", "ncaa-429", "ncaa-450", "ncaa-461", "ncaa-465", "ncaa-469", "ncaa-476", "ncaa-477", "ncaa-478", "ncaa-50024", "ncaa-520", "ncaa-5308", "ncaa-5345", "ncaa-538", "ncaa-542", "ncaa-556", "ncaa-589", "ncaa-5901", "ncaa-597", "ncaa-606", "ncaa-6304", "ncaa-6319", "ncaa-6371", "ncaa-66786", "ncaa-6760", "ncaa-7298", "ncaa-73", "ncaa-7933", "ncaa-86853", "ncaa-92", "ncaa-94822"]);
 const LOGO_TEAMS = new Set(["AbileneChristian", "AirForce", "Akron", "Alabama", "AlabamaAM", "AlabamaState", "Albany", "AlcornState", "American", "AppalachianState", "Arizona", "ArizonaState", "Arkansas", "ArkansasPineBluff", "ArkansasState", "Army", "Auburn", "AustinPeay", "BYU", "BallState", "Baylor", "Bellarmine", "Belmont", "BethuneCookman", "Binghamton", "BoiseState", "BostonCollege", "BostonUniversity", "BowlingGreen", "Bradley", "Brown", "Bryant", "Bucknell", "Buffalo", "Butler", "CSUBakersfield", "CSUN", "CalPoly", "CalStateFullerton", "California", "CaliforniaBaptist", "Campbell", "Canisius", "CentralArkansas", "CentralConnecticut", "CentralMichigan", "Charleston", "CharlestonSouthern", "Charlotte", "Chattanooga", "ChicagoState", "Cincinnati", "Citadel", "Clemson", "ClevelandState", "CoastalCarolina", "Colgate", "CollegeofCharleston", "Colorado", "ColoradoState", "Columbia", "CoppinState", "Cornell", "Creighton", "Dartmouth", "Davidson", "Dayton", "DePaul", "Delaware", "DelawareState", "Denver", "DetroitMercy", "Drake", "Drexel", "Duke", "Duquesne", "EastCarolina", "EastTennesseeState", "EasternIllinois", "EasternKentucky", "EasternMichigan", "EasternWashington", "Elon", "Evansville", "FIU", "Fairfield", "FairleighDickinson", "Florida", "FloridaAM", "FloridaAtlantic", "FloridaGulfCoast", "FloridaState", "Fordham", "FresnoState", "Furman", "GardnerWebb", "GeorgeMason", "GeorgeWashington", "Georgetown", "Georgia", "GeorgiaSouthern", "GeorgiaState", "GeorgiaTech", "Gonzaga", "GramblingState", "GrandCanyon", "GreenBay", "Hampton", "Hartford", "Harvard", "Hawaii", "HighPoint", "Hofstra", "HolyCross", "Houston", "HoustonChristian", "Howard", "IUPUI", "Idaho", "IdahoState", "Illinois", "IllinoisState", "IncarnateWord", "Indiana", "IndianaState", "Iona", "Iowa", "IowaState", "JacksonState", "Jacksonville", "JacksonvilleState", "JamesMadison", "Kansas", "KansasCity", "KansasState", "KennesawState", "KentState", "Kentucky", "LIU", "LSU", "LaSalle", "Lafayette", "Lamar", "LeMoyne", "Lehigh", "Liberty", "Lindenwood", "Lipscomb", "LittleRock", "LongBeachState", "Longwood", "Louisiana", "LouisianaMonroe", "LouisianaTech", "Louisville", "LoyolaChicago", "LoyolaMD", "LoyolaMarymount", "MT", "Maine", "Manhattan", "Marist", "Marquette", "Marshall", "Maryland", "McNeese", "Memphis", "Mercer", "Mercyhurst", "Merrimack", "MiamiFL", "MiamiOH", "Michigan", "MichiganState", "MiddleTennessee", "Milwaukee", "Minnesota", "MississippiState", "MississippiValleyState", "Missouri", "MissouriState", "Monmouth", "Montana", "MontanaState", "MoreheadState", "MorganState", "MountStMarys", "MurrayState", "NCState", "NJIT", "Navy", "Nebraska", "NebraskaOmaha", "Nevada", "NewHampshire", "NewHaven", "NewMexico", "NewMexicoState", "NewOrleans", "Niagara", "Nicholls", "NorfolkState", "NorthAlabama", "NorthCarolina", "NorthCarolinaAT", "NorthCarolinaCentral", "NorthDakota", "NorthDakotaState", "NorthFlorida", "NorthTexas", "Northeastern", "NorthernArizona", "NorthernColorado", "NorthernIllinois", "NorthernIowa", "NorthernKentucky", "Northwestern", "NorthwesternState", "NotreDame", "Oakland", "Ohio", "OhioState", "Oklahoma", "OklahomaState", "OldDominion", "OleMiss", "Omaha", "OralRoberts", "Oregon", "OregonState", "Pacific", "Penn", "PennState", "Pepperdine", "Pitt", "Portland", "PortlandState", "PrairieViewAM", "Presbyterian", "Princeton", "Providence", "Purdue", "PurdueFortWayne", "Queens", "Quinnipiac", "Radford", "RhodeIsland", "Rice", "Richmond", "Rider", "RobertMorris", "Rutgers", "SCState", "SELouisiana", "SEMissouriState", "SIUEdwardsville", "SMU", "SacramentoState", "SacredHeart", "SaintFrancisPA", "SaintJosephs", "SaintLouis", "SaintMarys", "SaintPeters", "SamHouston", "Samford", "SanDiego", "SanDiegoState", "SanFrancisco", "SanJoseState", "SantaClara", "Seattle", "SetonHall", "Siena", "SouthAlabama", "SouthCarolina", "SouthDakota", "SouthDakotaState", "SouthFlorida", "Southern", "SouthernIllinois", "SouthernIndiana", "SouthernMiss", "SouthernUtah", "StBonaventure", "StJohns", "StThomas", "Stanford", "StephenFAustin", "Stetson", "Stonehill", "StonyBrook", "Syracuse", "TCU", "TarletonState", "Temple", "Tennessee", "TennesseeState", "TennesseeTech", "Texas", "TexasAM", "TexasAMCommerce", "TexasAMCorpusChristi", "TexasSouthern", "TexasState", "TexasTech", "TheCitadel", "Toledo", "Towson", "Troy", "Tulane", "Tulsa", "UAB", "UCDavis", "UCF", "UCIrvine", "UCLA", "UCRiverside", "UCSanDiego", "UCSantaBarbara", "UConn", "UIC", "UMBC", "UMES", "UMass", "UMassLowell", "UNCAsheville", "UNCGreensboro", "UNCWilmington", "UNLV", "USC", "USCUpstate", "USF", "UTArlington", "UTEP", "UTMartin", "UTRGV", "UTSA", "Utah", "UtahState", "UtahTech", "UtahValley", "VCU", "VMI", "Valparaiso", "Vanderbilt", "Vermont", "Villanova", "Virginia", "VirginiaTech", "Wagner", "WakeForest", "Washington", "WashingtonState", "WeberState", "WestFlorida", "WestGeorgia", "WestVirginia", "WesternCarolina", "WesternIllinois", "WesternKentucky", "WesternMichigan", "WichitaState", "WilliamandMary", "Winthrop", "Wisconsin", "Wofford", "WrightState", "Wyoming", "Xavier", "Yale", "YoungstownState"]);
@@ -5151,7 +5184,7 @@ active:isRowConsensusShown,
 run:toggleRowConsensus,
 },
 {
-id:"profile",show:voterMenuCanProfile,label:()=>"Profile",
+id:"profile",show:voterMenuCanProfile,label:()=>"Ballot",
 run:row=>showVoterProfile(getVoterName(row)),
 },
 {
@@ -5470,7 +5503,9 @@ if(e.target===e.currentTarget)e.currentTarget.classList.remove("open");
 const PROFILE_FIRST_YEAR=2025;
 const PF_OUTLIER_MAX_LEVEL=3;
 const _profileFiles={};
-const _profile={name:null,compare:null,token:0,
+const PF_LENS_IDS=["field","bvs"];
+const _profile={name:null,compare:null,token:0,ctx:null,open:null,
+lens:PF_LENS_IDS.includes(localStorage.getItem("pfLens"))?localStorage.getItem("pfLens"):"field",
 outlierLevel:Math.max(0,Math.min(PF_OUTLIER_MAX_LEVEL,parseInt(localStorage.getItem("pfHideOutliers")??"1",10)||0))};
 const _pfEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const _pfFixed=(v,d)=>(Math.abs(v)<0.5*10**-d?0:v).toFixed(d).replace("-","−");
@@ -5517,7 +5552,7 @@ return profileSeasonAvailable(document.querySelector(".week-tab.active")?.datase
 async function showVoterProfile(name){
 const activeTab=document.querySelector(".week-tab.active");
 if(!activeTab||!profileSeasonAvailable(activeTab.dataset.year))return;
-if(name){_profile.name=name;_profile.compare=null;}
+if(name){if(name!==_profile.name)_profile.open=null;_profile.name=name;_profile.compare=null;}
 if(!_profile.name)return;
 const year=activeTab.dataset.year;
 const token=++_profile.token;
@@ -5528,7 +5563,7 @@ const wasOpen=modal.classList.contains("open")&&modal.dataset.chartType==="profi
 table.classList.remove("week-stats-table");
 table.style.cssText="display:block; white-space:normal; width:100%;";
 modal.dataset.chartType="profile";
-title.innerHTML=`${modalWeekArrowsHtml()}${year} #${_pfEsc(displayWeekNum(activeTab))} Profile — ${_pfEsc(_profile.name)}`;
+title.innerHTML=`${modalWeekArrowsHtml()}${year} #${String(displayWeekNum(activeTab)).padStart(2,"0")} Ballot — ${_pfEsc(_profile.name)}`;
 if(!wasOpen||!table.querySelector(".pf-view"))table.innerHTML=`<div class="pf-view"><div class="pf-empty">Loading…</div></div>`;
 modal.classList.add("open");
 let data,snaps;
@@ -5577,22 +5612,197 @@ voters:data.voters.map(v=>({...v,dist:v.distW,weekly:v.weekly.map(r=>[r[0],r[3],
 }
 const _pfDistFmt=v=>Number.isInteger(v)?String(v):v.toFixed(1);
 function renderVoterProfile(table,data,snaps,activeTab){
-const esc=_pfEsc;
-const year=data.season;
-let html="";
-if(!data.voters.some(v=>v.name.toLowerCase()===_profile.name.toLowerCase()))
-html +=`<div class="pf-note">${esc(_profile.name)} has no ${year} profile: profiles cover official voters with ${data.minBallots}+ ballots this season. Year › Voters lists every profiled voter.</div>`;
-html +=`<div class="pf-history" style="overflow-x:auto;"><table></table></div><hr class="pf-sep">`;
-html +=`<div class="pf-bd"></div><div class="pf-bd-legend pf-legend"></div>`;
 const view=document.createElement("div");
-view.className="pf-view";
-view.innerHTML=html;
+view.className="pf-view pf-week";
 table.innerHTML="";
 table.appendChild(view);
-const yearTabs=getSortedTabs().filter(t=>t.dataset.year===String(year)).reverse();
-renderVoterHistoryTable(buildSeasonDataForUser(_profile.name,yearTabs),yearTabs,view.querySelector(".pf-history table"));
-_pfRenderBreakdown(view,activeTab,snaps);
-bindTeamLogos();
+const ctx=_pfSeasonCtx(activeTab.dataset.year);
+const pi=ctx.polls.findIndex(p=>p.weekId===activeTab.dataset.week);
+if(pi===-1){view.innerHTML=`<div class="pf-empty">This poll's ballots aren't loaded.</div>`;return;}
+const W=_pfWeekModel(ctx,pi,snaps);
+view.innerHTML=_pfWeekHtml(W,ctx);
+view.addEventListener("click",e=>_pfWeekClick(e,view,W));
+_pfFillGames(view,W);
+initRecordsLogos(view);
+}
+const PF_LENSES=[
+{id:"field",label:"Field"},
+{id:"bvs",label:"BPI v SOR"},
+];
+const PF_NR=26;
+const PF_BVS_MAX=35;
+function _pfSeasonCtx(year){
+const tabs=getSortedTabs().filter(t=>t.dataset.year===String(year)).reverse();
+const key=`${year}|${tabs.map(t=>t.dataset.week).join(",")}`;
+if(_profile.ctx?.key===key)return _profile.ctx;
+const polls=seasonBallotStats(tabs).weekBallots.map(w=>{
+const official={};
+w.ballots.forEach(b=>{if(b.teams.length)official[b.voter]=b.teams.slice(0,25).filter(Boolean);});
+let order=(w.consensusOrder||[]).slice(0,25);
+if(!order.length){
+const pts=weekBallotPoints(official);
+order=Object.keys(pts).sort((a,b)=>pts[b]- pts[a]).slice(0,25);
+}
+return{tab:w.tab,weekId:w.tab.dataset.week,official,order,
+poll:Object.fromEntries(order.map((t,i)=>[t,i + 1])),n:Object.keys(official).length};
+});
+return(_profile.ctx={key,year:Number(year),polls,tabsDesc:tabs.slice().reverse()});
+}
+function _pfBallotNumber(ctx,pi,name){
+const total=TENURE_COUNTS[name];
+if(total==null)return null;
+let later=Object.entries(TENURE_BY_YEAR[name]||{}).reduce((s,[y,n])=>s +(Number(y)>ctx.year?n:0),0);
+for(let j=pi + 1;j<ctx.polls.length;j++)if(_pfBallotIn(ctx.polls[j],name))later++;
+return total - later;
+}
+function _pfBallotIn(p,name){
+const lower=name.toLowerCase();
+const k=Object.keys(p.official).find(v=>v.toLowerCase()===lower);
+if(k)return{teams:p.official[k],key:k};
+const sec=document.getElementById(p.weekId)?.querySelectorAll(".ballot-section")[1];
+const row=sec&&Array.from(sec.querySelectorAll(".voter-row")).find(r=>getVoterName(r)?.toLowerCase()===lower);
+return row?{teams:Array.from(row.querySelectorAll(".team-logo")).map(i=>i.dataset.team).slice(0,25).filter(Boolean),key:null}:null;
+}
+function _pfWeekModel(ctx,pi,snaps){
+const p=ctx.polls[pi],name=_profile.name;
+const mine=_pfBallotIn(p,name);
+let prev=null,prevPoll=pi>0?ctx.polls[pi - 1]:null;
+for(let j=pi - 1;j>=0&&!prev;j--){
+const b=_pfBallotIn(ctx.polls[j],name);
+if(b)prev={teams:b.teams,poll:ctx.polls[j]};
+}
+let snap=null;
+try{snap=bpiSnapshotForTab(snaps||[],ctx.tabsDesc,ctx.tabsDesc.indexOf(p.tab));}catch{snap=null;}
+if(!snap?.sor?.length)snap=null;
+const bpi=snap?Object.fromEntries(snap.teams.map(t=>[t[0],t[1]])):null;
+const sor=snap?Object.fromEntries(snap.sor.map(t=>[t[0],t[1]])):null;
+const W={p,pi,name,mine,prev,prevPoll,bpi,sor,year:ctx.year};
+if(!mine)return W;
+const me=Object.fromEntries(mine.teams.map((t,i)=>[t,i + 1]));
+const last=prev?Object.fromEntries(prev.teams.map((t,i)=>[t,i + 1])):null;
+const ballots=Object.values(p.official),cnt={},best={},worst={},mid={};
+const teams=new Set([...mine.teams,...p.order]);
+teams.forEach(t=>{
+const rs=ballots.map(bb=>bb.indexOf(t)+ 1||PF_NR).sort((a,b)=>a - b);
+cnt[t]=rs.filter(r=>r<PF_NR).length;best[t]=rs[0]??PF_NR;worst[t]=rs[rs.length - 1]??PF_NR;
+mid[t]={p10:_wsPercentile(rs,0.1),p25:_wsPercentile(rs,0.25),p75:_wsPercentile(rs,0.75),p90:_wsPercentile(rs,0.9)};
+});
+Object.assign(W,{me,last,cnt,best,worst,mid,
+moved:last?mine.teams.filter(t=>last[t]&&last[t]!==me[t]).length:null,
+newIn:last?mine.teams.filter(t=>!last[t]):null,
+out:last?prev.teams.filter(t=>!me[t]):null});
+W.ballotNo=_pfBallotNumber(ctx,pi,name);
+return W;
+}
+function _pfWeekHtml(W,ctx){
+const esc=_pfEsc,rk=v=>v==null||v>=PF_NR?"NR":`#${v}`;
+if(!W.mine)return `<div class="pf-note">${esc(W.name)} has no ballot this poll.</div>`;
+let html=`<div class="ws-pollbar pf-changes"><span><b>Ballot${W.ballotNo?` #${W.ballotNo}`:""}</b></span><span class="ws-pb-fill"></span>`;
+if(W.moved!=null){
+const logos=(ts,open)=>ts.map(t=>open
+?`<button type="button" class="ws-pb-team" data-pf-team="${esc(t)}" title="${esc(shortTeamName(t))}">${_vpLogo(t,"records-logo ws-pb-logo")}</button>`
+:`<span class="ws-pb-team" title="${esc(shortTeamName(t))}">${_vpLogo(t,"records-logo ws-pb-logo")}</span>`).join("");
+if(W.newIn.length)html +=`<span class="ws-pb-io"><span class="ws-pb-tag ws-pos">In</span>${logos(W.newIn,true)}</span>`;
+if(W.out.length)html +=`<span class="ws-pb-io"><span class="ws-pb-tag ws-neg">Out</span>${logos(W.out,false)}</span>`;
+}
+html +=`</div>`;
+html +=`<div class="pf-list-slot">${_pfListHtml(W)}</div>`;
+return html;
+}
+function _pfListHtml(W){
+const esc=_pfEsc,rk=v=>v==null||v>=PF_NR?"NR":`#${v}`;
+const bvs=_profile.lens==="bvs",noSnap=bvs&&!W.bpi;
+const capB=v=>Math.min(v??PF_BVS_MAX + 1,PF_BVS_MAX + 1);
+const X=r=>((Math.min(r??PF_NR,PF_NR)- 1)/(PF_NR - 1)*100).toFixed(1);
+const XB=r=>((capB(r)- 1)/ PF_BVS_MAX*100).toFixed(1);
+const legend=noSnap?`<span class="pf-cap">No BPI/SOR snapshot for this poll.</span>`:`<span class="pf-legend">` +(bvs
+?`<span><b class="pf-poll-key pf-num-bpi">#</b>BPI</span><span><b class="pf-poll-key pf-num-sor">#</b>SOR</span>`
+:`<span><i class="pf-fr-key pf-fr-b50"></i>Middle 50% of ballots</span><span><i class="pf-fr-key pf-fr-b80"></i>Middle 80%</span>`)
++ `<span><i class="pf-bs-key pf-bs-me"></i>This ballot</span>${bvs?`<span><i class="pf-sw-poll"></i>Poll</span>`:`<span><b class="pf-poll-key">#</b>Poll rank</span>`}</span>`;
+let h=`<div class="pf-bd-head"><span class="pf-bd-title"><span class="pf-sub">${(PF_LENSES.find(l=>l.id===_profile.lens)||PF_LENSES[0]).label}</span>${legend}</span>`
++ `<span class="pf-seg" role="group">${PF_LENSES.map(l=>`<button type="button" data-pf-lens="${l.id}" aria-pressed="${_profile.lens===l.id}">${l.label}</button>`).join("")}</span></div>`;
+h +=`<div class="pf-ls ${bvs?"pf-ls-bvs":"pf-ls-field"}"><div class="pf-lr pf-lr-head"><span>#</span><span>Team</span><span>#1 → ${bvs?`${PF_BVS_MAX}+`:"NR"}</span>${bvs?"":"<span>vs poll</span>"}</div>`;
+W.mine.teams.forEach(t=>{
+const me=W.me[t],poll=W.p.poll[t],open=_profile.open===t;
+let cmp,plot,end,tone="";
+if(bvs){
+const b=W.bpi?.[t],so=W.sor?.[t];
+cmp=null;end=null;
+const stack=Math.abs(capB(b)- capB(so))<=1,num=(v,cls,pos)=>
+`<b class="pf-bs-num ${cls}${stack?` pf-bs-${pos}`:""}" style="left:${XB(v)}%">${v??"—"}</b>`;
+plot=noSnap?"":`<i class="pf-bs-span" style="left:${Math.min(XB(b),XB(so))}%;right:${(100 - Math.max(XB(b),XB(so))).toFixed(1)}%"></i>`
++(poll?`<i class="pf-fr-tick" style="left:${XB(poll)}%"></i>`:"")
++ `<i class="pf-fr-dot" style="left:${XB(me)}%"></i>` + num(b,"pf-num-bpi","hi")+ num(so,"pf-num-sor","lo");
+}else{
+const g=(poll??PF_NR)- me;
+tone=g>0?" vp-pos":g<0?" vp-neg":"";
+cmp=null;
+end=g===0?"0":`${g>0?"▲":"▼"}${Math.abs(g)}`;
+const q=W.mid[t],band=(a,b,cls)=>a>25?"":`<i class="pf-fr-band ${cls}" style="left:${X(Math.round(a))}%;right:${(100 - X(Math.round(b))).toFixed(1)}%"></i>`;
+plot=band(q.p10,q.p90,"pf-fr-b80")+ band(q.p25,q.p75,"pf-fr-b50")
++ `<i class="pf-fr-dot" style="left:${X(me)}%"></i>` +(poll?`<b class="pf-fr-poll" style="left:${X(poll)}%">${poll}</b>`:"");
+}
+h +=`<button type="button" class="pf-lr${open?" pf-lr-open":""}" data-pf-team="${esc(t)}" aria-expanded="${open}">`
++ `<span class="pf-lr-rk">${me}</span><span class="pf-lr-team">${_vpLogo(t)}<span>${esc(shortTeamName(t))}</span></span>`
++(cmp==null?"":`<span class="pf-lr-cmp">${cmp}</span>`)+ `<span class="pf-lr-plot">${plot}</span>`
++(end==null?"":`<span class="pf-lr-gap${tone}">${end}</span>`)+ `</button>`;
+if(open)h +=_pfTeamDetailHtml(W,t);
+});
+return h + `</div>`;
+}
+function _pfTeamDetailHtml(W,t){
+const rk=v=>v==null||v>=PF_NR?"NR":`#${v}`;
+const me=W.me[t],was=W.last?.[t],pw=W.prevPoll?.poll[t],pn=W.p.poll[t];
+const mv=(a,b)=>{const d=(a??PF_NR)-(b??PF_NR);return d?` <span class="${d>0?"vp-pos":"vp-neg"}">${d>0?"▲":"▼"}${Math.abs(d)}</span>`:"";};
+const d=(was??PF_NR)- me,dp=(pw??PF_NR)-(pn??PF_NR);
+const read=!W.last?"":d===0?"Held in place.":Math.sign(d)!==Math.sign(dp)&&dp!==0?"Against the way the poll moved."
+:Math.abs(d)>=Math.abs(dp)+ 5?"A bigger move than the poll's.":"In step with the poll.";
+return `<div class="pf-lr-detail">`
++ `<div class="pf-lr-moves"><span>Voter: <b>${W.last?`${rk(was)} → `:""}${rk(me)}</b>${W.last?mv(was,me):""}</span>`
++ `<span>Poll <b>${W.prevPoll?`${rk(pw)} → `:""}${rk(pn)}</b>${W.prevPoll?mv(pw,pn):""}</span>`
++(read?`<span class="vp-h-dim">${read}</span>`:"")+ `</div>`
++ `<div class="pf-lr-facts">${W.bpi?`<span class="pf-num-bpi">BPI <b>${W.bpi[t]??"—"}</b></span><span class="pf-num-sor">SOR <b>${W.sor[t]??"—"}</b></span>`:""}`
++ `<span>Field <b>${rk(W.best[t])}–${rk(W.worst[t])}</b> · on ${W.cnt[t]} of ${W.p.n} ballots</span></div>`
++ `<div class="pf-lr-games" data-team="${_pfEsc(t)}"></div></div>`;
+}
+function _pfWeekClick(e,view,W){
+const t=e.target.closest("[data-pf-lens], [data-pf-team]");
+if(!t)return;
+const d=t.dataset;
+if(d.pfLens){_profile.lens=d.pfLens;localStorage.setItem("pfLens",d.pfLens);}
+else if(d.pfTeam)_profile.open=_profile.open===d.pfTeam?null:d.pfTeam;
+const slot=view.querySelector(".pf-list-slot");
+slot.innerHTML=_pfListHtml(W);
+_pfFillGames(slot,W);
+initRecordsLogos(slot);
+const again=d.pfLens?slot.querySelector(`[data-pf-lens="${d.pfLens}"]`)
+:slot.querySelector(`[data-pf-team="${CSS.escape(d.pfTeam)}"]`);
+again?.focus();
+}
+const _pfGameMemo={};
+function _pfGames(W,team){
+const id=espnIdFor(team),win=pollResultsWindow(W.p.weekId);
+if(!id)return Promise.resolve(null);
+if(!win)return Promise.resolve([]);
+return(_pfGameMemo[`${W.p.weekId}|${team}`]||=fetchTeamSchedule(id,W.year).then(s=>s.games.filter(g=>{
+const t=Date.parse(g.date);
+return g.result&&t>win.start&&t<=win.end;
+}),()=>null));
+}
+function _pfFillGames(root,W){
+const opp=g=>`${g.oppRank?`#${g.oppRank} `:""}${_pfEsc(g.opp.key?shortTeamName(g.opp.key):g.opp.name||"?")}`;
+const score=g=>`${Math.max(g.us,g.them)}–${Math.min(g.us,g.them)}`;
+root.querySelectorAll(".pf-lr-games:not([data-done])").forEach(el=>{
+el.dataset.done="1";
+el.innerHTML=`<span class="vp-h-dim">Loading results…</span>`;
+_pfGames(W,el.dataset.team).then(games=>{
+if(!el.isConnected)return;
+if(!games){el.innerHTML=`<span class="vp-h-dim">Results unavailable.</span>`;return;}
+el.innerHTML=games.length?games.map(g=>`<span class="pf-gm"><b class="pf-gm-r ${g.result==="W"?"vp-pos":"vp-neg"}">${g.result}</b>`
++ `${g.site==="A"?"@":"vs"} ${opp(g)} ${score(g)}</span>`).join("")
+:`<span class="vp-h-dim">No games since the last poll.</span>`;
+});
+});
 }
 let _pfMeasureCtx=null;
 function _pfTextW(t){
@@ -5726,80 +5936,6 @@ const half=(W - mg.l - mg.r)/ Math.max(1,weeks.length - 1)/ 2;
 s +=`<rect class="pf-hit pf-hit-quiet" x="${(X(i)- half).toFixed(1)}" y="${mg.t}" width="${(2*half).toFixed(1)}" height="${H - mg.t - mg.b}"><title>${label}</title></rect>`;
 });
 return s + `</svg>`;
-}
-function _pfRenderBreakdown(view,activeTab,snaps){
-const esc=_pfEsc,CAP=26,NR=36,MAXR=35;
-const block=document.getElementById(activeTab.dataset.week);
-const sections=block?block.querySelectorAll(".ballot-section"):[];
-let ballot=null;
-for(const sec of[sections[0],sections[1]]){
-sec?.querySelectorAll(".voter-row").forEach(row=>{
-if(!ballot&&getVoterName(row)===_profile.name)
-ballot=Array.from(row.querySelectorAll(".team-logo")).map(i=>i.dataset.team).slice(0,25);
-});
-if(ballot)break;
-}
-const cons=(renderedConsensusOrder(sections)||[]).slice(0,25);
-const tabs=getSortedTabs().filter(t=>t.dataset.year===activeTab.dataset.year);
-let snap=null;
-try{snap=bpiSnapshotForTab(snaps||[],tabs,tabs.indexOf(activeTab));}catch{snap=null;}
-if(!snap?.sor?.length)snap=null;
-const bpi=snap?Object.fromEntries(snap.teams.map(t=>[t[0],t[1]])):{};
-const sor=snap?Object.fromEntries(snap.sor.map(t=>[t[0],t[1]])):{};
-const vr=ballot?Object.fromEntries(ballot.map((t,i)=>[t,i + 1])):null;
-const cr=Object.fromEntries(cons.map((t,i)=>[t,i + 1]));
-const cap=v=>Math.min(v??CAP,CAP);
-view.querySelector(".pf-bd-legend").innerHTML=`<span><b class="pf-lg-num pf-num-me">#</b>This ballot</span><span><i class="pf-sw-tick"></i>Poll consensus</span>`
-+(snap?`<span><b class="pf-lg-num pf-num-bpi">#</b>BPI</span><span><b class="pf-lg-num pf-num-sor">#</b>SOR</span>`:"");
-let teams=[...new Set([...cons,...(ballot||[])])];
-teams.sort((a,b)=>(cr[a]??99)-(cr[b]??99)||(vr?.[a]??99)-(vr?.[b]??99)||cap(bpi[a])- cap(bpi[b])||a.localeCompare(b));
-const host=view.querySelector(".pf-bd");
-let note="";
-if(!ballot)note +=`<div class="pf-note">${esc(_profile.name)} has no ballot this week. The poll${snap?", BPI and SOR are":" is"} shown without it.</div>`;
-if(!snap)note +=`<div class="pf-cap">No BPI/SOR snapshot for this week.</div>`;
-host.innerHTML=note +(teams.length?`<div class="pf-bd-row pf-bd-axis"><div></div><div class="pf-bd-plot"></div></div>`
-+ teams.map(t=>`<div class="pf-bd-row" data-team="${esc(t)}"><div class="pf-bd-team"><img class="records-logo" data-team="${esc(t)}" alt=""><span>${esc(shortTeamName(t))}</span></div><div class="pf-bd-plot"></div></div>`).join(""):`<div class="pf-empty">No teams to show.</div>`);
-const plot=host.querySelector(".pf-bd-plot");
-if(!plot)return;
-const W=Math.max(150,plot.clientWidth),pad=9;
-const X=_pfScale(1,NR,pad,W - pad),pos=v=>X(v==null||v>MAXR?NR:v);
-let ax=`<svg width="${W}" height="20" viewBox="0 0 ${W} 20">`;
-for(const t of[1,5,10,15,20,25,30])ax +=`<text class="pf-tick" x="${X(t)}" y="14" text-anchor="middle">#${t}</text>`;
-ax +=`<text class="pf-tick" x="${X(NR)}" y="14" text-anchor="middle">NR</text></svg>`;
-plot.innerHTML=ax;
-const rk=v=>v==null?"NR":"#" + v;
-host.querySelectorAll(".pf-bd-row[data-team] .pf-bd-plot").forEach(cell=>{
-const t=cell.parentElement.dataset.team,H=26,y=H / 2;
-const tip=`${shortTeamName(t)}: ${vr?`${_profile.name} ${rk(vr[t])}, `:""}poll ${rk(cr[t])}${snap?`, BPI ${rk(bpi[t])}, SOR ${rk(sor[t])}`:""}`;
-let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><title>${esc(tip)}</title>`;
-for(const k of[5,10,15,20,25])s +=`<line class="pf-grid" x1="${X(k)}" x2="${X(k)}" y1="4" y2="${H - 4}"/>`;
-if(snap)s +=`<line class="pf-span" x1="${pos(bpi[t])}" x2="${pos(sor[t])}" y1="${y}" y2="${y}"/>`;
-const nums=[];
-if(vr)nums.push(["me",vr[t]]);
-if(snap)nums.push(["bpi",bpi[t]],["sor",sor[t]]);
-const items=nums.map(([k,v])=>({k,x:pos(v),label:v==null?"NR":String(v)})).sort((a,b)=>a.x - b.x);
-const BD_NUM_GAP=16,offs={1:[0],2:[-5,5],3:[-8,0,8]};
-const groups=[];
-for(let i=0;i<items.length;){
-let j=i + 1;
-while(j<items.length&&items[j].x - items[j - 1].x<BD_NUM_GAP)j++;
-groups.push(items.slice(i,j));
-i=j;
-}
-if(cr[t]!=null){
-const cx=pos(cr[t]);
-const halfW=(it,solo)=>it.label.length*(solo?4.3:3.4)+ 1.5;
-const hit=groups.find(g=>g.some(it=>Math.abs(cx - it.x)<halfW(it,g.length===1)));
-if(!hit)s +=`<line class="pf-cons" x1="${cx}" x2="${cx}" y1="${y - 5.5}" y2="${y + 5.5}"/>`;
-else if(hit.length===1)s +=`<circle class="pf-cons-dot" cx="${cx}" cy="${y - 10}" r="1.5"/><circle class="pf-cons-dot" cx="${cx}" cy="${y + 10}" r="1.5"/>`;
-}
-for(const grp of groups){
-const o=offs[grp.length];
-grp.forEach((it,n)=>s +=`<text class="pf-num pf-num-${it.k}${grp.length===1?" pf-num-solo":""}" x="${it.x}" y="${y + o[n]}" text-anchor="middle" dominant-baseline="central">${it.label}</text>`);
-}
-cell.innerHTML=s + `</svg>`;
-});
-initRecordsLogos(host);
 }
 const VP_TABLE_SHOWN=25;
 const VP_ACTIVE_RATE=0.8;
@@ -6212,6 +6348,7 @@ return `<div class="vp-x">`
 + `<div class="vp-x-foot">${pal("Ballot twin",twin)}<span class="vp-x-gap"></span>`
 +(dev?`<button type="button" class="vp-btn" data-vp-tag="${esc(r.name)}">${tagged?"Untag":"Tag"}</button>`:"")
 +(focus&&!tagged?`<button type="button" class="vp-btn" data-vp-cmp="${esc(r.name)}">Compare with ${esc(focus.name)}</button>`:"")
++ `<button type="button" class="vp-btn" data-vp-hist="${esc(r.name)}">History</button>`
 +(dev?`<button type="button" class="vp-btn vp-btn-main" data-vp-open="${esc(r.name)}">Profile</button>`:"")+ `</div></div>`;
 }
 function _vpFillDetails(root){
@@ -6468,7 +6605,7 @@ const btns=[...document.querySelectorAll("#season-stats-title .vp-zoom-btn")].fi
 }
 return;
 }
-const t=e.target.closest("[data-vp-sort], [data-vp-open], [data-vp-cmp], [data-vp-tag], [data-pf-compare], [data-vp-more], [data-vp-filter], [data-vp-view], [data-vp-row]");
+const t=e.target.closest("[data-vp-sort], [data-vp-open], [data-vp-hist], [data-vp-cmp], [data-vp-tag], [data-pf-compare], [data-vp-more], [data-vp-filter], [data-vp-view], [data-vp-row]");
 if(!t)return;
 const d=t.dataset;
 if(d.vpSort!=null){
@@ -6477,6 +6614,10 @@ if(k===S.sort)S.dir=S.dir==="asc"?"desc":"asc";
 else{S.sort=k;S.dir=k==="name"||k==="dist"?"asc":"desc";}
 }else if(d.vpOpen!=null){
 showVoterProfile(d.vpOpen);
+document.getElementById("voter-history-box").scrollTop=0;
+return;
+}else if(d.vpHist!=null){
+showVoterHistory(d.vpHist);
 document.getElementById("voter-history-box").scrollTop=0;
 return;
 }else if(d.vpCmp!=null){
