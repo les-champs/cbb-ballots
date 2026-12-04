@@ -1078,7 +1078,7 @@ kbd {
 #season-stats-table.season-records > thead > tr > th, #season-stats-table.season-records > tbody > tr > td { border-right: none; }
 #season-stats-table.season-records > thead > tr > th:nth-child(6):not(:last-child), #season-stats-table.season-records > tbody > tr > td:nth-child(6):not(:last-child) { border-right: 1px solid var(--color-border-nth); }
 #season-stats-table.season-records tr.records-team-row { cursor: pointer; }
-/* No hover highlight in the Records views (Team Stats / UserRank); the MM + P12 report keeps it */
+/* No hover highlight in the Records views (Team Stats / Ranking Tool); the MM + P12 report keeps it */
 #season-stats-table.season-mmp12 tr.records-team-row:hover > td,
 #season-stats-table.season-records tr.records-team-row.expanded > td { background: var(--color-bg-spread-hover); }
 /* Expanded game list (Records row click) */

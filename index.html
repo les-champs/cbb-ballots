@@ -1104,7 +1104,7 @@ kbd {
 #season-stats-table.season-records > thead > tr > th, #season-stats-table.season-records > tbody > tr > td { border-right: none; }
 #season-stats-table.season-records > thead > tr > th:nth-child(6):not(:last-child), #season-stats-table.season-records > tbody > tr > td:nth-child(6):not(:last-child) { border-right: 1px solid var(--color-border-nth); }
 #season-stats-table.season-records tr.records-team-row { cursor: pointer; }
-/* No hover highlight in the Records views (Team Stats / UserRank); the MM + P12 report keeps it */
+/* No hover highlight in the Records views (Team Stats / Ranking Tool); the MM + P12 report keeps it */
 #season-stats-table.season-mmp12 tr.records-team-row:hover > td,
 #season-stats-table.season-records tr.records-team-row.expanded > td { background: var(--color-bg-spread-hover); }
 /* Expanded game list (Records row click) */
@@ -9527,7 +9527,7 @@ return[...new Set(pickerSavedOrder(season))].filter(k=>byKey.has(k));
 async function pickerTop25(season){
 const[records]=await Promise.all([fetchSeasonRecords(season),fetchQuads(season)]);
 const cands=pickerCandidates(season,records);
-if(!cands.length)throw new Error("No UserRank data yet");
+if(!cands.length)throw new Error("No Ranking Tool data yet");
 if(!pickerOrder(season,cands).length)throw new Error("no teams added yet");
 const byKey=new Map(cands.map(c=>[c.key,c]));
 return pickerOrder(season,cands).slice(0,25).map(k=>byKey.get(k))
@@ -9925,16 +9925,16 @@ return lines.join("\n");
 function shareFileName(m){
 const slug=m.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"ballot";
 const wk=(m.weekLabel.match(/\d+/)||["0"])[0].padStart(2,"0");
-return `cbb-poll-${m.season}-week${wk}-${_share.src==="tool"?"userrank-":""}${slug}.png`;
+return `cbb-poll-${m.season}-week${wk}-${_share.src==="tool"?"ranking-tool-":""}${slug}.png`;
 }
 function shareOptionsHtml(){
 const seg=(k,list)=>`<div class="share-seg" data-k="${k}">${list.map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join("")}</div>`;
 return `
     <button type="button" id="share-more-btn" class="settings-item share-more-btn" aria-controls="share-opts">Customize</button>
     <div class="share-group"><h3 class="settings-group">Ballot</h3>
-      ${seg("src",[["ballot","Ballot"],["tool","UserRank"]])}
+      ${seg("src",[["ballot","Ballot"],["tool","Ranking Tool"]])}
       <div class="share-row"><select id="share-voter" class="settings-select" aria-label="Voter"></select><select id="share-week" class="settings-select" aria-label="Week"></select></div>
-      <div class="share-hint" id="share-tool-hint">Your UserRank order. Pick your voter name for the flair and previous ballot.</div>
+      <div class="share-hint" id="share-tool-hint">Your Ranking Tool order. Pick your voter name for the flair and previous ballot.</div>
     </div>
     <div class="share-group share-adv"><h3 class="settings-group">Name</h3>
       ${seg("nameMode",[["voter","Voter Name"],["custom","Other"]])}
@@ -10029,7 +10029,7 @@ if(m?.flair)shareEnsureColor(m.flair);
 shareSyncOptions();
 const cap=document.getElementById("share-caption");
 if(!m){
-cap.textContent=s.src==="tool"?(s.toolError?`Couldn't load the UserRank order (${s.toolError}).`:"Loading the UserRank order…"):"No ballot.";
+cap.textContent=s.src==="tool"?(s.toolError?`Couldn't load the Ranking Tool order (${s.toolError}).`:"Loading the Ranking Tool order…"):"No ballot.";
 return;
 }
 const token=++_shareRenderToken;
@@ -11286,7 +11286,7 @@ const modal=document.getElementById("season-stats-modal");
 const title=document.getElementById("season-stats-title");
 const table=document.getElementById("season-stats-table");
 if(_recordsView!=="picker"||!pickerAvailable(currentYear))_recordsView="all";
-const viewLabel=_recordsView==="picker"?"UserRank":"Team Stats";
+const viewLabel=_recordsView==="picker"?"Ranking Tool":"Team Stats";
 title.innerHTML=`<span class="records-title-main">${currentYear}${isApMode?" AP":""} ${viewLabel}</span>`
 + `<span class="records-note records-title-note"></span>`;
 table.classList.remove("season-voters","season-mmp12","season-vp","season-report");
