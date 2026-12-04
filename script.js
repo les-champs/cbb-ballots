@@ -7900,12 +7900,12 @@ function showSeasonStatsModal(mode = "records") {
 
     title.innerHTML = seasonModalTitleHtml(currentYear, isApMode, mode);
     if (mode === "voters" && !isApMode && profileSeasonAvailable(currentYear)) {
-        table.classList.remove("season-voters", "season-records", "season-mmp12");
+        table.classList.remove("season-voters", "season-records", "season-mmp12", "season-report");
         showVotersPage(currentYear, weekBallots, voterWeeksVoted, totalWeeks);
         return;
     }
     table.classList.toggle("season-voters", mode === "voters");
-    table.classList.remove("season-records", "season-mmp12", "season-vp");
+    table.classList.remove("season-records", "season-mmp12", "season-vp", "season-report");
     document.getElementById("season-stats-box").style.minHeight = "";   // the Voters search height hold
 
     if (mode === "voters") {
@@ -8128,7 +8128,8 @@ function buildSeasonTeamStatsHtml(s, { expandable = false } = {}) {
 // (Season / Path / Voters) over #, logo, Team (+ muted W-L), Share (season points ÷ (official
 // ballots × 25), a bar and %), Avg rank (unranked = 26), Path (one cell per poll shaded by the
 // team's points-rank tier: #1, 2–5, 6–10, 11–15, 16–25, blank = unranked), Peak (best points
-// rank, ×N polls there), #1 Supporter, #1 Hater. Sorted by season points, which is the same order
+// rank, ×N polls there), Highest Confidence, Lowest Confidence (headers renamed from #1 Supporter /
+// #1 Hater 2026-12-03). Sorted by season points, which is the same order
 // as Share. A thin rule after every 5th team; the first YEAR_TABLE_SHOWN rows show, the rest behind
 // "Show N more teams" (_yearMoreOpen, kept across re-renders). Records come from one
 // fetchSeasonRecords() call (2025+). For 2025+ seasons rows open a detail row
@@ -8170,7 +8171,7 @@ function buildYearTeamTableHtml(s, { expandable = false } = {}) {
     let html = `<thead><tr class="ys-groups"><th colspan="3"></th><th colspan="2">Season</th><th colspan="2">Path</th><th colspan="2">Voters</th></tr>
         <tr><th>#</th><th></th><th class="team-col">Team</th><th class="ys-share">Share</th><th class="ys-avg">Avg rank</th>
         <th class="ys-path-h">${polls.length ? `<span>${_wsEsc(yearPollLabel(polls[0].tab, true))}</span><span>${_wsEsc(yearPollLabel(polls[polls.length - 1].tab, true))}</span>` : ""}</th>
-        <th class="ys-peak">Peak</th><th class="fan-col">#1 Supporter</th><th class="fan-col">#1 Hater</th></tr></thead><tbody>`;
+        <th class="ys-peak">Peak</th><th class="fan-col">Highest Confidence</th><th class="fan-col">Lowest Confidence</th></tr></thead><tbody>`;
     allTeams.forEach((team, i) => {
         const esc = _wsEsc(team);
         const share = maxPts ? teamTotalPts[team] / maxPts : 0;
@@ -9007,7 +9008,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
     const viewLabel = _recordsView === "picker" ? "UserRank" : "Team Stats";
     title.innerHTML = `<span class="records-title-main">${currentYear}${isApMode ? " AP" : ""} ${viewLabel}</span>`
         + `<span class="records-note records-title-note"></span>`;
-    table.classList.remove("season-voters", "season-mmp12", "season-vp");
+    table.classList.remove("season-voters", "season-mmp12", "season-vp", "season-report");
     document.getElementById("season-stats-box").style.minHeight = "";   // the Voters search height hold
     table.classList.add("season-records");
 
@@ -11162,14 +11163,737 @@ function buildMmP12TableHtml(season, weekId, prevWeekId, showAp, data, error) {
     return `${head}<tbody>${body || `<tr><td colspan="${COLS}" class="records-msg">No Mid-Major or Pac-12 team received votes this week or the previous poll.</td></tr>`}</tbody>`;
 }
 
+// ── Reports: shared framework ──────────────────────────────────────────────
+// Every report but MM + P12 is a REPORTS[id] spec drawn by showReport(id) into the Year window
+// (#season-stats-modal). The table gets classes season-records season-mmp12 season-report and
+// data-report = id, so it shares MM + P12's look, header sorting and click-to-expand game lists.
+// Shown seasons (2025+) only. Week navigation re-runs the open report (refreshWeekWindows()).
+//   spec = {title, needs: {quads, ap, games}, gate(ctx) → message | null,
+//           build(ctx, env) → {rows, cols, lead?: "team" | "none", expand?: false, line?(x, i, rows),
+//                              empty, note?}}
+//   ctx  = reportCtx(): season, weekId, weekLabel, prevWeekId, seasonTabs (this season's polls up to
+//          the active one, oldest first), isAp (AP ballots), latest (the newest poll)
+//   env  = {records (fetchSeasonRecords(), null while loading), recError, qd (_quadsData[season]),
+//          ap (espnApPollForWeek(): undefined while loading, null if ESPN has none),
+//          games (loadWeekGames(): undefined while loading)}
+//   col  = {k, label, tip, dir (1 = ascending on the first click), sep (line after), show, cell(x), val(x)}
+// Rows for teams carry team (ballot / logo name), key (canonical, CONFERENCE_DATA.aliases applied),
+// id (ESPN), r (ESPN record), t (_quadsData team) from _rTeam(). Header clicks cycle default
+// direction → reversed → the report's own order (_rptSort[id]).
+let _rptToken = 0;
+const _rptSort = {};            // report id → {key, dir} | null
+const _rptAp = {};              // weekId → espnApPollForWeek() result (null: ESPN has none)
+const _rptGames = {};           // weekId → loadWeekGames() result
+
+const _rAlias = k => (CONFERENCE_DATA.aliases || {})[k] || k;
+// "+3" / "−3" (rounded to digits), green / red unless plain; "0" for zero; "—" for null.
+function _rSigned(v, digits = 0, suffix = "", plain = false) {
+    if (v == null || Number.isNaN(v)) return "—";
+    const r = Number(v.toFixed(digits));
+    if (!r) return (0).toFixed(digits) + suffix;
+    const s = `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(digits)}${suffix}`;
+    return plain ? s : `<span class="${r > 0 ? "delta-up" : "delta-down"}">${s}</span>`;
+}
+// A poll rank: "NR" without votes, dimmed past #25 (rank among every vote-getter).
+const _rRk = r => r == null ? "NR" : r > 25 ? `<span class="mm-dim">${r}</span>` : String(r);
+const _r26 = r => r == null || r > 25 ? 26 : r;
+
+function reportCtx() {
+    const activeTab = document.querySelector(".week-tab.active");
+    if (!activeTab) return null;
+    const isApMode = _apCurrentYear !== null;
+    const season = isApMode ? String(_apCurrentYear) : activeTab.dataset.year;
+    const weekId = isApMode && _apCurrentWeekNum !== null ? `week-ap-${_apCurrentYear}-${_apCurrentWeekNum}` : activeTab.dataset.week;
+    const tabs = isApMode ? getSortedApTabs() : getSortedTabs();
+    const weekTab = tabs.find(t => t.dataset.week === weekId) || activeTab;
+    const idx = tabs.indexOf(weekTab);
+    const prevTab = idx >= 0 && tabs[idx + 1]?.dataset.year === weekTab.dataset.year ? tabs[idx + 1] : null;
+    const seasonTabs = (idx >= 0 ? tabs.slice(idx) : [weekTab]).filter(t => t.dataset.year === weekTab.dataset.year).reverse();
+    return {
+        season, weekId, weekTab, isApMode,
+        isAp: isApMode || ON_AP_PAGE || weekId.startsWith("week-ap-"),
+        weekLabel: weekTextLabel(weekTab) || `Week ${displayWeekNum(weekTab)}`,
+        prevWeekId: prevTab?.dataset.week || null, seasonTabs, latest: idx === 0,
+    };
+}
+const _rWeekShort = tab => weekTextLabel(tab) || `Wk ${displayWeekNum(tab)}`;
+
+// One poll from its official ballots (same points as Official Overall): pts / spots / rank (competition
+// ranking among every vote-getter) keyed by ballot name, plus rankK / nameK by canonical key.
+function reportPoll(weekId) {
+    const week = (weekId && buildDeltaData(true)[weekId]) || {};
+    const ballots = Object.entries(week).filter(([u]) => u !== "Official Overall" && u !== "AP Overall").map(([, ts]) => ts.slice(0, 25));
+    const pts = {}, spots = {};
+    ballots.forEach(b => b.forEach((t, i) => {
+        if (!t) return;
+        pts[t] = (pts[t] || 0) + 25 - i;
+        (spots[t] || (spots[t] = [])).push(i + 1);
+    }));
+    const order = Object.keys(pts).sort((a, b) => pts[b] - pts[a]);
+    const rank = {}, rankK = {}, nameK = {};
+    order.forEach((t, i) => {
+        rank[t] = i && pts[order[i - 1]] === pts[t] ? rank[order[i - 1]] : i + 1;
+        rankK[_rAlias(t)] = rank[t];
+        nameK[_rAlias(t)] = t;
+    });
+    const n = ballots.length;
+    return {
+        n, pts, spots, order, rank, rankK, nameK, nr: order.length + 1,
+        top25: order.filter(t => rank[t] <= 25),
+        votes: t => (spots[t] || []).length,
+        pct: t => n ? (pts[t] || 0) / (25 * n) * 100 : null,
+    };
+}
+
+// Metrics rank for every team in the season's quads data: by the average of the NET rank (once
+// NET is the season's ranking), the BPI rank (by BPI score) and the SOR rank, whichever exist;
+// ties by SOR, then BPI. null without data.
+function reportMetrics(qd) {
+    if (!qd?.teams) return null;
+    const teams = qd.teams;
+    const bpiRank = {};
+    const byBpi = Object.entries(teams).filter(([, t]) => t.bpi != null).sort((a, b) => b[1].bpi - a[1].bpi);
+    byBpi.forEach(([k, t], i) => { bpiRank[k] = i && byBpi[i - 1][1].bpi === t.bpi ? bpiRank[byBpi[i - 1][0]] : i + 1; });
+    const useNet = qd.source === "net";
+    const hasSor = Object.values(teams).some(t => t.sor != null);
+    const comp = {};
+    Object.entries(teams).forEach(([k, t]) => {
+        const parts = [useNet ? t.rank : null, bpiRank[k], t.sor].filter(v => v != null);
+        if (parts.length) comp[k] = parts.reduce((a, b) => a + b, 0) / parts.length;
+    });
+    const order = Object.keys(comp).sort((a, b) => comp[a] - comp[b]
+        || (teams[a].sor ?? 999) - (teams[b].sor ?? 999) || (bpiRank[a] ?? 999) - (bpiRank[b] ?? 999));
+    const rank = {};
+    order.forEach((k, i) => { rank[k] = i + 1; });
+    const label = [useNet && "NET", byBpi.length && "BPI", hasSor && "SOR"].filter(Boolean).join(" + ");
+    return { bpiRank, rank, label };
+}
+
+function _rTeam(team, env, m) {
+    const key = _rAlias(team);
+    const id = espnIdFor(team);
+    return {
+        team, key, id,
+        r: id && env.records ? env.records.byId[id] || null : null,
+        t: env.qd?.teams?.[key] || null,
+        bpiRank: m?.bpiRank[key] ?? null,
+        mRank: m?.rank[key] ?? null,
+    };
+}
+
+// Columns most reports end with: record, quads and metrics (by key; shown only when the season has them).
+function _rStdCols(ctx, env, m) {
+    const qAvail = quadsAvailable(ctx.season);
+    const qd = env.qd;
+    const hasQuadsFile = !!QUAD_FILES?.[ctx.season]?.quads;
+    const blank = qAvail && !qd ? "…" : "—";
+    const recBlank = env.records || env.recError ? "—" : "…";
+    const rec = s => { const x = _mmRec(s); return x ? x.w + x.w / 100 - x.l / 1000 : null; };
+    return {
+        wl: { k: "wl", label: "W-L", tip: "Record (ESPN)", dir: -1, show: true,
+            cell: x => x.r ? `<b>${x.r.wins}-${x.r.losses}</b>` : recBlank,
+            val: x => x.r ? x.r.wins / Math.max(1, x.r.wins + x.r.losses) + x.r.wins / 1e4 : null },
+        conf: { k: "conf", label: "Conf", tip: "Conference record (ESPN)", dir: -1, show: true,
+            cell: x => x.r ? _wsEsc(x.r.confRecord || "—") : recBlank, val: x => rec(x.r?.confRecord) },
+        q1: { k: "q1", label: "Q1", tip: `Quad 1 record (${qAvail === "net" ? "NCAA NET" : "BPI-based, unofficial"})`, dir: -1, show: !!qAvail,
+            cell: x => x.t?.q1 ?? blank, val: x => rec(x.t?.q1) },
+        net: { k: "net", label: "NET", tip: "NCAA NET rank", dir: 1, show: qAvail === "net",
+            cell: x => x.t?.rank ?? blank, val: x => x.t?.rank ?? null },
+        bpiRk: { k: "bpiRk", label: "BPI Rk", tip: "BPI rank (ESPN)", dir: 1, show: hasQuadsFile,
+            cell: x => x.bpiRank ?? blank, val: x => x.bpiRank },
+        sor: { k: "sor", label: "SOR", tip: "Strength of Record rank (ESPN)", dir: 1, show: hasQuadsFile && Number(ctx.season) >= RESUME_FROM_SEASON,
+            cell: x => x.t?.sor ?? blank, val: x => x.t?.sor ?? null },
+        sos: { k: "sos", label: "SOS", tip: "Strength of Schedule rank (ESPN)", dir: 1, show: hasQuadsFile && Number(ctx.season) >= RESUME_FROM_SEASON,
+            cell: x => x.t?.sos ?? blank, val: x => x.t?.sos ?? null },
+        metrics: { k: "metrics", label: "Metrics", dir: 1, show: !!qAvail,
+            tip: `Rank by the average of the team's ${m?.label || "NET / BPI / SOR"} ranks`,
+            cell: x => x.mRank ?? blank, val: x => x.mRank },
+    };
+}
+const _rPollCols = (cur, prev) => ({
+    rk: { k: "rk", label: "Rk", tip: "Poll rank (points)", dir: 1, show: true, cell: x => _rRk(x.rank), val: x => x.rank ?? 999 },
+    prk: { k: "prk", label: "P. Rk", tip: "Previous poll rank", dir: 1, show: !!prev,
+        cell: x => `<span class="mm-dim">${x.prevRank ?? "NR"}</span>`, val: x => x.prevRank ?? 999 },
+    drk: { k: "drk", label: "ΔRk", tip: "Rank change (+ = up; NR counts as one past the last vote-getter)", dir: -1, show: !!prev,
+        cell: x => _rSigned(x.dRank), val: x => x.dRank },
+    pct: { k: "pct", label: "Pts %", tip: `% of max points (${25 * cur.n})`, dir: -1, show: true,
+        cell: x => x.pct ? `<span title="${cur.pts[x.team] || 0} pts">${x.pct.toFixed(1)}%</span>` : "—", val: x => x.pct },
+    dpct: { k: "dpct", label: "Pts Δ%", tip: "Pts % change since the previous poll", dir: -1, show: !!prev,
+        cell: x => _rSigned(x.dPct, 1, "%"), val: x => x.dPct },
+    votes: { k: "votes", label: "Voters", tip: "Official voters who ranked the team", dir: -1, show: true,
+        cell: x => `${x.votes}<span class="mm-of">/${cur.n}</span>`, val: x => x.votes },
+    dvotes: { k: "dvotes", label: "ΔVoters", tip: "Voter change", dir: -1, show: !!prev,
+        cell: x => _rSigned(x.dVotes, 0, "", true), val: x => x.dVotes },
+});
+// Poll fields for a team row: rank, prevRank, dRank (NR = one past the last vote-getter), pct, dPct, votes, dVotes.
+function _rPollFields(x, cur, prev) {
+    x.rank = cur.rank[x.team] ?? null;
+    x.pct = cur.pct(x.team);
+    x.votes = cur.votes(x.team);
+    if (prev) {
+        x.prevRank = prev.rank[x.team] ?? null;
+        x.dRank = (x.prevRank ?? prev.nr) - (x.rank ?? cur.nr);
+        x.dPct = cur.pct(x.team) - prev.pct(x.team);
+        x.dVotes = x.votes - prev.votes(x.team);
+    }
+    return x;
+}
+
+function showReport(id) {
+    const spec = REPORTS[id];
+    const ctx = reportCtx();
+    if (!spec || !ctx) return;
+    const modal = document.getElementById("season-stats-modal");
+    const title = document.getElementById("season-stats-title");
+    const table = document.getElementById("season-stats-table");
+    _recordsRenderToken++;          // drop any Records render still in flight
+    _mmToken++;                     // and any MM + P12 render (this table keeps its season-mmp12 look)
+    const token = ++_rptToken;
+    table.className = "season-records season-mmp12 season-report";
+    table.dataset.report = id;
+    document.getElementById("season-stats-box").style.minHeight = "";
+    const head = `${ctx.season}${ctx.isApMode ? " AP" : ""} ${ctx.weekLabel} — ${spec.title}`;
+    const titleHtml = note => `<span class="records-title-main">${_wsEsc(head)}</span>`
+        + (note ? `<span class="records-note records-title-note">${note}</span>` : "");
+    const live = () => token === _rptToken && table.classList.contains("season-report") && table.dataset.report === id;
+
+    const gate = isHiddenYear(ctx.season) ? "Reports start with the 2025 season." : spec.gate?.(ctx);
+    if (gate) {
+        title.innerHTML = titleHtml("");
+        table.innerHTML = `<tbody><tr><td class="records-msg">${_wsEsc(gate)}</td></tr></tbody>`;
+        modal.classList.add("open");
+        return;
+    }
+    const cached = espnCachedData(`records:${ctx.season}`);
+    const env = { records: cached || null, recError: null };
+    const render = () => {
+        if (!live()) return;
+        env.qd = _quadsData[ctx.season]?.error ? null : _quadsData[ctx.season];
+        env.ap = _rptAp[ctx.weekId];
+        env.games = _rptGames[ctx.weekId];
+        let built;
+        try { built = spec.build(ctx, env); }
+        catch (e) { console.error(e); built = { rows: [], cols: [], empty: `Couldn't build this report (${e.message}).` }; }
+        const notes = [built.note, env.recError && `couldn't load ESPN records (${_wsEsc(env.recError)})`,
+            env.records?.stale && `couldn't refresh ESPN (${_wsEsc(env.records.stale)})`].filter(Boolean);
+        title.innerHTML = titleHtml(notes.join(" · "));
+        table.innerHTML = reportTableHtml(id, built);
+        table.querySelectorAll("th[data-sort]").forEach(th => th.addEventListener("click", () => {
+            const key = th.dataset.sort, dir = +th.dataset.dir, cur = _rptSort[id];
+            _rptSort[id] = cur?.key === key ? (cur.dir === dir ? { key, dir: -dir } : null) : { key, dir };
+            render();
+        }));
+        initRecordsLogos(table);
+        const tbody = table.querySelector("tbody");
+        tbody.addEventListener("click", e => {
+            const opp = e.target.closest("[data-team].ws-opp, img.records-opp-logo[data-team]");
+            if (opp) { toggleTeamHighlight(opp.dataset.team); return; }
+            const tr = e.target.closest("tr.records-team-row");
+            if (tr && tbody.contains(tr) && env.records) toggleTeamGames(tr, ctx.season, env.records);
+        });
+        if (env.records) tbody.querySelectorAll("tr.records-team-row").forEach(tr => {
+            if (_recordsExpanded.has(`${ctx.season}:${tr.dataset.espn}`)) toggleTeamGames(tr, ctx.season, env.records, true);
+        });
+    };
+    render();
+    modal.classList.add("open");
+
+    if (!cached || Date.now() - cached.at >= ESPN_TTL_MS) {
+        fetchSeasonRecords(ctx.season).then(d => { env.records = d; env.recError = null; render(); },
+            err => { env.recError = err.message; render(); });
+    }
+    const n = spec.needs || {};
+    if (n.quads && quadsAvailable(ctx.season) && (!_quadsData[ctx.season] || _quadsData[ctx.season].error)) {
+        fetchQuads(ctx.season).then(render, render);
+    }
+    if (n.ap && !(ctx.weekId in _rptAp)) {
+        espnApPollForWeek(ctx.weekId).then(p => { _rptAp[ctx.weekId] = p || null; }, () => { _rptAp[ctx.weekId] = null; }).then(render);
+    }
+    if (n.games) {
+        const data = weekBallotData(ctx.weekId);
+        (data ? loadWeekGames(ctx.weekId, data) : Promise.resolve({ win: null }))
+            .then(res => { _rptGames[ctx.weekId] = res; render(); });
+    }
+}
+
+function reportTableHtml(id, built) {
+    const esc = _wsEsc;
+    const sort = _rptSort[id];
+    const cols = built.cols.filter(c => c && c.show !== false);
+    const teamLead = built.lead !== "none";
+    const rows = built.rows.slice();
+    const nullLast = (a, b, f) => (a == null) - (b == null) || (a == null ? 0 : f(a, b));
+    const sortCol = sort && (sort.key === "team" ? { val: x => conferenceDisplayName(x.team) } : cols.find(c => c.k === sort.key && c.val));
+    if (sortCol) rows.sort((a, b) => nullLast(sortCol.val(a), sortCol.val(b), (x, y) => (typeof x === "string" ? x.localeCompare(y) : x - y) * sort.dir));
+    const arrow = key => sort?.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : "";
+    const th = (key, label, tip, dir, sep, cls = "") =>
+        `<th data-sort="${key}" data-dir="${dir}" class="mm-sortable${sep ? " mm-sep" : ""}${sort?.key === key ? " mm-sorted" : ""}${cls ? ` ${cls}` : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${label}${arrow(key)}</th>`;
+    const head = `<thead><tr><th>#</th>${teamLead ? `<th></th>${th("team", "Team", "", 1, false, "team-col")}` : ""}`
+        + cols.map(c => c.val ? th(c.k, c.label, c.tip, c.dir ?? -1, c.sep) : `<th class="${c.sep ? "mm-sep" : ""}"${c.tip ? ` title="${esc(c.tip)}"` : ""}>${c.label}</th>`).join("")
+        + `</tr></thead>`;
+    const COLS = (teamLead ? 3 : 1) + cols.length;
+    const expand = teamLead && built.expand !== false;
+    const body = rows.map((x, i) => {
+        const lead = teamLead
+            ? `<td><img class="logo-sm records-logo" data-team="${esc(x.team)}"${x.id ? ` data-espn="${x.id}"` : ""} alt=""></td>`
+                + `<td class="team-col">${esc(conferenceDisplayName(x.team))}</td>`
+            : "";
+        const cells = cols.map(c => `<td class="mm-${c.k}${c.sep ? " mm-sep" : ""}">${c.cell(x)}</td>`).join("");
+        const line = !sortCol && built.line && i < rows.length - 1 && built.line(x, i, rows);
+        const exp = expand && x.r && x.id;
+        const cls = [exp ? "records-team-row" : "", line ? "records-t25-end" : ""].filter(Boolean).join(" ");
+        return `<tr${cls ? ` class="${cls}"` : ""}${exp ? ` data-espn="${x.id}"` : ""}><td>${i + 1}</td>${lead}${cells}</tr>`;
+    }).join("");
+    return `${head}<tbody>${body || `<tr><td colspan="${COLS}" class="records-msg">${esc(built.empty || "Nothing to show.")}</td></tr>`}</tbody>`;
+}
+
+// Next poll deadline (ms): the coming Monday 10 AM ET (pickerPollKey()'s date).
+function nextPollDeadlineMs() {
+    const [y, m, d] = pickerPollKey().split("-").map(Number);
+    const t = Date.UTC(y, m - 1, d, 15);   // 10 AM EST; 9 AM ET during DST, fixed below
+    const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(t));
+    return t - (h - 10) * 3600000;
+}
+// Standard normal CDF (Abramowitz–Stegun 7.1.26 erf, error < 1.5e-7).
+function _rPhi(z) {
+    const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x);
+    const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+}
+const REPORT_SIGMA = 10;        // BPI game-margin spread (pts), as in quads.py's SOR check
+const _rFmtTime = (ms, withTime = true) => new Date(ms).toLocaleString([], {
+    timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", ...(withTime ? { hour: "numeric", minute: "2-digit" } : {}),
+});
+
+const REPORTS = {
+    // 1. Movers: every team in this poll's or the previous poll's top 25, by Pts % change, with the
+    // games they played between the two deadlines (Userpoll weeks; loadWeekGames(), the same data as
+    // Week Stats) and the best win / worst loss among them (resumeMarks(), seasons with quads-YEAR.json).
+    movers: {
+        title: "Movers", needs: { games: true, quads: true },
+        gate: ctx => ctx.prevWeekId ? null : "Movers compares two polls, and this is the season's first.",
+        build(ctx, env) {
+            const cur = reportPoll(ctx.weekId), prev = reportPoll(ctx.prevWeekId);
+            const g = env.games;
+            const hasWin = !ctx.isAp && g?.win !== null;
+            const hasMarks = !!env.qd?.marks && Object.keys(env.qd.marks).length > 0;
+            const rows = [...new Set([...cur.top25, ...prev.top25])].map(team => {
+                const x = _rPollFields(_rTeam(team, env, null), cur, prev);
+                const games = g?.byTeam?.[x.id];
+                x.failed = !!(g && (!x.id || g.failed?.has(x.id) || (g.byTeam && !games)));
+                if (games) {
+                    x.games = games;
+                    x.gw = games.filter(r => r.result === "W").length;
+                    x.gl = games.length - x.gw;
+                    games.forEach(r => {
+                        const mk = markOfGame(ctx.season, x.key, r);
+                        if (mk?.qual != null && (x.bestW == null || mk.qual > x.bestW)) x.bestW = mk.qual;
+                        if (mk?.sev != null && (x.worstL == null || mk.sev > x.worstL)) x.worstL = mk.sev;
+                    });
+                }
+                x.rec = g?.records?.[x.id] || null;
+                return x;
+            });
+            rows.sort((a, b) => b.dPct - a.dPct || b.dRank - a.dRank || (a.rank ?? 999) - (b.rank ?? 999));
+            const P = _rPollCols(cur, prev);
+            const wait = g === undefined ? "…" : "—";
+            const gameCell = f => x => x.failed ? `<span title="ESPN schedule didn't load">!</span>` : x.games ? f(x) : wait;
+            const cols = [
+                P.rk, P.prk, { ...P.drk, sep: true },
+                P.pct, { ...P.dpct, sep: true },
+                P.votes, { ...P.dvotes, sep: true },
+                { k: "rec", label: "Rec", tip: "Record at the poll deadline (ESPN)", dir: -1, show: hasWin,
+                    cell: x => x.rec ? `<b>${x.rec[0]}-${x.rec[1]}</b>` : wait,
+                    val: x => x.rec ? x.rec[0] / Math.max(1, x.rec[0] + x.rec[1]) : null },
+                { k: "gwl", label: "Since", tip: "W-L since the previous poll", dir: -1, show: hasWin,
+                    cell: gameCell(x => x.games.length ? `${x.gw}-${x.gl}` : "—"), val: x => x.games ? x.gw - x.gl * 1.01 : null },
+                { k: "games", label: "Games since last poll", show: hasWin, sep: !hasMarks,
+                    cell: gameCell(x => x.games.length ? `<div class="ws-res-list">${x.games.map(weekGameChipHtml).join("")}</div>` : "—") },
+                { k: "bestw", label: "Best W", tip: WIN_TIP.replace("Best win", "Best win since the last poll"), dir: -1, show: hasWin && hasMarks,
+                    cell: gameCell(x => x.bestW == null ? "—" : `<span class="${winClass(x.bestW).trim()}">${sevText(x.bestW)}</span>`), val: x => x.bestW ?? null },
+                { k: "worstl", label: "Worst L", tip: SEV_TIP.replace("Worst loss", "Worst loss since the last poll"), dir: -1, show: hasWin && hasMarks, sep: true,
+                    cell: gameCell(x => x.worstL == null ? "—" : `<span class="${sevClass(x.worstL).trim()}">${sevText(x.worstL)}</span>`), val: x => x.worstL ?? null },
+            ];
+            const win = g?.win;
+            const fmt = ms => new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+            return {
+                rows, cols,
+                line: (x, i, all) => x.dPct > 0 && !(all[i + 1].dPct > 0),
+                note: win ? `games ${fmt(win.start)} – ${fmt(win.end)}` : ctx.isAp ? "games need a Userpoll week" : "",
+                empty: "No teams in either poll's top 25.",
+            };
+        },
+    },
+
+    // 2. Résumé vs Rank: the poll's top 25 plus the metrics' top 25 (reportMetrics()), by Gap =
+    // metrics rank − poll rank (unranked = 26): + = the poll is higher on the team than its numbers.
+    resume: {
+        title: "Résumé vs Rank", needs: { quads: true },
+        gate: ctx => quadsAvailable(ctx.season) ? null : "This report needs NET or BPI data, which this season doesn't have.",
+        build(ctx, env) {
+            const cur = reportPoll(ctx.weekId);
+            const m = reportMetrics(env.qd);
+            if (!m) return { rows: [], cols: [], empty: _quadsData[ctx.season]?.error ? `Couldn't load metrics (${_quadsData[ctx.season].error}).` : "Loading metrics…" };
+            const metricTop = Object.keys(m.rank).filter(k => m.rank[k] <= 25);
+            const names = new Set(cur.top25);
+            metricTop.forEach(k => { if (!(k in cur.nameK) || !names.has(cur.nameK[k])) names.add(cur.nameK[k] || k); });
+            const rows = [...names].map(team => {
+                const x = _rPollFields(_rTeam(team, env, m), cur, null);
+                x.gap = x.mRank == null ? null : x.mRank - _r26(x.rank);
+                return x;
+            });
+            rows.sort((a, b) => (a.gap == null) - (b.gap == null) || (a.gap == null ? 0 : b.gap - a.gap) || _r26(a.rank) - _r26(b.rank) || (a.mRank ?? 999) - (b.mRank ?? 999));
+            const S = _rStdCols(ctx, env, m);
+            const cols = [
+                { k: "rk", label: "Rk", tip: "Poll rank (points)", dir: 1, cell: x => _rRk(x.rank), val: x => x.rank ?? 999 },
+                S.metrics,
+                { k: "gap", label: "Gap", dir: -1, sep: true,
+                    tip: "Metrics rank − poll rank (unranked = 26): + = the poll ranks the team higher than its metrics, − = lower",
+                    cell: x => x.gap == null ? "—" : `<span class="${Math.abs(x.gap) >= 5 ? "rpt-big" : ""}">${_rSigned(x.gap, 0, "", true)}</span>`,
+                    val: x => x.gap },
+                S.wl, { ...S.conf, sep: true }, S.q1, S.net, S.bpiRk, S.sor, S.sos,
+            ];
+            const asOf = env.qd.asOf ? ` as of ${new Date(env.qd.asOf).toLocaleDateString([], { month: "short", day: "numeric" })}` : "";
+            return {
+                rows, cols,
+                line: (x, i, all) => x.gap > 0 && !(all[i + 1].gap > 0),
+                note: `metrics: ${m.label}${asOf}`,
+                empty: "No ranked teams this week.",
+            };
+        },
+    },
+
+    // 3. Userpoll vs AP: the two top 25s side by side (ESPN's AP poll for the same week, like the
+    // AP 25 row), by the size of the disagreement; Closer = which poll is nearer the metrics rank.
+    "vs-ap": {
+        title: "Userpoll vs AP", needs: { ap: true, quads: true },
+        gate: ctx => ctx.isAp ? "Open a Userpoll week to compare it with the AP poll." : null,
+        build(ctx, env) {
+            if (env.ap === undefined) return { rows: [], cols: [], empty: "Loading the AP poll from ESPN…" };
+            if (!env.ap) return { rows: [], cols: [], empty: "ESPN has no AP poll for this week." };
+            const cur = reportPoll(ctx.weekId);
+            const m = reportMetrics(env.qd);
+            const apRank = {}, apPts = {};
+            const apVoters = env.ap.ranks.reduce((s, e) => s + e.fpv, 0);
+            env.ap.ranks.forEach(e => {
+                const k = espnTeamKey(e.id);
+                if (!k) return;
+                if (e.rank <= 25) apRank[k] = e.rank;
+                apPts[k] = e.pts;
+            });
+            const names = new Set(cur.top25);
+            Object.keys(apRank).forEach(k => names.add(cur.nameK[k] || k));
+            const rows = [...names].map(team => {
+                const x = _rPollFields(_rTeam(team, env, m), cur, null);
+                x.ap = apRank[x.key] ?? null;
+                x.diff = _r26(x.ap) - _r26(x.rank);
+                x.apPct = apVoters ? (apPts[x.key] || 0) / (25 * apVoters) * 100 : null;
+                x.dPct = x.apPct == null ? null : (x.pct || 0) - x.apPct;
+                if (x.diff && x.mRank != null) {
+                    const du = Math.abs(x.mRank - _r26(x.rank)), da = Math.abs(x.mRank - _r26(x.ap));
+                    x.closer = du < da ? "UP" : da < du ? "AP" : "=";
+                }
+                return x;
+            });
+            rows.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || _r26(a.rank) - _r26(b.rank) || _r26(a.ap) - _r26(b.ap));
+            const S = _rStdCols(ctx, env, m);
+            const cols = [
+                { k: "rk", label: "Userpoll", tip: "Userpoll rank (points)", dir: 1, cell: x => _rRk(x.rank), val: x => x.rank ?? 999 },
+                { k: "ap", label: "AP", tip: "AP rank (ESPN)", dir: 1, cell: x => x.ap ?? "NR", val: x => x.ap ?? 999 },
+                { k: "diff", label: "Diff", dir: -1, sep: true, tip: "AP rank − Userpoll rank (NR = 26): + = the Userpoll ranks the team higher",
+                    cell: x => `<span class="${Math.abs(x.diff) >= 5 ? "rpt-big" : ""}">${_rSigned(x.diff, 0, "", true)}</span>`, val: x => x.diff },
+                { k: "pct", label: "UP %", tip: `Userpoll % of max points (${25 * cur.n})`, dir: -1,
+                    cell: x => x.pct ? `${x.pct.toFixed(1)}%` : "—", val: x => x.pct },
+                { k: "appct", label: "AP %", tip: `AP % of max points (${25 * apVoters})`, dir: -1,
+                    cell: x => x.apPct ? `${x.apPct.toFixed(1)}%` : "—", val: x => x.apPct },
+                { k: "dpct", label: "Δ%", tip: "Userpoll % − AP %", dir: -1, sep: true,
+                    cell: x => _rSigned(x.dPct, 1, "%", true), val: x => x.dPct },
+                S.metrics,
+                { k: "closer", label: "Closer", tip: "Which poll is nearer the metrics rank", dir: 1, sep: true, show: S.metrics.show,
+                    cell: x => x.closer ? `<span class="rpt-closer${x.closer === "=" ? " mm-dim" : ""}">${x.closer}</span>` : "—", val: x => x.closer ?? null },
+                S.wl, S.bpiRk, S.sor,
+            ];
+            const split = rows.filter(x => Math.abs(x.diff) >= 3 && x.closer);
+            const up = split.filter(x => x.closer === "UP").length, ap = split.filter(x => x.closer === "AP").length;
+            return {
+                rows, cols,
+                line: (x, i, all) => Math.abs(x.diff) >= 3 && Math.abs(all[i + 1].diff) < 3,
+                note: split.length ? `3+ spot splits: metrics side with the Userpoll ${up}, the AP ${ap}` : "",
+                empty: "No ranked teams this week.",
+            };
+        },
+    },
+
+    // 4. On the Doorstep: poll places 20–35, with the points margin to the #25 line, voter trend,
+    // the last four polls' ranks, résumé, and (latest poll only) the next game.
+    doorstep: {
+        title: "On the Doorstep", needs: { quads: true },
+        build(ctx, env) {
+            const cur = reportPoll(ctx.weekId), prev = ctx.prevWeekId ? reportPoll(ctx.prevWeekId) : null;
+            const m = reportMetrics(env.qd);
+            const at = i => cur.pts[cur.order[i]] ?? 0;
+            const trendTabs = ctx.seasonTabs.slice(-4);
+            const polls = trendTabs.map(t => reportPoll(t.dataset.week));
+            const now = Date.now();
+            const rows = cur.order.slice(19, 35).map(team => {
+                const x = _rPollFields(_rTeam(team, env, m), cur, prev);
+                x.pts = cur.pts[team];
+                x.margin = x.rank <= 25 ? x.pts - at(25) : x.pts - at(24);
+                x.trend = polls.map(p => p.rank[team] ?? null);
+                if (ctx.latest && env.qd?.upcoming) {
+                    x.next = (env.qd.upcoming[x.key] || []).find(g => Date.parse(g.dateOnly ? `${g.date}T23:00:00Z` : g.date) > now) || null;
+                }
+                return x;
+            });
+            const S = _rStdCols(ctx, env, m);
+            const P = _rPollCols(cur, prev);
+            const nextCell = x => {
+                const g = x.next;
+                if (!g) return env.qd ? "—" : "…";
+                const name = g.opp.key ? conferenceDisplayName(g.opp.key) : g.opp.name || "TBD";
+                const rk = g.opp.key ? cur.rankK[g.opp.key] : null;
+                const day = _rFmtTime(Date.parse(g.dateOnly ? `${g.date}T17:00:00Z` : g.date), false);
+                return `<span class="rpt-next" title="${_wsEsc(day)}">${g.site === "H" ? "vs" : g.site === "A" ? "@" : "N"} `
+                    + `${rk && rk <= 25 ? `<span class="mm-dim">${rk}</span> ` : ""}${_wsEsc(name)}</span>`;
+            };
+            const cols = [
+                P.rk, P.prk, { ...P.drk, sep: true },
+                { k: "pts", label: "Pts", dir: -1, cell: x => x.pts, val: x => x.pts },
+                { k: "margin", label: "Line", dir: -1, tip: "Points above #26 (inside the top 25) or behind #25 (outside)",
+                    cell: x => _rSigned(x.margin, 0, "", true), val: x => x.margin },
+                P.votes, { ...P.dvotes, sep: true },
+                { k: "trend", label: "Trend", sep: true, tip: `Rank in the last ${trendTabs.length} polls (${trendTabs.map(_rWeekShort).join(", ")})`,
+                    cell: x => `<span class="rpt-trend">${x.trend.map((r, i) => i === x.trend.length - 1 ? `<b>${r ?? "NR"}</b>` : `<span class="mm-dim">${r ?? "NR"}</span>`).join(" ")}</span>` },
+                S.wl, S.conf, S.q1, S.net, S.bpiRk, { ...S.sor, sep: ctx.latest },
+                { k: "next", label: "Next", tip: "Next game (ET date on hover)", show: ctx.latest && !!quadsAvailable(ctx.season), cell: nextCell },
+            ];
+            return {
+                rows, cols,
+                line: (x, i, all) => x.rank <= 25 && !(all[i + 1].rank <= 25),
+                empty: "Fewer than 20 teams received votes.",
+            };
+        },
+    },
+
+    // 5. Season Arc: every team ranked at any poll so far, first poll vs now, by the change.
+    arc: {
+        title: "Season Arc", needs: { quads: true },
+        gate: ctx => ctx.seasonTabs.length >= 2 ? null : "Season Arc needs at least two polls.",
+        build(ctx, env) {
+            const polls = ctx.seasonTabs.map(t => reportPoll(t.dataset.week));
+            const N = polls.length;
+            const m = reportMetrics(env.qd);
+            const top = r => r != null && r <= 25 ? r : null;
+            const names = new Set(polls.flatMap(p => p.top25));
+            const rows = [...names].map(team => {
+                const x = _rTeam(team, env, m);
+                const path = polls.map(p => top(p.rank[team]));
+                x.pre = path[0]; x.now = path[N - 1];
+                x.d = _r26(x.pre) - _r26(x.now);
+                const ranked = path.filter(r => r != null);
+                x.peak = Math.min(...ranked);
+                x.peakN = ranked.filter(r => r === x.peak).length;
+                x.low = ranked.length < N ? null : Math.max(...ranked);
+                x.ranked = ranked.length;
+                x.streak = 0;
+                for (let i = N - 1; i >= 0 && path[i] != null; i--) x.streak++;
+                x.path = path;
+                return x;
+            });
+            rows.sort((a, b) => b.d - a.d || _r26(a.now) - _r26(b.now) || _r26(a.pre) - _r26(b.pre));
+            const S = _rStdCols(ctx, env, m);
+            const first = _rWeekShort(ctx.seasonTabs[0]);
+            const cols = [
+                { k: "pre", label: "First", tip: `Rank in the first poll (${first})`, dir: 1, cell: x => x.pre ?? "NR", val: x => _r26(x.pre) },
+                { k: "now", label: "Now", tip: `Rank in this poll (${ctx.weekLabel})`, dir: 1, cell: x => x.now ?? "NR", val: x => _r26(x.now) },
+                { k: "d", label: "Δ", tip: "Spots gained since the first poll (NR = 26)", dir: -1, sep: true, cell: x => _rSigned(x.d), val: x => x.d },
+                { k: "path", label: "Path", sep: true, tip: `Rank in each poll, ${first} → ${ctx.weekLabel}`,
+                    cell: x => `<span class="rpt-path">${x.path.map(r => `<span class="rpt-cell rpt-t${r == null ? 0 : r === 1 ? 1 : r <= 5 ? 2 : r <= 10 ? 3 : r <= 15 ? 4 : 5}" title="${r ?? "NR"}"></span>`).join("")}</span>` },
+                { k: "peak", label: "Peak", tip: "Best rank (× polls there)", dir: 1,
+                    cell: x => `${x.peak}${x.peakN > 1 ? `<span class="mm-of">×${x.peakN}</span>` : ""}`, val: x => x.peak - x.peakN / 100 },
+                { k: "low", label: "Low", tip: "Worst rank (NR if ever unranked)", dir: 1, sep: true, cell: x => x.low ?? "NR", val: x => _r26(x.low) },
+                { k: "ranked", label: "Ranked", tip: "Polls in the top 25", dir: -1, cell: x => `${x.ranked}<span class="mm-of">/${N}</span>`, val: x => x.ranked },
+                { k: "streak", label: "Streak", tip: "Consecutive polls in the top 25, through this one", dir: -1, sep: true,
+                    cell: x => x.streak || "—", val: x => x.streak },
+                S.wl, S.bpiRk, S.sor,
+            ];
+            return {
+                rows, cols,
+                line: (x, i, all) => x.d > 0 && !(all[i + 1].d > 0),
+                note: `${N} polls, ${first} → ${ctx.weekLabel}`,
+                empty: "No ranked teams yet.",
+            };
+        },
+    },
+
+    // 6. Week Ahead: upcoming games before the next poll deadline for teams receiving votes (quads
+    // snapshot's unplayed games; latest poll only), by Stakes = for each top-25 side, (26 − its
+    // rank) × its chance to lose, from BPI (margin = BPI difference ± SEV_HOME, σ REPORT_SIGMA).
+    ahead: {
+        title: "Week Ahead", needs: { quads: true }, lead: "none",
+        gate: ctx => !ctx.latest ? "Week Ahead covers the newest poll; go to the latest week."
+            : !QUAD_FILES?.[ctx.season]?.quads ? "Week Ahead needs this season's schedule data." : null,
+        build(ctx, env) {
+            const qd = env.qd;
+            if (!qd?.upcoming) return { lead: "none", rows: [], cols: [], empty: _quadsData[ctx.season]?.error ? `Couldn't load schedules (${_quadsData[ctx.season].error}).` : "Loading schedules…" };
+            const cur = reportPoll(ctx.weekId);
+            const now = Date.now(), end = nextPollDeadlineMs();
+            const seen = new Set(), rows = [];
+            const bpiOf = k => k ? qd.teams[k]?.bpi ?? null : NON_D1_BPI;
+            Object.keys(cur.rankK).forEach(key => {
+                (qd.upcoming[key] || []).forEach(g => {
+                    const t = Date.parse(g.dateOnly ? `${g.date}T17:00:00Z` : g.date);
+                    if (!(t > now && t <= end)) return;
+                    const okey = g.opp.key || null;
+                    const tag = `${String(g.date).slice(0, 10)}:${[key, okey || g.opp.id].sort().join("|")}`;
+                    if (seen.has(tag)) return;
+                    seen.add(tag);
+                    const side = (k, id, name, site) => ({ key: k, id: id || (k ? espnIdFor(k) : null), name: k ? (cur.nameK[k] || k) : name || "non-D1",
+                        rank: k ? cur.rankK[k] ?? null : null, bpi: bpiOf(k), site });
+                    let A = side(key, null, null, g.site);
+                    let B = side(okey, g.opp.id, g.opp.name, g.site === "H" ? "A" : g.site === "A" ? "H" : "N");
+                    if (_r26(B.rank) < _r26(A.rank) || (_r26(B.rank) === _r26(A.rank) && (B.bpi ?? -99) > (A.bpi ?? -99))) [A, B] = [B, A];
+                    const margin = A.bpi != null && B.bpi != null ? A.bpi - B.bpi + (A.site === "H" ? SEV_HOME : A.site === "A" ? -SEV_HOME : 0) : null;
+                    const pA = margin == null ? null : _rPhi(margin / REPORT_SIGMA);
+                    const stakes = pA == null ? null
+                        : (A.rank && A.rank <= 25 ? (26 - A.rank) * (1 - pA) : 0) + (B.rank && B.rank <= 25 ? (26 - B.rank) * pA : 0);
+                    if (!(stakes >= 0.5 || (A.rank && B.rank))) return;
+                    rows.push({ t, A, B, margin, pA, stakes, dateOnly: g.dateOnly });
+                });
+            });
+            rows.sort((a, b) => (b.stakes ?? -1) - (a.stakes ?? -1) || a.t - b.t);
+            const teamCell = s => {
+                const logo = s.key
+                    ? `<img class="logo-sm records-logo" data-team="${_wsEsc(s.name)}"${s.id ? ` data-espn="${s.id}"` : ""} alt="">`
+                    : logoFillerHtml("logo-sm", s.name);
+                return `<span class="rpt-side">${logo}${s.rank ? `<span class="rpt-rk${s.rank > 25 ? " mm-dim" : ""}">${s.rank}</span>` : ""}`
+                    + `<span class="rpt-name">${_wsEsc(s.key ? conferenceDisplayName(s.name) : s.name)}</span></span>`;
+            };
+            const cols = [
+                { k: "when", label: "When (ET)", dir: 1, cell: x => _wsEsc(_rFmtTime(x.t, !x.dateOnly)), val: x => x.t },
+                { k: "a", label: "Team", cell: x => teamCell(x.A), val: x => _r26(x.A.rank) + (x.A.rank ? 0 : 1), dir: 1 },
+                { k: "site", label: "", cell: x => `<span class="mm-dim">${x.A.site === "H" ? "vs" : x.A.site === "A" ? "@" : "N"}</span>` },
+                { k: "b", label: "Opponent", sep: true, cell: x => teamCell(x.B), val: x => _r26(x.B.rank) + (x.B.rank ? 0 : 1), dir: 1 },
+                { k: "pa", label: "Win %", tip: "Team's chance to win (BPI)", dir: -1,
+                    cell: x => x.pA == null ? "—" : `${Math.round(x.pA * 100)}%`, val: x => x.pA },
+                { k: "line", label: "Line", tip: "Team's BPI margin (− = favored by)", dir: 1,
+                    cell: x => x.margin == null ? "—" : Math.abs(x.margin) < 0.05 ? "PK" : `${x.margin > 0 ? "−" : "+"}${Math.abs(x.margin).toFixed(1)}`, val: x => x.margin == null ? null : -x.margin },
+                { k: "stakes", label: "Stakes", dir: -1, sep: true,
+                    tip: "Poll spots at risk: for each top-25 team, (26 − its rank) × its chance to lose",
+                    cell: x => x.stakes == null ? "—" : `<span class="${x.stakes >= 8 ? "rpt-big" : ""}">${x.stakes.toFixed(1)}</span>`, val: x => x.stakes },
+            ];
+            const fetched = qd.fetched ? ` · schedules as of ${new Date(qd.fetched).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "";
+            return {
+                lead: "none", rows, cols,
+                note: `through ${_rFmtTime(end)} ET${fetched}`,
+                empty: "No games for ranked teams before the next poll.",
+            };
+        },
+    },
+
+    // 7. Loss Reaction: every loss by a team in the previous poll's top 25, season to date (Userpoll
+    // weeks; games by UTC day from quads-YEAR.json, placed at noon UTC in the poll windows), with
+    // the rank change it got and the change a least-squares fit over the season's rows expects
+    // (ΔRk ≈ a + b × losses + c × severity, severity = Σ max(0, loss severity)).
+    losses: {
+        title: "Loss Reaction", needs: { quads: true }, expand: false,
+        gate: ctx => ctx.isAp ? "Loss Reaction uses Userpoll deadlines; open a Userpoll week."
+            : !QUAD_FILES?.[ctx.season]?.quads ? "Loss Reaction needs this season's game data." : null,
+        build(ctx, env) {
+            const qd = env.qd;
+            if (!qd?.played) return { rows: [], cols: [], expand: false, empty: _quadsData[ctx.season]?.error ? `Couldn't load games (${_quadsData[ctx.season].error}).` : "Loading games…" };
+            const rows = [];
+            let prevPoll = null;
+            ctx.seasonTabs.forEach((tab, i) => {
+                const poll = reportPoll(tab.dataset.week);
+                const win = i ? pollResultsWindow(tab.dataset.week) : null;
+                if (win && prevPoll) prevPoll.top25.forEach(team => {
+                    const x = _rTeam(team, env, null);
+                    const inWin = (qd.played[x.key] || []).filter(g => {
+                        const t = Date.parse(`${g.date}T12:00:00Z`);
+                        return t > win.start && t <= win.end;
+                    });
+                    const ls = inWin.filter(g => g.result === "L");
+                    if (!ls.length) return;
+                    x.tab = tab; x.wk = Number(tab.dataset.weeknum);
+                    x.before = prevPoll.rank[team];
+                    x.after = poll.rank[team] ?? null;
+                    x.d = x.before - _r26(x.after);
+                    x.nL = ls.length; x.nW = inWin.length - ls.length;
+                    x.losses = ls.map(g => ({ g, sev: qd.marks?.[x.key]?.[`${g.date}:${g.opp.id}`]?.sev ?? null }));
+                    x.sev = x.losses.reduce((s, l) => s + Math.max(0, l.sev ?? 0), 0);
+                    rows.push(x);
+                });
+                prevPoll = poll;
+            });
+            // Least squares: d ≈ a + b·nL + c·sev (normal equations, 3×3, Cramer's rule).
+            let fit = null;
+            if (rows.length >= 8) {
+                const X = rows.map(x => [1, x.nL, x.sev]), y = rows.map(x => x.d);
+                const A = [0, 1, 2].map(i => [0, 1, 2].map(j => X.reduce((s, r) => s + r[i] * r[j], 0)));
+                const v = [0, 1, 2].map(i => X.reduce((s, r, k) => s + r[i] * y[k], 0));
+                const det = M => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+                const D = det(A);
+                if (Math.abs(D) > 1e-9) fit = [0, 1, 2].map(c => det(A.map((r, i) => r.map((val, j) => j === c ? v[i] : val))) / D);
+            }
+            if (!fit && rows.length) { const mean = rows.reduce((s, x) => s + x.d, 0) / rows.length; fit = [mean, 0, 0]; }
+            rows.forEach(x => { x.exp = fit[0] + fit[1] * x.nL + fit[2] * x.sev; x.vs = x.d - x.exp; });
+            rows.sort((a, b) => a.vs - b.vs || b.wk - a.wk);
+            const chip = (x, l) => {
+                const g = l.g;
+                const chipHtml = weekGameChipHtml({ ...g, date: `${g.date}T12:00:00Z`, result: "L", oppRank: null, oppSeed: null, note: "" });
+                return `<span class="rpt-loss">${chipHtml}${l.sev == null ? "" : `<span class="rpt-sev${sevClass(l.sev)}" title="Loss severity">${sevText(l.sev)}</span>`}</span>`;
+            };
+            const cols = [
+                { k: "wk", label: "Poll", tip: "The poll that followed the loss", dir: -1, cell: x => _wsEsc(_rWeekShort(x.tab)), val: x => x.wk },
+                { k: "before", label: "Before", tip: "Rank in the poll before the loss", dir: 1, cell: x => x.before, val: x => x.before },
+                { k: "after", label: "After", tip: "Rank in the next poll", dir: 1, cell: x => _rRk(x.after), val: x => x.after ?? 999 },
+                { k: "d", label: "ΔRk", tip: "Rank change (unranked = 26)", dir: 1, sep: true, cell: x => _rSigned(x.d), val: x => x.d },
+                { k: "games", label: "Losses", cell: x => `<div class="ws-res-list">${x.losses.map(l => chip(x, l)).join("")}</div>` },
+                { k: "wl", label: "W-L", tip: "Record between the two polls", dir: -1, sep: true, cell: x => `${x.nW}-${x.nL}`, val: x => x.nW - x.nL * 1.01 },
+                { k: "sev", label: "Sev", tip: "Total loss severity (losses below 0 count 0)", dir: -1, cell: x => sevText(x.sev), val: x => x.sev },
+                { k: "exp", label: "Exp", tip: "Expected rank change for these losses (season fit)", dir: 1, cell: x => _rSigned(x.exp, 1, "", true), val: x => x.exp },
+                { k: "vs", label: "vs Exp", dir: 1, sep: true, tip: "Actual − expected rank change: − = punished more than usual, + = less",
+                    cell: x => _rSigned(x.vs, 1), val: x => x.vs },
+            ];
+            const sevPer10 = fit ? fit[2] * 10 : 0;
+            return {
+                rows, cols, expand: false,
+                line: (x, i, all) => x.vs < 0 && !(all[i + 1].vs < 0),
+                note: rows.length >= 8
+                    ? `fit over ${rows.length}: a loss ≈ ${_rSigned(fit[0] + fit[1], 1, "", true)} spots, ${_rSigned(sevPer10, 1, "", true)} per 10 severity · severity from current BPI`
+                    : rows.length ? `only ${rows.length} rows: expected = the average` : "",
+                empty: "No ranked team has lost between two polls yet.",
+            };
+        },
+    },
+};
+
 // Reports menu (Shift+M): a list of report launchers. Add a handler to
 // REPORT_ACTIONS keyed by the item's data-report (markup in build_full_html()).
 const REPORT_ACTIONS = {
     "mm-p12": showMmP12Report,
+    ...Object.fromEntries(Object.keys(REPORTS).map(id => [id, () => showReport(id)])),
 };
+
+// Locked reports (data-locked-report): only the lock icon while the dev PIN is locked;
+// unlocked, the name (no lock) and a live data-report id.
+function syncReportLocks() {
+    const unlocked = isKeybindsUnlocked();
+    document.querySelectorAll("#reports-list [data-locked-report]").forEach(btn => {
+        const name = btn.querySelector("span").textContent;
+        btn.classList.toggle("placeholder", !unlocked);
+        btn.classList.toggle("report-locked", !unlocked);
+        btn.dataset.report = unlocked ? btn.dataset.lockedReport : "";
+        btn.setAttribute("aria-label", unlocked ? name : "Locked report");
+        if (unlocked) { btn.removeAttribute("aria-disabled"); btn.title = btn.dataset.title; }
+        else { btn.setAttribute("aria-disabled", "true"); btn.removeAttribute("title"); }
+    });
+}
 
 function showReportsModal() {
     const modal = document.getElementById("reports-modal");
+    syncReportLocks();
     modal.classList.add("open");
     modal.querySelector(".report-item")?.focus();
 }
@@ -11264,7 +11988,8 @@ function refreshWeekWindows(weekId) {
     const ssm = document.getElementById("season-stats-modal");
     if (ssm.classList.contains("open")) {
         const table = document.getElementById("season-stats-table");
-        if (table.classList.contains("season-mmp12")) showMmP12Report();
+        if (table.classList.contains("season-report")) showReport(table.dataset.report);
+        else if (table.classList.contains("season-mmp12")) showMmP12Report();
         else if (table.classList.contains("season-records")) showSeasonStatsModal(_recordsView === "picker" ? "userrank" : "records");
     }
 }
@@ -11854,6 +12579,14 @@ const COMMANDS = [
       run: () => handlePickerAction("voterMaps") },
     { id: "reports", label: "Reports", group: "Views", keys: "Shift+M",
       legend: { section: "Views", label: "Reports Menu" }, run: () => showReportsModal() },
+    { id: "rptMmP12", label: "Report: MM + P12", group: "Views", aliases: "mid-major pac-12 report", run: () => showMmP12Report() },
+    { id: "rptMovers", locked: true, label: "Report: Movers", group: "Views", aliases: "risers fallers movement report", run: () => showReport("movers") },
+    { id: "rptResume", locked: true, label: "Report: Résumé vs Rank", group: "Views", aliases: "resume overrated underrated snubs metrics report", run: () => showReport("resume") },
+    { id: "rptVsAp", locked: true, label: "Report: Userpoll vs AP", group: "Views", aliases: "ap compare disagreement report", run: () => showReport("vs-ap") },
+    { id: "rptDoorstep", locked: true, label: "Report: On the Doorstep", group: "Views", aliases: "bubble next in receiving votes report", run: () => showReport("doorstep") },
+    { id: "rptArc", locked: true, label: "Report: Season Arc", group: "Views", aliases: "preseason climbers busts report", run: () => showReport("arc") },
+    { id: "rptAhead", locked: true, label: "Report: Week Ahead", group: "Views", aliases: "schedule upcoming stakes games report", run: () => showReport("ahead") },
+    { id: "rptLosses", locked: true, label: "Report: Loss Reaction", group: "Views", aliases: "losses punished severity report", run: () => showReport("losses") },
     { id: "share", label: "Share ballot", group: "Views", keys: "Shift+I", aliases: "image instagram",
       legend: { section: "Views" }, run: () => showShareImage() },
     // Locked views
