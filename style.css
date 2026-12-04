@@ -2238,8 +2238,6 @@ body.dark {
 .pf-cap { font-size: var(--text-sm); color: var(--color-avg-label); line-height: 1.45; }
 .pf-sub { font-weight: 600; font-size: 14px; margin-top: 6px; }
 .pf-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; }
-.pf-traits { display: flex; flex-wrap: wrap; gap: 6px; }
-.pf-trait { font-size: var(--text-sm); padding: 2px 9px; border-radius: 999px; border: 1px solid var(--color-pf-grid); background: var(--color-pf-band); }
 .pf-facts { display: flex; align-items: baseline; gap: 16px; font-size: var(--text-sm); color: var(--color-avg-label); font-variant-numeric: tabular-nums; }
 .pf-facts b { color: var(--color-heading); font-size: 14px; }
 /* Hide Outliers / Show Outliers: plain text in the facts line, so it shares its baseline */
@@ -2372,6 +2370,126 @@ body.dark {
 .vp-table .records-logo { width: 18px; height: 18px; object-fit: contain; vertical-align: middle; margin-right: 4px; }
 .vp-table .vp-nologo { display: inline-block; width: 18px; margin-right: 4px; }
 .vp-table .fan-dev { font-size: var(--text-xs); opacity: 0.6; }
+/* Voters page facelift (2026-12-03, renderVotersPage()): voter map with Across / Up menus, then the
+   scorecard table (group headers, poll cells, Dist bar, Trend sparkline, Style rails), detail rows and the compare view */
+.vp-map-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
+.vp-map-head .pf-sub { margin-top: 0; margin-right: 4px; }
+.vp-axis { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--color-muted); }
+.vp-axis select { font: inherit; font-size: var(--text-sm); color: var(--color-ink); background: var(--color-bg-modal); border: 1px solid var(--color-edge); border-radius: var(--radius-item); height: 26px; padding: 0 6px; cursor: pointer; }
+.vp-axis select:hover { background: var(--color-hover); }
+.pf-view svg .vp-axis-y { font-size: 10px; }
+.pf-view svg .pf-voter-focus.vp-voter-cmp text:not(.pf-voter-code-halo) { fill: var(--color-avg-label); }
+.vp-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 4px; }
+.vp-search input { width: 200px; height: 28px; box-sizing: border-box; border: 1px solid var(--color-edge); border-radius: var(--radius-md); padding: 0 10px; font: inherit; font-size: 13px; color: var(--color-ink); background: var(--color-bg-modal); }
+.vp-search input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 0; }
+/* overflow-x: auto makes the wrap a scroll container in both axes, and the modal-wide
+   overscroll-behavior: contain then swallowed vertical wheel scrolls over the table */
+.vp-table-wrap { overflow-x: auto; overflow-y: hidden; overscroll-behavior: auto; overscroll-behavior-x: contain; }
+.vp-view .vp-table { width: 100%; }
+.vp-view .vp-table thead th { position: static; }
+#season-stats-table .vp-table th.vp-c, #season-stats-table .vp-table td.vp-c { text-align: center; }
+#season-stats-table .vp-table td.vp-num, #season-stats-table .vp-table th.vp-num { color: var(--color-muted); font-size: var(--text-xs); text-align: right; padding-right: 2px; }
+#season-stats-table .vp-table th.vp-voter, #season-stats-table .vp-table td.vp-voter { text-align: left; }
+#season-stats-table .vp-table td { height: 22px; }
+#season-stats-table .vp-table td.vp-dist { white-space: nowrap; }
+#season-stats-table .vp-table td.vp-dist .ws-share-bar { width: 40px; }
+#season-stats-table .vp-table td.vp-dist > span:last-child { display: inline-block; min-width: 34px; }
+.vp-table td.vp-voter .vp-name { font-weight: 600; color: var(--color-ink); text-decoration: none; }
+.vp-table td.vp-voter .vp-name:hover { text-decoration: underline; }
+.vp-vet { font-size: 9px; color: var(--color-muted); margin-left: 5px; letter-spacing: 0.02em; }
+#season-stats-table .vp-table tbody tr:nth-child(even) { background-color: transparent; }
+.vp-table tr.vp-five > td { border-bottom-color: var(--color-border-spread) !important; }
+.vp-table tr.vp-low > td { opacity: 0.55; }
+.pf-table.vp-table tbody tr:hover { background: transparent; }
+.vp-table tr.vp-cmp-on > td:first-child { box-shadow: inset 3px 0 0 var(--color-muted); }
+.pf-table tbody tr.vp-detail-row, .pf-table tbody tr.vp-more-row, .pf-table tbody tr.vp-empty-row { cursor: default; }
+.pf-table tbody tr.vp-detail-row:hover, .pf-table tbody tr.vp-more-row:hover { background: transparent; }
+#season-stats-table .vp-table tr.vp-detail-row > td { padding: 12px 14px 14px; text-align: left; white-space: normal; font-weight: normal; background: transparent; }
+#season-stats-table .vp-table tr.vp-more-row > td, #season-stats-table .vp-table tr.vp-empty-row > td { border-bottom: none; text-align: left; padding: 8px 4px 2px; }
+#season-stats-table .vp-table tr.vp-empty-row > td { color: var(--color-muted); }
+.vp-x, .vp-cmp { display: flex; flex-direction: column; gap: 12px; }
+/* When the table scrolls sideways (narrow windows), the detail stays in view at the wrap's width (--vp-wrap-w, set by _vpFillDetails()) */
+.vp-x { position: sticky; left: 14px; box-sizing: border-box; max-width: calc(var(--vp-wrap-w, 100%) - 28px); }
+.vp-x-kv { display: flex; flex-direction: column; gap: 1px; font-variant-numeric: tabular-nums; }
+.vp-x-kv b { font-size: 20px; font-weight: 700; color: var(--color-ink); display: inline-flex; align-items: center; gap: 3px; }
+.vp-x-kv b .records-logo { width: 22px; height: 22px; object-fit: contain; }
+.vp-x-kv > span:last-child { font-size: var(--text-xs); color: var(--color-muted); }
+.vp-x-lbl { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; color: var(--color-muted); }
+.vp-x-muted { color: var(--color-muted); font-size: var(--text-sm); }
+.vp-x-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
+.vp-x-strips { display: flex; flex-direction: column; min-width: 0; }
+.vp-x-strip { display: grid; grid-template-columns: 180px minmax(0, 1fr) 54px; gap: 10px; align-items: center; min-height: 40px; }
+.vp-x-strip .pf-lbl b { font-size: var(--text-sm); }
+.vp-x-strip .pf-lbl span { font-size: 10.5px; }
+.vp-x-val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vp-x-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.vp-x-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 12px 32px; }
+.vp-x-team { display: flex; align-items: center; gap: 6px; height: 22px; font-size: var(--text-sm); }
+.vp-x-team span:not(.fan-dev) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-x-team .fan-dev { margin-left: auto; }
+.vp-x .records-logo, .vp-cmp .records-logo { width: 18px; height: 18px; object-fit: contain; flex: none; }
+/* Detail row sections: headlines + conference tilt */
+.vp-x-cols { display: flex; flex-wrap: wrap; gap: 14px 32px; }
+.vp-x-sec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.vp-x-news { flex: 1 1 420px; }
+.vp-x-tilt { flex: 0 1 300px; }
+.vp-x-note { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; display: inline-flex; align-items: center; gap: 4px; }
+.vp-h { display: flex; flex-direction: column; }
+.vp-h-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--color-pf-grid); font-size: var(--text-sm); line-height: 1.35; min-width: 0; }
+.vp-h-tag { flex: 0 0 66px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-muted); white-space: nowrap; }
+.vp-h-tag.vp-t-pos { color: var(--color-win); }
+.vp-h-tag.vp-t-neg { color: var(--color-loss); }
+.vp-h-text { min-width: 0; }
+.vp-h-dim { color: var(--color-muted); white-space: nowrap; }
+.vp-x .vp-nologo { display: inline-block; width: 18px; flex: none; }
+.vp-x-tline { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: var(--text-sm); margin-top: 2px; }
+.vp-x-tline .vp-x-lbl { flex: 0 0 100px; }
+.vp-x-tchip { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.vp-tilt { display: flex; flex-direction: column; }
+.vp-tilt-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 38px; align-items: center; gap: 8px; height: 22px; font-size: var(--text-sm); }
+.vp-tilt-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-tilt-track { position: relative; height: 100%; }
+.vp-tilt-track::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid var(--color-pf-field); }
+.vp-tilt-row:not(.vp-tilt-axis) + .vp-tilt-row:not(.vp-tilt-axis) .vp-tilt-track { border-top: 1px solid var(--color-pf-grid); }
+.vp-tilt-bar { position: absolute; top: 6px; bottom: 6px; border-radius: 2px; }
+.vp-tilt-bar.vp-pos { background: var(--color-win); }
+.vp-tilt-bar.vp-neg { background: var(--color-loss); }
+.vp-tilt-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.vp-tilt-val.vp-pos { color: var(--color-win); }
+.vp-tilt-val.vp-neg { color: var(--color-loss); }
+.vp-tilt-val.vp-tilt-zero { color: var(--color-muted); font-weight: 400; }
+.vp-tilt-axis { height: auto; font-size: 10px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.vp-tilt-scale, .vp-tilt-ends { display: flex; justify-content: space-between; }
+.vp-tilt-scale { padding-top: 2px; border-top: 1px solid var(--color-pf-field); }
+.vp-tilt-scale span:first-child { transform: translateX(-30%); }
+.vp-tilt-scale span:last-child { transform: translateX(30%); }
+.vp-x-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding-top: 10px; border-top: 1px solid var(--color-pf-grid); font-size: var(--text-sm); }
+.vp-x-foot .vp-x-lbl + .records-logo { margin-left: 2px; }
+.vp-x-foot .vp-x-muted:not(:last-child) { margin-right: 10px; }
+.vp-x-gap { flex: 1; }
+.vp-btn { font: inherit; font-size: var(--text-sm); color: var(--color-ink); background: var(--color-bg-modal); border: 1px solid var(--color-edge); border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+.vp-btn:hover { background: var(--color-hover); }
+.vp-btn-main { background: var(--color-ink); color: var(--color-bg-modal); border-color: var(--color-ink); }
+.vp-btn-main:hover { background: var(--color-ink); opacity: 0.85; }
+.vp-c-top { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.vp-c-head { display: flex; align-items: center; gap: 8px; }
+.vp-c-head .records-logo { width: 28px; height: 28px; }
+.vp-c-name .vp-name { font-size: 15px; font-weight: 700; text-decoration: none; }
+.vp-c-avg { text-align: right; align-items: flex-end; }
+.vp-mk { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.vp-mk-a { fill: var(--color-ink); background: var(--color-ink); }
+.vp-mk-b { fill: var(--color-bg-modal); stroke: var(--color-ink); stroke-width: 1.5; box-shadow: inset 0 0 0 1.5px var(--color-ink); }
+.vp-c-bar { fill: var(--color-pf-field); }
+.vp-c-splits { max-width: 520px; }
+.vp-c-split { display: grid; grid-template-columns: 20px minmax(0, 1fr) 170px 86px; gap: 8px; align-items: center; height: 26px; border-bottom: 1px solid var(--color-pf-grid); font-size: var(--text-sm); }
+.vp-c-split > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-c-track { stroke: var(--color-pf-grid); stroke-width: 2; }
+.vp-c-gap { stroke: var(--color-pf-field); stroke-width: 4; }
+.vp-c-ranks { font-variant-numeric: tabular-nums; color: var(--color-muted); }
+.vp-c-ranks b { color: var(--color-ink); }
+.vp-c-agrees { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.vp-c-agree { display: inline-flex; align-items: center; gap: 3px; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pf-seg button { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 700px) {
     .pf-strip { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }

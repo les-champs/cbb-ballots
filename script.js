@@ -1382,6 +1382,9 @@ function handlePickerAction(action) {
             showYearPage();
             break;
         case "voters":
+        case "voterMaps":
+            _votersPage.page = action === "voterMaps" ? "maps" : "list";
+            _votersPage.view = "list";
             showSeasonStatsModal("voters");
             break;
         case "expandDeltas":
@@ -2238,7 +2241,6 @@ document.getElementById("voter-history-modal").addEventListener("click", e => {
 // Userpoll only (not AP mode or ap-ballots.html), seasons >= PROFILE_FIRST_YEAR.
 const PROFILE_FIRST_YEAR = 2025;
 const PF_OUTLIER_MAX_LEVEL = 3;      // outlier zoom levels 0..3, see _pfOutlierSd()
-const PROFILE_TRAIT_PCT = 80;        // percentile at/above (or 100 - it at/below) that earns a trait chip
 const _profileFiles = {};            // season → Promise<profiles payload>
 // compare = a voter clicked on the strips / compass, tagged beside the profile voter (cleared on voter change)
 const _profile = { name: null, compare: null, token: 0,
@@ -2453,7 +2455,9 @@ function _pfStripSvg(m, voters, me, ref, W, other) {
 // the dot where it collides least with the other marks. Clicking a code tags the voter: their
 // code expands to the full name (focus, clamped inside the plot; italic if an off-scale outlier)
 // and any code it would cover is hidden. Clicking the name clears the tag.
-// items = [{ v, x, y, title }], focus = { v, x, y, title, off, text? (shown instead of the name) } or null, W = svg width
+// items = [{ v, x, y, title }], focus = { v, x, y, title, off, text? (shown instead of the name), cls?, clear? }
+// (or an array of them: the Voters page shows the tagged and the compared voter), W = svg width.
+// clear = the attribute whose click clears that name (default data-pf-compare, i.e. untag).
 function _vpVoterCodes(items, focus, W) {
     const esc = _pfEsc, CW = 14, CH = 8;           // a three-letter code's box at 7px bold
     const DW = 13, DH = 7.5;                        // a dot's three-letter box at 6.5px bold (.pf-voter-dot)
@@ -2464,21 +2468,26 @@ function _vpVoterCodes(items, focus, W) {
         const at = `x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="middle"`;
         return `<text class="pf-voter-code-halo" ${at} aria-hidden="true">${c}</text><text ${at}>${c}</text>`;
     };
-    const mark = (cls, name, title, inner) => `<g class="${cls}" data-pf-compare="${esc(name)}"><title>${esc(title)}</title>${inner}</g>`;
+    const mark = (cls, name, title, inner, attr = "data-pf-compare") => `<g class="${cls}" ${attr}="${esc(name)}"><title>${esc(title)}</title>${inner}</g>`;
     // Codes this close count as a cluster and turn into dots: a little more than an actual overlap
     // (CLUSTER_PAD px on each axis), so codes that would nearly touch also give way.
     const CLUSTER_PAD = 2;
     const near = (a, b, w) => Math.abs(a.x - b.x) < w + CLUSTER_PAD && Math.abs(a.y - b.y) < CH + CLUSTER_PAD;
-    let fx = 0, fw = 0, out = "";
+    let out = "";
     const boxes = [];   // occupied rects { x, y, w, h } (centre + size) for placing dot labels
-    if (focus) {
-        const text = focus.text ?? focus.v.name;
-        fw = _pfTextW(text) * 1.25 + 4;   // measured at 600 8px; drawn at 700 9px
-        fx = Math.min(W - fw / 2 - 1, Math.max(fw / 2 + 1, focus.x));
-        out = mark(`pf-voter-code pf-voter-focus${focus.off ? " pf-voter-off" : ""}`, "", focus.title, label(fx, focus.y, esc(text)));
-        boxes.push({ x: fx, y: focus.y, w: fw, h: CH + 1 });
-    }
-    const shown = focus ? items.filter(a => Math.abs(a.x - fx) >= (fw + CW) / 2 || Math.abs(a.y - focus.y) >= CH + 1) : items;
+    const tags = [];    // the full-name labels
+    (Array.isArray(focus) ? focus : [focus]).filter(Boolean).forEach(f => {
+        const text = f.text ?? f.v.name;
+        const fw = _pfTextW(text) * 1.25 + 4;   // measured at 600 8px; drawn at 700 9px
+        const fx = Math.min(W - fw / 2 - 1, Math.max(fw / 2 + 1, f.x));
+        let fy = f.y;
+        // A second name that would sit on the first moves just below it
+        if (tags.some(t => Math.abs(t.x - fx) < (t.w + fw) / 2 && Math.abs(t.y - fy) < CH + 2)) fy += CH + 3;
+        out += mark(`pf-voter-code pf-voter-focus${f.off ? " pf-voter-off" : ""}${f.cls ? " " + f.cls : ""}`, "", f.title, label(fx, fy, esc(text)), f.clear);
+        tags.push({ x: fx, y: fy, w: fw });
+        boxes.push({ x: fx, y: fy, w: fw, h: CH + 1 });
+    });
+    const shown = items.filter(a => tags.every(t => Math.abs(a.x - t.x) >= (t.w + CW) / 2 || Math.abs(a.y - t.y) >= CH + 1));
     const kind = shown.map((a, i) => shown.some((b, j) => j !== i && near(a, b, CW)) ? "dot" : "code");
     let s = "";
     shown.forEach((a, i) => {
@@ -2504,51 +2513,6 @@ function _vpVoterCodes(items, focus, W) {
             `<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="2"/>${label(best.x, best.y, esc(code(a.v)), 2.4)}`);
     });
     return s + out;
-}
-
-function _pfCompassSvg(data, me, W, other) {
-    const esc = _pfEsc;
-    const H = Math.round(Math.min(360, Math.max(260, W * 0.75)));
-    const mg = { l: 36, r: 12, t: 22, b: 36 };
-    const both = data.voters.filter(v => v.lean != null && v.dist != null);
-    if (!both.length) return `<div class="pf-empty">No lean data yet.</div>`;
-    const keepX = _pfFence(both.map(v => v.lean)), keepY = _pfFence(both.map(v => v.dist));
-    const pts = both.filter(v => keepX(v.lean) && keepY(v.dist));
-    const xs = pts.map(v => v.lean), ys = pts.map(v => v.dist);
-    const x0 = Math.min(...xs, data.consLean ?? 0) - 0.06, x1 = Math.max(...xs, data.consLean ?? 0) + 0.06;
-    // Distance axis: from 0 when zoomed out; each Zoom level raises the floor a step toward the lowest shown
-    // voter (less 6% padding), so the empty band under the field shrinks a bit per level and is gone at the max
-    const y1 = Math.max(...ys) * 1.06, yLo = Math.min(...ys);
-    const y0 = Math.max(0, yLo - (y1 - yLo) * 0.06) * _profile.outlierLevel / PF_OUTLIER_MAX_LEVEL;
-    const X = _pfScale(x0, x1, mg.l, W - mg.r), Y = _pfScale(y0, y1, H - mg.b, mg.t);
-    const yMed = _pfMedian(both.map(v => v.dist));
-    let s = `<svg class="pf-compass-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
-    for (const t of _pfTicks(y0, y1, 5)) s += `<line class="pf-grid" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="pf-tick" x="${mg.l - 6}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
-    for (const t of _pfTicks(x0, x1, 5)) s += `<text class="pf-tick" x="${X(t)}" y="${H - mg.b + 15}" text-anchor="middle">${_pfSigned(t, t % 1 ? (Math.abs(t * 10 % 1) > 1e-6 ? 2 : 1) : 0).replace(/^\+?0$/, "0")}</text>`;
-    s += `<line class="pf-axis" x1="${mg.l}" x2="${W - mg.r}" y1="${H - mg.b}" y2="${H - mg.b}"/>`;
-    s += `<text class="pf-end pf-end-bpi" x="${mg.l}" y="${H - 5}">← Closer to BPI</text>`;
-    s += `<text class="pf-end pf-end-sor" x="${W - mg.r}" y="${H - 5}" text-anchor="end">Closer to SOR →</text>`;
-    if (data.consLean != null) {
-        const cx = X(data.consLean);
-        s += `<line class="pf-refline" x1="${cx}" x2="${cx}" y1="${mg.t}" y2="${H - mg.b}"/>`;
-        s += `<text class="pf-tick pf-halo" x="${cx + 5}" y="${mg.t + 10}">Poll consensus</text>`;
-    }
-    s += `<line class="pf-medline" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(yMed)}" y2="${Y(yMed)}"/>`;
-    s += `<text class="pf-tick pf-halo" x="${W - mg.r}" y="${Y(yMed) - 5}" text-anchor="end">Field median</text>`;
-    const place = v => {
-        const off = !keepX(v.lean) || !keepY(v.dist);
-        return { v, off, x: Math.min(W - mg.r, Math.max(mg.l, X(v.lean))), y: Math.min(H - mg.b, Math.max(mg.t, Y(v.dist))),
-            title: `${v.name}: lean ${_pfSigned(v.lean, 2)}, ${_pfDistFmt(v.dist)} spots from consensus${off ? " (off scale)" : ""}` };
-    };
-    const tagged = other && other.lean != null && other.dist != null ? place(other) : null;
-    if (tagged) { tagged.text = `${other.name}: ${_pfSigned(other.lean, 2)}, +${_pfDistFmt(other.dist)}`; }
-    s += _vpVoterCodes(pts.filter(v => v !== me && v !== other).map(v => ({ v, x: X(v.lean), y: Y(v.dist),
-        title: `${v.name}: lean ${_pfSigned(v.lean, 2)}, ${_pfDistFmt(v.dist)} spots from consensus` })), tagged, W);
-    if (me && me.lean != null && me.dist != null) {
-        const p = place(me);
-        s += _pfHaloSvg(p.x, p.y, esc(p.title), p.off);
-    }
-    return s + `</svg>`;
 }
 
 function _pfWeeklySvg(data, me, W) {
@@ -2669,21 +2633,45 @@ function _pfRenderBreakdown(view, activeTab, snaps) {
     initRecordsLogos(host);
 }
 
-// ── Voters page (Year window › Voters, Shift+V; PIN-locked) ──────────────────
-// The voter profile's measures for every profiled voter at once: the Compass (lean × distance, 2027+ only) and the
-// VP_PAIRS compasses (_vpPairSvg()) side by side, the field's distance from
-// consensus by week (median line + 25–75% / 10–90% bands, below the Compass), and a sortable table (profile measures + Favorite / Least Fav. from seasonVoterExtras()).
-// Clicking a dot (compasses) or a table row tags that voter on every chart (_votersPage.focus;
-// clicking again untags); a name button opens their profile on top
-// (#voter-history-modal sits above the Year window while chartType is "profile").
+// ── Voters page (Year window › Voters, Shift+V) ──────────────────────────────
+// Layout chosen 2026-12-03 from the facelift mockups (A with the voter map in place of the
+// storylines, B detail row, D compare):
+// - Voter map (_vpMapSvg(), Voter Maps page with the full-season distance-by-week chart): any two PROFILE_METRICS from the Across / Up menus (_votersPage.mapX /
+//   mapY, localStorage vpMapX / vpMapY; default dist × lead), every voter a three-letter code
+//   (_vpVoterCodes()), dashed field-median lines splitting four named quadrants (VP_QUADS, else
+//   built from the measures' lo / hi words), a labelled line at 0 for a measure with `zero` and at
+//   the poll's own lean for lean. Zoom (outlier levels) fences both axes.
+// - Scorecard table (_vpBodyHtml()): Ballots (x/y); Dist with a bar; Ahead; Move / Penalty / Mids /
+//   Lean as numbers; High / Low. A Find a voter box
+//   (_vpSearchForm(), one element kept across renders; typing re-renders the body only, Enter
+//   tags and opens the first match), All / Every poll / Veterans filters, the first VP_TABLE_SHOWN
+//   rows then "Show N more voters". Rows with the season's minimum ballot count are faded.
+// - Clicking a row opens its detail row (_vpDetailHtml(), _votersPage.open): season headlines
+//   (_vpVoterSeason()) with the teams furthest above / below the poll, conference tilt, ballot
+//   twin (_vpTwins(): avg spots apart per team over shared polls), and Tag / Compare /
+//   Profile buttons. The name opens the profile.
+// - Tagging (map codes, strip dots, the Tag button) marks a voter on every chart
+//   (_votersPage.focus). "Compare with <tagged>" opens the compare view (_vpCompareHtml(),
+//   _votersPage.cmp): both voters on the strips, how far apart their ballots were each poll, the
+//   latest shared poll's biggest splits and the teams within a spot.
 // Userpoll 2025+ with profiles-YEAR.json; elsewhere Shift+V keeps the old table.
-const _votersPage = { ctx: null, token: 0, focus: null, sort: "dist", dir: "asc" };
+const VP_TABLE_SHOWN = 25;
+const _votersPage = { ctx: null, model: null, token: 0, page: "list", focus: null, cmp: null, view: "list",
+    sort: "dist", dir: "asc", filter: "all", query: "", more: false, open: new Set(), searchForm: null,
+    mapX: localStorage.getItem("vpMapX") || "dist", mapY: localStorage.getItem("vpMapY") || "lead" };
+// Quadrant names for pairs that have their own, by "x|y": [top left, top right, bottom left, bottom right]
+const VP_QUADS = {
+    "dist|lead": ["Crowd, ahead", "Contrarian, early", "Crowd, following", "Contrarian, not followed"],
+};
 
 async function showVotersPage(year, weekBallots, voterWeeksVoted, totalWeeks) {
     const modal = document.getElementById("season-stats-modal");
     const table = document.getElementById("season-stats-table");
     const token = ++_votersPage.token;
-    if (_votersPage.ctx?.year !== year) _votersPage.focus = null;
+    if (_votersPage.ctx?.year !== year) {
+        Object.assign(_votersPage, { focus: null, cmp: null, view: "list", more: false });
+        _votersPage.open.clear();
+    }
     table.classList.add("season-vp");
     if (!table.querySelector(".pf-view")) table.innerHTML = `<div class="pf-view vp-view"><div class="pf-empty">Loading…</div></div>`;
     modal.classList.add("open");
@@ -2711,122 +2699,526 @@ const _vpQuantile = (sorted, q) => {
     const i = (sorted.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
     return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
 };
+// Ballots apart: average spots per team between two top 25s (unranked = 26)
+function _vpApart(a, b) {
+    let s = 0;
+    new Set([...Object.keys(a), ...Object.keys(b)]).forEach(t => { s += Math.abs((a[t] ?? 26) - (b[t] ?? 26)); });
+    return s / 25;
+}
 
-// Field's distance from consensus by week: median (data.fieldDist, as on the profile) with
-// the profiled voters' 25–75% and 10–90% bands; the tagged voter as a line.
-// Voters page pair compass: two PROFILE_METRICS measures as x and y, every profiled voter a
-// dot, dashed field-median lines splitting the plot into four quadrants (named in the corners
-// by quads = [top left, top right, bottom left, bottom right]). Same tagging and Hide Outliers
-// behaviour as _pfCompassSvg() (lean × dist), which keeps its own consensus line.
-function _vpPairSvg(voters, mx, my, quads, W, focus) {
+// Everything the page draws, rebuilt on each renderVotersPage() (a few dozen voters, cheap)
+function _vpModel() {
+    const ctx = _votersPage.ctx;
+    const data = _pfDistView(ctx.data);
+    const hasLean = data.leanWeeks.length > 0;
+    const metrics = PROFILE_METRICS.filter(m => m.k !== "lean" || hasLean);
+    const lower = s => s.toLowerCase();
+    const extraKeys = Object.fromEntries(Object.keys(ctx.extras).map(k => [lower(k), k]));
+    const extra = name => ctx.extras[name] || ctx.extras[extraKeys[lower(name)]] || {};
+    // Official ballots by voter and poll (stored week number), as rank maps
+    const pollTab = {}, ballotsBy = {};
+    ctx.weekBallots.forEach(w => {
+        if (!w.tab) return;
+        const wk = parseInt(w.tab.dataset.week.split("-").pop(), 10);
+        pollTab[wk] = w.tab;
+        w.ballots.forEach(b => {
+            if (!b.teams.length) return;
+            (ballotsBy[lower(b.voter)] ||= {})[wk] = Object.fromEntries(b.teams.slice(0, 25).map((t, i) => [t, i + 1]));
+        });
+    });
+    const weeks = data.weeks;
+    const pollLabel = (w, short) => pollTab[w] ? yearPollLabel(pollTab[w], short) : (short ? "" : "Week ") + _pfWeekLabel(data.season, w);
+    const rows = data.voters.map(v => {
+        const x = extra(v.name);
+        const ballots = ballotsBy[lower(v.name)] || {};
+        return { v, name: v.name, flair: x.flair || null, fav: x.fav || null, hate: x.hate || null,
+            one: x.onePick || null, oneN: x.oneCount || 0, teamDev: x.teamDev || {},
+            seasonBallots: ctx.voterWeeksVoted[v.name] ?? v.ballots,
+            career: TENURE_COUNTS[v.name] ?? 0, ballots, weekly: Object.fromEntries(v.weekly.map(r => [r[0], r[1]])),
+            pct: {}, rank: {} };
+    });
+    const count = {};
+    metrics.forEach(m => {
+        const vals = rows.map(r => r.v[m.k]).filter(x => x != null).sort((a, b) => a - b);
+        count[m.k] = vals.length;
+        rows.forEach(r => {
+            const x = r.v[m.k];
+            if (x == null) return;
+            r.pct[m.k] = _pfPct(vals, x);
+            r.rank[m.k] = 1 + vals.filter(z => z < x).length;
+        });
+    });
+    const byLower = Object.fromEntries(rows.map(r => [lower(r.name), r]));
+    const maxDist = Math.max(1, ...rows.map(r => r.v.dist ?? 0));
+    return { data, hasLean, metrics, weeks, pollTab, pollLabel, rows, count, maxDist,
+        find: name => name ? byLower[lower(name)] || null : null,
+        unprofiled: Math.max(0, Object.keys(ctx.voterWeeksVoted).length - rows.length),
+        lowSample: data.minBallots < weeks.length ? data.minBallots : null };
+}
+
+function _vpFilteredRows(M) {
+    const S = _votersPage, q = S.query.toLowerCase();
+    let rows = M.rows;
+    if (S.filter === "full") rows = rows.filter(r => r.v.ballots >= M.weeks.length);
+    else if (S.filter === "vets") rows = rows.filter(r => RANKING_TENURE.Veterans.test(r.career));
+    if (q) rows = rows.filter(r => r.name.toLowerCase().includes(q));
+    const k = S.sort;
+    const val = r => k === "name" ? r.name : k === "polls" ? r.v.ballots
+        : k === "fav" ? r.fav?.d ?? null : k === "hate" ? (r.hate ? -r.hate.d : null) : r.v[k];
+    const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    return [...rows].sort((a, b) => {
+        const A = val(a), B = val(b);
+        if (A == null && B == null) return byName(a, b);
+        if (A == null) return 1; if (B == null) return -1;
+        const c = typeof A === "string" ? A.localeCompare(B, undefined, { sensitivity: "base" }) : A - B;
+        return (S.dir === "asc" ? c : -c) || byName(a, b);
+    });
+}
+
+// Closest ballots among the other profiled voters, over polls both voted in
+// (at least 3, or every poll so far early on)
+function _vpTwins(M, r) {
+    const need = Math.min(3, M.weeks.length);
+    let twin = null;
+    M.rows.forEach(o => {
+        if (o === r) return;
+        const common = Object.keys(r.ballots).filter(w => o.ballots[w]);
+        if (common.length < need) return;
+        const d = common.reduce((s, w) => s + _vpApart(r.ballots[w], o.ballots[w]), 0) / common.length;
+        if (!twin || d < twin.d) twin = { r: o, d };
+    });
+    return { twin };
+}
+
+const _vpLogo = (team, cls = "records-logo") => team ? `<img class="${cls}" data-team="${_pfEsc(team)}" alt="">` : `<i class="vp-nologo"></i>`;
+const _vpDev = d => `<span class="fan-dev">${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}</span>`;
+// Profiles and tagging sit behind the dev PIN (isKeybindsUnlocked()): locked, names are plain text
+const _vpNameBtn = (name, txt) => isKeybindsUnlocked()
+    ? `<button type="button" class="pf-link vp-name" data-vp-open="${_pfEsc(name)}">${_pfEsc(txt ?? name)}</button>`
+    : `<span class="vp-name">${_pfEsc(txt ?? name)}</span>`;
+
+const VP_STYLE_KEYS = ["vol", "loss", "mid", "lean"];
+function _vpCols(M) {
+    const m = k => M.metrics.find(x => x.k === k);
+    return { style: VP_STYLE_KEYS.map(m).filter(Boolean), dist: m("dist"), lead: m("lead") };
+}
+
+function _vpTableHeadHtml(M) {
+    const S = _votersPage, esc = _pfEsc, { style, dist, lead } = _vpCols(M);
+    const th = (k, label, cls, title) => `<th${cls ? ` class="${cls}"` : ""}>${k ? `<button type="button" data-vp-sort="${k}"${k === S.sort ? ` data-dir="${S.dir}"` : ""}${title ? ` title="${esc(title)}"` : ""}>${esc(label)}</button>` : esc(label)}</th>`;
+    return `<thead><tr>`
+        + th(null, "#", "vp-num") + th("name", "Voter", "vp-voter") + th("polls", "Ballots")
+        + th("dist", dist.col, "", dist.desc) + th("lead", lead.col, "", lead.desc)
+        + style.map(m => th(m.k, m.col || m.short, "", m.desc)).join("")
+        + th("fav", "High", "vp-team", "Furthest above consensus (avg spots)")
+        + th("hate", "Low", "vp-team", "Furthest below consensus (avg spots)") + `</tr></thead>`;
+}
+
+function _vpBodyHtml(M) {
+    const S = _votersPage, esc = _pfEsc, { style } = _vpCols(M);
+    const COLS = 7 + style.length;
+    const rows = _vpFilteredRows(M);
+    const narrowed = !!S.query || S.filter !== "all";
+    const shown = narrowed || S.more ? rows : rows.slice(0, VP_TABLE_SHOWN);
+    const teamCell = t => {
+        if (!t) return `<td class="pf-na vp-team">—</td>`;
+        const full = formatTeamName(t.team), short = teamAbbr(t.team);
+        return `<td class="vp-team"${short !== full ? ` title="${esc(full)}"` : ""}>${_vpLogo(t.team)}${esc(short)} ${_vpDev(t.d)}</td>`;
+    };
+    let html = "";
+    shown.forEach((r, i) => {
+        const v = r.v, open = S.open.has(r.name);
+        const cls = ["vp-row", open ? "expanded" : "", S.focus === r.name ? "pf-on" : "", S.cmp === r.name ? "vp-cmp-on" : "",
+            M.lowSample != null && v.ballots <= M.lowSample ? "vp-low" : "", (i + 1) % 5 === 0 ? "vp-five" : ""].filter(Boolean).join(" ");
+        const vet = RANKING_TENURE.Veterans.test(r.career) ? `<span class="vp-vet">vet</span>` : "";
+        html += `<tr class="${cls}" data-vp-row="${esc(r.name)}">`
+            + `<td class="vp-num">${i + 1}</td>`
+            + `<td class="vp-voter">${_vpLogo(r.flair)}${_vpNameBtn(r.name)}${vet}</td>`
+            + `<td>${v.ballots}/${M.weeks.length}</td>`
+            + `<td class="vp-dist"><span class="ws-share-bar"><span style="width:${(100 * (v.dist ?? 0) / M.maxDist).toFixed(1)}%"></span></span><span>${v.dist == null ? "—" : PROFILE_METRICS[1].fmt(v.dist)}</span></td>`
+            + (v.lead == null ? `<td class="pf-na">—</td>` : `<td>${PROFILE_METRICS[2].fmt(v.lead)}</td>`)
+            + style.map(m => v[m.k] == null ? `<td class="pf-na">—</td>` : `<td>${m.fmt(v[m.k])}</td>`).join("")
+            + teamCell(r.fav) + teamCell(r.hate) + `</tr>`;
+        if (open) html += `<tr class="vp-detail-row" data-vp-name="${esc(r.name)}"><td colspan="${COLS}">${_vpDetailHtml(M, r)}</td></tr>`;
+    });
+    if (!rows.length) html += `<tr class="vp-empty-row"><td colspan="${COLS}">No voters match.</td></tr>`;
+    const hidden = rows.length - VP_TABLE_SHOWN;
+    if (!narrowed && hidden > 0)
+        html += `<tr class="vp-more-row"><td colspan="${COLS}"><button type="button" class="ws-rv-toggle" data-vp-more>${S.more ? "Show fewer voters" : `Show ${hidden} more voters`}</button></td></tr>`;
+    return `<tbody>${html}</tbody>`;
+}
+
+// ── Detail row: the voter's season ───────────────────────────────
+// _vpSeason(): every poll's official ballots, the published poll order and per-team
+// counts, built once per season (cached on _votersPage.ctx). _vpVoterSeason(): one voter's
+// headlines and conference tilt (cached per voter). "The poll" = the published consensus top 25 (consensusOrder);
+// the conference tilt uses the leave-one-out consensus, like the High / Low columns.
+// Headlines are only the findings that clear each kind's bar (up to VP_HEADLINES, one per team);
+// later polls weigh slightly more (VP_HEAD_RECENT: the latest poll's boost over the first).
+const VP_HEADLINES = 6, VP_HEAD_RECENT = 0.15;
+const _vpWk = l => /^\d+$/.test(l) ? `Wk ${l}` : l;
+function _vpSeason(M) {
+    const ctx = _votersPage.ctx;
+    if (ctx.season) return ctx.season;
+    const lower = s => s.toLowerCase();
+    const polls = ctx.weekBallots.filter(w => w.tab && w.ballots.some(b => b.teams.length)).map(w => {
+        const wk = parseInt(w.tab.dataset.week.split("-").pop(), 10);
+        const official = {};
+        w.ballots.forEach(b => { if (b.teams.length) official[b.voter] = b.teams.slice(0, 25).filter(Boolean); });
+        let order = (w.consensusOrder || []).slice(0, 25);
+        if (!order.length) {
+            const pts = weekBallotPoints(official);
+            order = Object.keys(pts).sort((a, b) => pts[b] - pts[a]).slice(0, 25);
+        }
+        const by = {}, cnt = {}, ones = {}, ranks = {};
+        Object.entries(official).forEach(([v, teams]) => {
+            const m = {};
+            teams.forEach((t, i) => { m[t] = i + 1; cnt[t] = (cnt[t] || 0) + 1; });
+            by[lower(v)] = { name: v, m };
+            if (teams[0]) ones[teams[0]] = (ones[teams[0]] || 0) + 1;
+        });
+        // Every ballot's rank of each poll team (unranked = 26), for highest / lowest in the field
+        order.forEach(t => { ranks[t] = Object.values(by).map(b => b.m[t] ?? 26); });
+        return { wk, weekId: w.tab.dataset.week, order, rank: Object.fromEntries(order.map((t, i) => [t, i + 1])),
+            official, by, cnt, ones, ranks, n: Object.keys(official).length, loo: makeLooConsensus(official, order) };
+    }).sort((a, b) => a.wk - b.wk);
+    const confOf = shareConference(ctx.year);
+    const table = conferenceTable(ctx.year) || {};
+    const power = (CONFERENCE_DATA.power || []).filter(c => (table[c] || []).length);
+    const confGroup = t => { const c = confOf(t); return !c ? null : power.includes(c) ? c : "Mid-majors"; };
+    const S = { polls, confGroup, groups: [...power, "Mid-majors"], voter: {} };
+    ctx.season = S;
+    return S;
+}
+
+function _vpVoterSeason(M, r) {
+    const S = _votersPage.ctx.season, key = r.name.toLowerCase();
+    const memo = S.voter[key];
+    if (memo) return memo;
+    const esc = _pfEsc, name = t => `<b>${esc(shortTeamName(t))}</b>`;
+    const lbl = wk => _vpWk(M.pollLabel(wk, true));
+    const mine = S.polls.map((p, i) => ({ p, i, b: p.by[key] })).filter(x => x.b);
+    const out = { tilt: {} };
+    {
+        const sums = {};
+        mine.forEach(({ p, b }) => {
+            const teams = p.official[b.name];
+            consensusTeamGaps(teams, p.loo(b.name)).forEach(({ team, gap }) => {
+                const g = S.confGroup(team);
+                if (g) sums[g] = (sums[g] || 0) + gap;
+            });
+        });
+        // Groups with no team on the voter's ballots or the poll are left out
+        if (mine.length) S.groups.forEach(g => { if (g in sums) out.tilt[g] = sums[g] / mine.length; });
+        S.voter[key] = out;
+    }
+
+    // pri = how notable; wk = the headline's latest poll (recency boost)
+    const heads = [];
+    const pollIdx = Object.fromEntries(S.polls.map((p, i) => [p.wk, i]));
+    const recent = wk => 1 + VP_HEAD_RECENT * (pollIdx[wk] ?? 0) / Math.max(1, S.polls.length - 1);
+    const add = (tag, tone, team, html, pri, wk) => heads.push({ tag, tone, team, html, pri: pri * recent(wk) });
+    const list = ws => ws.length > 3 ? `${ws.length} polls` : ws.map(lbl).join(", ");
+    const latest = ws => Math.max(...ws);
+    const rk = x => x > 25 ? "NR" : `#${x}`;
+    // "Few" others: at most 2, or 15% of a poll's ballots
+    const few = (k, n) => k <= Math.max(2, Math.round(0.15 * n));
+
+    // Lone picks: teams on at most one other ballot (one of 2 only if it's above #21 or repeated)
+    const lone = {};
+    mine.forEach(({ p, b }) => Object.entries(b.m).forEach(([t, x]) => {
+        if (p.cnt[t] > 2) return;
+        const e = lone[t] ||= { t, wks: [], n: 1, best: 26 };
+        e.wks.push(p.wk); e.n = Math.max(e.n, p.cnt[t]); e.best = Math.min(e.best, x);
+    }));
+    Object.values(lone).filter(e => e.n === 1 || e.wks.length > 1 || e.best <= 20)
+        .sort((a, b) => b.wks.length - a.wks.length || a.best - b.best).slice(0, 2).forEach(e => add(
+        "Lone pick", "", e.t, `${e.n === 1 ? "Only voter" : "One of 2 voters"} to rank ${name(e.t)} <span class="vp-h-dim">${e.wks.length > 1 ? `best #${e.best}` : `#${e.best}`} · ${list(e.wks)}</span>`,
+        30 + 6 * e.wks.length + (26 - e.best) / 2 + (e.n === 1 ? 5 : 0), latest(e.wks)));
+
+    // Highest / lowest on a poll team in the whole field (alone, 4+ spots from the poll)
+    const ext = { hi: {}, lo: {} };
+    mine.forEach(({ p, b }) => p.order.forEach(t => {
+        if (p.n < 3) return;
+        const x = b.m[t] ?? 26, pr = p.rank[t], others = [...p.ranks[t]];
+        others.splice(others.indexOf(x), 1);
+        const side = x < Math.min(...others) && pr - x >= 4 ? "hi" : x > Math.max(...others) && x - pr >= 4 ? "lo" : null;
+        if (!side) return;
+        const e = ext[side][t] ||= { t, wks: [], top: null };
+        e.wks.push(p.wk);
+        if (!e.top || Math.abs(x - pr) > Math.abs(e.top.x - e.top.pr)) e.top = { x, pr, wk: p.wk };
+    }));
+    [["hi", "Highest", "pos"], ["lo", "Lowest", "neg"]].forEach(([side, tag, tone]) => {
+        Object.values(ext[side]).sort((a, b) => b.wks.length - a.wks.length || Math.abs(b.top.x - b.top.pr) - Math.abs(a.top.x - a.top.pr)).slice(0, 1).forEach(e => {
+            const { x, pr, wk } = e.top, many = e.wks.length > 1;
+            const html = side === "lo" && x > 25 && !many
+                ? `Only voter to leave #${pr} ${name(e.t)} unranked <span class="vp-h-dim">${lbl(wk)}</span>`
+                : `${tag} in the field on ${name(e.t)}${many ? ` in ${e.wks.length} polls` : ""} <span class="vp-h-dim">${rk(x)}, poll #${pr} · ${lbl(wk)}</span>`;
+            add(tag, tone, e.t, html, 28 + 5 * e.wks.length + Math.min(Math.abs(x - pr), 20) / 2, latest(e.wks));
+        });
+    });
+
+    // Early calls and holdouts: ranked before the poll took a team in / after it dropped one.
+    // Kept when it lasted 2+ polls or few others did the same.
+    const early = [], hold = [];
+    const has = (i, t) => S.polls[i].by[key]?.m[t];
+    S.polls.forEach((p, i) => {
+        if (!i) return;
+        const prev = S.polls[i - 1];
+        p.order.forEach(t => {
+            if (prev.rank[t]) return;
+            let n = 0;
+            for (let j = i - 1; j >= 0 && has(j, t) && !S.polls[j].rank[t]; j--) n++;
+            const others = (prev.cnt[t] || 1) - 1;
+            if (n && (n > 1 || few(others, prev.n))) early.push({ t, n, wk: p.wk, at: p.rank[t], with: others, of: prev.n });
+        });
+        prev.order.forEach(t => {
+            if (p.rank[t]) return;
+            let n = 0;
+            for (let j = i; j < S.polls.length && has(j, t) && !S.polls[j].rank[t]; j++) n++;
+            const others = (p.cnt[t] || 1) - 1;
+            if (n && (n > 1 || few(others, p.n))) hold.push({ t, n, wk: p.wk, last: S.polls[i + n - 1].wk, with: others });
+        });
+    });
+    const withTxt = k => k ? `${k} other${k === 1 ? "" : "s"} had them` : "the only one";
+    early.sort((a, b) => b.n - a.n || a.with - b.with).slice(0, 2).forEach(e => add("Early", "pos", e.t,
+        `Ranked ${name(e.t)} ${e.n === 1 ? "a poll" : `${e.n} polls`} before the poll did <span class="vp-h-dim">in at #${e.at} · ${lbl(e.wk)}${e.n === 1 ? ` · ${withTxt(e.with)}` : ""}</span>`,
+        32 + 8 * e.n + Math.max(0, 10 - e.with), e.wk));
+    hold.sort((a, b) => b.n - a.n || a.with - b.with).slice(0, 1).forEach(e => add("Holdout", "neg", e.t,
+        `Kept ${name(e.t)} ranked ${e.n === 1 ? "a poll" : `${e.n} polls`} after the poll dropped them <span class="vp-h-dim">out ${lbl(e.wk)}${e.n === 1 ? ` · ${withTxt(e.with)}` : ""}</span>`,
+        22 + 6 * e.n + Math.max(0, 6 - e.with), e.last));
+
+    // #1 votes against the poll: the only #1 vote for a team, else a #1 few others shared
+    const alone = {}, against = {}, pollOne = {};
+    mine.forEach(({ p, b }) => {
+        const t = Object.keys(b.m).find(x => b.m[x] === 1);
+        if (!t || p.n < 3 || t === p.order[0]) return;
+        if (p.ones[t] === 1) (alone[t] ||= []).push(p.wk);
+        else if (few(p.ones[t] - 1, p.n)) { (against[t] ||= []).push(p.wk); pollOne[t] = p.order[0]; }
+    });
+    const topOne = o => Object.entries(o).sort((a, b) => b[1].length - a[1].length || latest(b[1]) - latest(a[1]))[0];
+    const one = topOne(alone), shared = topOne(against);
+    if (one) add("#1 vote", "", one[0], `The only #1 vote for ${name(one[0])} <span class="vp-h-dim">${list(one[1])}</span>`, 45 + 4 * one[1].length, latest(one[1]));
+    else if (shared) add("#1 vote", "", shared[0], `Had ${name(shared[0])} #1 over the poll's ${name(pollOne[shared[0]])} <span class="vp-h-dim">${list(shared[1])}</span>`, 30 + 4 * shared[1].length, latest(shared[1]));
+
+    // Closest / furthest from the poll: a ballot in the field's top or bottom 3 (or 5%) by distance
+    // from consensus, among the profiled voters (10+ ballots that poll)
+    const edge = { near: [], far: [] };
+    M.weeks.forEach(w => {
+        const d = r.weekly[w];
+        if (d == null) return;
+        const vals = M.rows.map(o => o.weekly[w]).filter(x => x != null), n = vals.length;
+        if (n < 10) return;
+        const near = 1 + vals.filter(x => x < d).length, far = 1 + vals.filter(x => x > d).length;
+        if (near <= Math.max(3, 0.05 * n)) edge.near.push({ w: +w, d, at: near, n });
+        if (far <= Math.max(3, 0.05 * n)) edge.far.push({ w: +w, d, at: far, n });
+    });
+    [["near", "Closest", "closest", "to"], ["far", "Furthest", "furthest", "from"]].forEach(([k, tag, word, prep]) => {
+        const xs = edge[k];
+        if (!xs.length) return;
+        const top = xs.reduce((a, b) => b.at < a.at || (b.at === a.at && b.w > a.w) ? b : a), wks = xs.map(x => x.w);
+        const nth = x => x.at === 1 ? word : `${_pfOrdinal(x.at)}-${word}`;
+        const html = xs.length === 1
+            ? `${nth(top).replace(/^./, c => c.toUpperCase())} ballot ${prep} the poll <span class="vp-h-dim">of ${top.n} · ${lbl(top.w)} · ${_pfFixed(top.d, 0)} spots off</span>`
+            : `Among the ${word} ballots ${prep} the poll in ${xs.length} polls <span class="vp-h-dim">${xs.length <= 3 ? xs.map(x => `${_pfOrdinal(x.at)} ${lbl(x.w)}`).join(", ") : `${nth(top)} ${lbl(top.w)}`}</span>`;
+        add(tag, "", null, html, (k === "near" ? 30 : 26) + 6 * xs.length + (top.at === 1 ? 6 : 0), latest(wks));
+    });
+
+    // Biggest swing between two ballots in a row (a team in either one's top 20) beyond the poll's:
+    // 6+ spots, and 5+ more than the poll moved that way (or against the poll's move)
+    let swing = null;
+    mine.forEach(({ p, i, b }) => {
+        const prev = S.polls[i - 1]?.by[key];
+        if (!prev) return;
+        new Set([...Object.keys(b.m), ...Object.keys(prev.m)]).forEach(t => {
+            const a = prev.m[t] ?? 26, c = b.m[t] ?? 26;
+            if (Math.min(a, c) > 20 || Math.abs(c - a) < 6) return;
+            const pa = S.polls[i - 1].rank[t] ?? 26, pc = p.rank[t] ?? 26;
+            const off = Math.sign(c - a) === Math.sign(pc - pa) ? Math.abs(c - a) - Math.abs(pc - pa) : Math.abs(c - a) + Math.abs(pc - pa);
+            if (off >= 5 && (!swing || off > swing.off)) swing = { t, a, c, wk: p.wk, weekId: p.weekId, pa, pc, off };
+        });
+    });
+    if (swing) {
+        const s = swing;
+        add("Swing", s.c < s.a ? "pos" : "neg", s.t,
+            `Moved ${name(s.t)} ${rk(s.a)} → ${rk(s.c)}<span class="vp-h-game" data-team="${esc(s.t)}" data-week="${esc(s.weekId)}"${s.c < s.a ? " data-rise" : ""}></span> <span class="vp-h-dim">${lbl(s.wk)} · poll ${rk(s.pa)} → ${rk(s.pc)}</span>`,
+            18 + Math.abs(s.c - s.a) / 2 + s.off, s.wk);
+    }
+    // One headline per team
+    const seen = new Set();
+    out.heads = heads.sort((a, b) => b.pri - a.pri).filter(h => !h.team || !seen.has(h.team) && seen.add(h.team)).slice(0, VP_HEADLINES);
+    return out;
+}
+
+// The swing headline's games: losses (for a drop) or wins over poll teams (for a rise) in that poll's window
+const _vpGameMemo = {};
+function _vpFillSwingGames(root) {
+    root.querySelectorAll(".vp-h-game:not([data-done])").forEach(el => {
+        el.dataset.done = "1";
+        const team = el.dataset.team, weekId = el.dataset.week, id = espnIdFor(team), win = pollResultsWindow(weekId);
+        if (!id || !win) return;
+        const k = `${weekId}|${team}`;
+        const rise = "rise" in el.dataset;
+        (_vpGameMemo[k] ||= fetchTeamSchedule(id, _votersPage.ctx.year).then(s => s.games.filter(g => {
+            const t = Date.parse(g.date);
+            return g.result && t > win.start && t <= win.end;
+        }), () => [])).then(games => {
+            const pick = games.filter(g => g.result === (rise ? "W" : "L") && (!rise || (g.opp.key && g.oppRank)));
+            if (!pick.length || !el.isConnected) return;
+            const opp = g => `${g.oppRank ? `#${g.oppRank} ` : ""}${_pfEsc(g.opp.key ? shortTeamName(g.opp.key) : g.opp.name || "?")}`;
+            const score = g => `${Math.max(g.us, g.them)}–${Math.min(g.us, g.them)}`;
+            el.innerHTML = rise ? ` after beating ${pick.slice(0, 2).map(opp).join(" and ")}`
+                : pick.length === 1 ? ` after losing ${score(pick[0])} to ${opp(pick[0])}` : ` after losses to ${pick.slice(0, 2).map(opp).join(" and ")}`;
+        });
+    });
+}
+
+// Conference tilt: spots above (+) / below (−) the consensus per ballot, summed over each group's
+// teams; most favoured group first, scale labelled under the bars
+function _vpTiltHtml(S, x) {
+    const groups = S.groups.filter(g => x.tilt[g] != null).sort((a, b) => x.tilt[b] - x.tilt[a]);
+    if (!groups.length) return `<div class="pf-na">—</div>`;
+    const max = Math.ceil(Math.max(3, ...groups.map(g => Math.abs(x.tilt[g]))));
+    const pct = v => 50 + 50 * v / max;
+    const rows = groups.map(g => {
+        const v = x.tilt[g], tiny = Math.abs(v) < 0.05;
+        const l = Math.min(pct(v), 50), w = Math.max(tiny ? 0 : 1, Math.abs(pct(v) - 50));
+        return `<div class="vp-tilt-row"><span class="vp-tilt-lbl">${_pfEsc(g)}</span>`
+            + `<span class="vp-tilt-track"><span class="vp-tilt-bar ${v >= 0 ? "vp-pos" : "vp-neg"}" style="left:${l.toFixed(1)}%;width:${w.toFixed(1)}%"></span></span>`
+            + `<span class="vp-tilt-val${tiny ? " vp-tilt-zero" : v > 0 ? " vp-pos" : " vp-neg"}">${_pfSigned(v, 1) || "0.0"}</span></div>`;
+    }).join("");
+    return `<div class="vp-tilt">${rows}<div class="vp-tilt-row vp-tilt-axis"><span></span>`
+        + `<span class="vp-tilt-scale"><span>−${max}</span><span>0</span><span>+${max}</span></span><span></span></div>`
+        + `<div class="vp-tilt-row vp-tilt-axis"><span></span><span class="vp-tilt-ends"><span>← below the poll</span><span>above →</span></span><span></span></div></div>`;
+}
+
+function _vpDetailHtml(M, r) {
+    const esc = _pfEsc, S = _votersPage;
+    const season = _vpSeason(M), x = _vpVoterSeason(M, r);
+    const days = Math.max(1, r.seasonBallots);
+    const devs = Object.entries(r.teamDev).map(([t, s]) => [t, s / days]);
+    const above = devs.filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const below = devs.filter(e => e[1] < 0).sort((a, b) => a[1] - b[1]).slice(0, 3);
+    const teamsLine = (label, items) => `<div class="vp-x-tline"><span class="vp-x-lbl">${label}</span>`
+        + (items.length ? items.map(([t, d]) => `<span class="vp-x-tchip">${_vpLogo(t)}${esc(shortTeamName(t))} ${_vpDev(d)}</span>`).join("") : `<span class="pf-na">—</span>`) + `</div>`;
+    const heads = x.heads.length ? x.heads.map(h => `<div class="vp-h-row"><span class="vp-h-tag${h.tone ? ` vp-t-${h.tone}` : ""}">${esc(h.tag)}</span>`
+        + `${_vpLogo(h.team)}<span class="vp-h-text">${h.html}</span></div>`).join("") : `<div class="pf-na">Nothing stands out yet.</div>`;
+    const { twin } = _vpTwins(M, r);
+    const pal = (label, p) => p ? `<span class="vp-x-lbl">${label}</span>${_vpLogo(p.r.flair)}${_vpNameBtn(p.r.name)}<span class="vp-x-muted">${p.d.toFixed(1)} spots apart per team</span>` : "";
+    const tagged = S.focus === r.name, dev = isKeybindsUnlocked();
+    const focus = M.find(S.focus);
+    return `<div class="vp-x">`
+        + `<div class="vp-x-cols"><div class="vp-x-sec vp-x-news"><div class="vp-x-lbl">Season headlines</div><div class="vp-h">${heads}</div>${teamsLine("Above the poll", above)}${teamsLine("Below the poll", below)}</div>`
+        + `<div class="vp-x-sec vp-x-tilt"><div class="vp-x-lbl">Conference tilt <span class="vp-x-note">spots per ballot vs the poll</span></div>${_vpTiltHtml(season, x)}</div></div>`
+        + `<div class="vp-x-foot">${pal("Ballot twin", twin)}<span class="vp-x-gap"></span>`
+        + (dev ? `<button type="button" class="vp-btn" data-vp-tag="${esc(r.name)}">${tagged ? "Untag" : "Tag"}</button>` : "")
+        + (focus && !tagged ? `<button type="button" class="vp-btn" data-vp-cmp="${esc(r.name)}">Compare with ${esc(focus.name)}</button>` : "")
+        + (dev ? `<button type="button" class="vp-btn vp-btn-main" data-vp-open="${esc(r.name)}">Profile</button>` : "") + `</div></div>`;
+}
+
+// The detail stays in view in narrow windows (its width follows the table's scroll box); the
+// swing headline's games arrive later
+function _vpFillDetails(root) {
+    const wrap = root.closest(".vp-table-wrap") || root.querySelector(".vp-table-wrap");
+    if (wrap) wrap.style.setProperty("--vp-wrap-w", `${wrap.clientWidth}px`);
+    _vpFillSwingGames(root);
+}
+
+// Compare: the tagged voter (a, halo dot) against b (value tag)
+function _vpCompareHtml(M, a, b) {
     const esc = _pfEsc;
-    // Same size and plot box (margins) as _pfCompassSvg(), so the side-by-side compasses line up
-    const H = Math.round(Math.min(360, Math.max(260, W * 0.75)));
-    const mg = { l: 36, r: 12, t: 22, b: 36 };
+    const common = M.weeks.filter(w => a.ballots[w] && b.ballots[w]);
+    const apart = common.map(w => ({ w, d: _vpApart(a.ballots[w], b.ballots[w]) }));
+    const avg = apart.length ? apart.reduce((s, x) => s + x.d, 0) / apart.length : null;
+    const head = (r, mark) => `<div class="vp-c-head"><i class="vp-mk vp-mk-${mark}"></i>${_vpLogo(r.flair)}<div><div class="vp-c-name">${_vpNameBtn(r.name)}</div>`
+        + `<div class="vp-x-muted">${r.v.ballots}/${M.weeks.length} polls · ${r.career} career ballots</div></div></div>`;
+    const strips = M.metrics.map(m => `<div class="vp-x-strip"><div class="pf-lbl"><b>${esc(m.label)}</b><span>${esc(m.lo)} ↔ ${esc(m.hi)}</span></div>`
+        + `<div class="vp-x-plot" data-k="${m.k}"></div><div class="vp-x-val">${a.v[m.k] == null ? "—" : m.fmt(a.v[m.k])}<br><span class="vp-x-muted">${b.v[m.k] == null ? "—" : m.fmt(b.v[m.k])}</span></div></div>`).join("");
+    // Apart by poll: one bar per shared poll
+    let bars = "";
+    if (apart.length) {
+        const W = 240, H = 120, top = 14, base = H - 18, bw = Math.min(26, (W - 8) / apart.length - 6), max = Math.max(...apart.map(x => x.d));
+        const X = i => 4 + (i + 0.5) * (W - 8) / apart.length;
+        bars = `<svg class="vp-c-bars" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Ballots apart by poll">`
+            + apart.map((x, i) => { const h = (base - top) * x.d / max; return `<rect class="vp-c-bar" x="${(X(i) - bw / 2).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>`
+                + `<text class="pf-tick" x="${X(i).toFixed(1)}" y="${(base - h - 4).toFixed(1)}" text-anchor="middle">${x.d.toFixed(1)}</text>`
+                + `<text class="pf-tick" x="${X(i).toFixed(1)}" y="${H - 4}" text-anchor="middle">${esc(M.pollLabel(x.w, true))}</text>`; }).join("") + `</svg>`;
+    }
+    // Biggest splits and the teams within a spot, latest shared poll
+    let splits = "", agree = "";
+    const last = common[common.length - 1];
+    if (last != null) {
+        const ra = a.ballots[last], rb = b.ballots[last], rk = x => x >= 26 ? "NR" : `#${x}`;
+        const teams = [...new Set([...Object.keys(ra), ...Object.keys(rb)])];
+        const W = 170, X = x => 5 + (W - 10) * (Math.min(x, 26) - 1) / 25;
+        splits = teams.map(t => [t, ra[t] ?? 26, rb[t] ?? 26]).sort((p, q) => Math.abs(q[1] - q[2]) - Math.abs(p[1] - p[2]) || Math.min(p[1], p[2]) - Math.min(q[1], q[2])).slice(0, 8)
+            .map(([t, x, y]) => `<div class="vp-c-split">${_vpLogo(t)}<span>${esc(shortTeamName(t))}</span>`
+                + `<svg width="${W}" height="14" viewBox="0 0 ${W} 14" aria-hidden="true"><line class="vp-c-track" x1="5" x2="${W - 5}" y1="7" y2="7"/><line class="vp-c-gap" x1="${X(x)}" x2="${X(y)}" y1="7" y2="7"/>`
+                + `<circle class="vp-mk-a" cx="${X(x)}" cy="7" r="4.5"/><circle class="vp-mk-b" cx="${X(y)}" cy="7" r="4"/></svg>`
+                + `<span class="vp-c-ranks"><b>${rk(x)}</b> · ${rk(y)}</span></div>`).join("");
+        const close = Object.keys(ra).filter(t => rb[t] && Math.abs(ra[t] - rb[t]) <= 1).sort((p, q) => ra[p] - ra[q]);
+        agree = close.length ? close.map(t => `<span class="vp-c-agree" title="${esc(formatTeamName(t))}">${_vpLogo(t)}#${ra[t]}</span>`).join("") : `<span class="vp-x-muted">None</span>`;
+        agree = `<div class="vp-x-lbl">Within a spot (${close.length})</div><div class="vp-c-agrees">${agree}</div>`;
+        splits = `<div class="pf-sub">Biggest splits <span class="vp-x-muted">${esc(M.pollLabel(last))}</span></div>${splits}`;
+    }
+    return `<div class="vp-cmp">`
+        + `<div class="vp-c-top"><button type="button" class="vp-btn" data-vp-view="list">← All voters</button>${head(a, "a")}<span class="vp-x-muted">vs</span>${head(b, "b")}<span class="vp-x-gap"></span>`
+        + (avg == null ? `<div class="vp-x-muted">No polls in common</div>` : `<div class="vp-x-kv vp-c-avg"><span class="vp-x-lbl">Ballots apart</span><b>${avg.toFixed(1)}</b><span>spots per team, ${apart.length} poll${apart.length === 1 ? "" : "s"}</span></div>`) + `</div>`
+        + `<div class="vp-x-body"><div class="vp-x-strips">${strips}</div><div class="vp-x-side"><div class="vp-x-lbl">Apart by poll</div>${bars}</div></div>`
+        + `<div class="vp-x-body"><div class="vp-c-splits">${splits}</div><div class="vp-x-side">${agree}</div></div></div>`;
+}
+
+// Voter map: two PROFILE_METRICS measures as x and y, every profiled voter a three-letter code
+// (_vpVoterCodes()); dashed field-median lines split four named quadrants; a measure with `zero`
+// (lead) gets a labelled line at 0, and lean one at the poll's own lean (data.consLean). The
+// tagged voter (and the compared one) show their full name. Outlier Zoom fences both axes.
+function _vpMapSvg(M, mx, my, W, tags) {
+    const esc = _pfEsc, voters = M.data.voters;
+    const H = Math.round(Math.min(420, Math.max(280, W * 0.44)));
+    const mg = { l: 40, r: 12, t: 22, b: 36 };
     const both = voters.filter(v => v[mx.k] != null && v[my.k] != null);
     if (both.length < 3) return `<div class="pf-empty">Not enough voters yet.</div>`;
     const keepX = _pfFence(both.map(v => v[mx.k])), keepY = _pfFence(both.map(v => v[my.k]));
     const pts = both.filter(v => keepX(v[mx.k]) && keepY(v[my.k]));
+    const ref = m => m.k === "lean" && M.data.consLean != null ? { at: M.data.consLean, label: "Poll consensus" } : m.zero ? { at: 0, label: m.zero } : null;
+    const rx = ref(mx), ry = ref(my);
     const xs = pts.map(v => v[mx.k]), ys = pts.map(v => v[my.k]);
-    // Padding keeps edge voters off the axes and tick labels: 5% of the range left and right,
-    // 12% above and below (headroom for the quadrant names)
     const padX = (Math.max(...xs) - Math.min(...xs)) * 0.05 || 0.1, padY = (Math.max(...ys) - Math.min(...ys)) * 0.12 || 0.1;
     const x0 = Math.min(...xs) - padX, x1 = Math.max(...xs) + padX, y0 = Math.min(...ys) - padY, y1 = Math.max(...ys) + padY;
     const X = _pfScale(x0, x1, mg.l, W - mg.r), Y = _pfScale(y0, y1, H - mg.b, mg.t);
     const xMed = _pfMedian(both.map(v => v[mx.k])), yMed = _pfMedian(both.map(v => v[my.k]));
     const tick = t => String(+t.toFixed(3)).replace("-", "−");
-    const val = (m, v) => `${m.short} ${m.fmt(v[m.k])}${m.unit ? " " + esc(m.unit) : ""}`;
+    const val = (m, v) => `${m.short} ${m.fmt(v[m.k])}${m.unit ? " " + m.unit : ""}`;
     let s = `<svg class="pf-compass-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
     for (const t of _pfTicks(y0, y1, 5)) s += `<line class="pf-grid" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="pf-tick" x="${mg.l - 6}" y="${Y(t) + 4}" text-anchor="end">${tick(t)}</text>`;
-    for (const t of _pfTicks(x0, x1, 5)) s += `<text class="pf-tick" x="${X(t)}" y="${H - mg.b + 15}" text-anchor="middle">${tick(t)}</text>`;
+    for (const t of _pfTicks(x0, x1, 8)) s += `<text class="pf-tick" x="${X(t)}" y="${H - mg.b + 15}" text-anchor="middle">${tick(t)}</text>`;
     s += `<line class="pf-axis" x1="${mg.l}" x2="${W - mg.r}" y1="${H - mg.b}" y2="${H - mg.b}"/>`;
-    s += `<text class="pf-end" x="${mg.l}" y="${H - 5}">← ${esc(mx.lo)}</text>`;
-    s += `<text class="pf-end" x="${W - mg.r}" y="${H - 5}" text-anchor="end">${esc(mx.hi)} →</text>`;
-    // Reference lines styled like the Compass: a measure whose zero means something (lead: no predictive
-    // value) gets the Compass's consensus-line style there; the horizontal field median is labelled
-    // "Field median" at its right end, as on the Compass (the zero label moves below its line if the two would touch)
-    const medUp = !(my.zero && y0 < 0 && y1 > 0) || Math.abs(Y(0) - Y(yMed)) >= 14;
-    if (my.zero && y0 < 0 && y1 > 0)
-        s += `<line class="pf-refline" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(0)}" y2="${Y(0)}"/><text class="pf-tick pf-halo" x="${W - mg.r}" y="${Y(0) + (medUp ? -5 : 13)}" text-anchor="end">${esc(my.zero)}</text>`;
+    const lean = mx.k === "lean";
+    s += `<text class="pf-end${lean ? " pf-end-bpi" : ""}" x="${mg.l}" y="${H - 5}">← ${esc(mx.lo)}</text>`;
+    s += `<text class="pf-end${lean ? " pf-end-sor" : ""}" x="${W - mg.r}" y="${H - 5}" text-anchor="end">${esc(mx.hi)} →</text>`;
+    s += `<text class="pf-tick vp-axis-y" x="${mg.l - 6}" y="${mg.t - 10}" text-anchor="start">↑ ${esc(my.hi)}</text>`;
+    if (rx && rx.at > x0 && rx.at < x1)
+        s += `<line class="pf-refline" x1="${X(rx.at)}" x2="${X(rx.at)}" y1="${mg.t}" y2="${H - mg.b}"/><text class="pf-tick pf-halo" x="${X(rx.at) + 5}" y="${H - mg.b - 18}">${esc(rx.label)}</text>`;
+    const medUp = !(ry && ry.at > y0 && ry.at < y1) || Math.abs(Y(ry.at) - Y(yMed)) >= 14;
+    if (ry && ry.at > y0 && ry.at < y1)
+        s += `<line class="pf-refline" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(ry.at)}" y2="${Y(ry.at)}"/><text class="pf-tick pf-halo" x="${W - mg.r}" y="${Y(ry.at) + (medUp ? -5 : 13)}" text-anchor="end">${esc(ry.label)}</text>`;
     s += `<line class="pf-medline" x1="${X(xMed)}" x2="${X(xMed)}" y1="${mg.t}" y2="${H - mg.b}"><title>Field median ${esc(mx.short)}: ${mx.fmt(xMed)}</title></line>`;
     s += `<line class="pf-medline" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(yMed)}" y2="${Y(yMed)}"><title>Field median ${esc(my.short)}: ${my.fmt(yMed)}</title></line>`;
     s += `<text class="pf-tick pf-halo" x="${W - mg.r}" y="${Y(yMed) - 5}" text-anchor="end">Field median</text>`;
+    const quads = VP_QUADS[`${mx.k}|${my.k}`] || [`${mx.lo} · ${my.hi}`, `${mx.hi} · ${my.hi}`, `${mx.lo} · ${my.lo}`, `${mx.hi} · ${my.lo}`];
     const qx = [mg.l + 6, W - mg.r - 6], qy = [mg.t + 12, H - mg.b - 6];
     quads.forEach((q, i) => s += `<text class="pf-tick pf-halo vp-quad" x="${qx[i % 2]}" y="${qy[i >> 1]}" text-anchor="${i % 2 ? "end" : "start"}">${esc(q)}</text>`);
-    let tagged = null;
-    if (focus && focus[mx.k] != null && focus[my.k] != null) {
-        const off = !keepX(focus[mx.k]) || !keepY(focus[my.k]);
-        tagged = { v: focus, off, x: Math.min(W - mg.r, Math.max(mg.l, X(focus[mx.k]))), y: Math.min(H - mg.b, Math.max(mg.t, Y(focus[my.k]))),
-            title: `${focus.name}: ${val(mx, focus)}, ${val(my, focus)}${off ? " (off scale)" : ""}`,
-            text: `${focus.name}: ${mx.fmt(focus[mx.k])}, ${my.fmt(focus[my.k])}` };
-    }
-    s += _vpVoterCodes(pts.filter(v => v !== focus).map(v => ({ v, x: X(v[mx.k]), y: Y(v[my.k]),
+    const tagged = tags.filter(t => t.v && t.v[mx.k] != null && t.v[my.k] != null).map(t => {
+        const v = t.v, off = !keepX(v[mx.k]) || !keepY(v[my.k]);
+        return { ...t, off, x: Math.min(W - mg.r, Math.max(mg.l, X(v[mx.k]))), y: Math.min(H - mg.b, Math.max(mg.t, Y(v[my.k]))),
+            title: `${v.name}: ${val(mx, v)}, ${val(my, v)}${off ? " (off scale)" : ""}`,
+            text: `${v.name}: ${mx.fmt(v[mx.k])}, ${my.fmt(v[my.k])}` };
+    });
+    const skip = new Set(tags.map(t => t.v));
+    s += _vpVoterCodes(pts.filter(v => !skip.has(v)).map(v => ({ v, x: X(v[mx.k]), y: Y(v[my.k]),
         title: `${v.name}: ${val(mx, v)}, ${val(my, v)}` })), tagged, W);
     return s + `</svg>`;
 }
-
-// Polls in a full season (Pre-Season + weeks 2–21): the field chart's fixed x-axis length.
-const VP_FIELD_WEEKS = 21;
-
-function _vpFieldSvg(data, focus, W) {
-    const esc = _pfEsc, H = 204, mg = { l: 32, r: 12, t: 12, b: 28 };
-    const weeks = data.weeks;
-    const q = weeks.map(w => {
-        const xs = data.voters.map(v => v.weekly.find(r => r[0] === w)?.[1]).filter(x => x != null).sort((a, b) => a - b);
-        return { n: xs.length, p10: _vpQuantile(xs, 0.1), p25: _vpQuantile(xs, 0.25), p75: _vpQuantile(xs, 0.75), p90: _vpQuantile(xs, 0.9) };
-    });
-    const mine = Object.fromEntries((focus?.weekly || []).map(r => [r[0], r[1]]));
-    const vals = [...q.map(r => r.p90), ...Object.values(data.fieldDist), ...Object.values(mine)].filter(x => x != null);
-    if (!vals.length) return "";
-    const ymax = Math.max(...vals) * 1.1;
-    // The x-axis always spans a full season (VP_FIELD_WEEKS polls) so a season in progress
-    // fills in left to right; slots after the latest poll stay empty.
-    const slots = Math.max(VP_FIELD_WEEKS, weeks.length);
-    const X = _pfScale(0, slots - 1, mg.l, W - mg.r), Y = _pfScale(0, ymax, H - mg.b, mg.t);
-    let s = `<svg class="pf-weekly-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
-    for (const t of _pfTicks(0, ymax, 4)) s += `<line class="pf-grid" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="pf-tick" x="${mg.l - 6}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
-    const every = Math.max(1, Math.ceil(slots / Math.max(2, Math.floor((W - mg.l - mg.r) / 34))));
-    const lastLabel = weeks.length ? parseInt(_pfWeekLabel(data.season, weeks[weeks.length - 1])) : 0;
-    for (let i = 0; i < slots; i++) {
-        // Future slots continue the numbering from the latest poll's label
-        const label = i < weeks.length ? _pfWeekLabel(data.season, weeks[i]) : String((lastLabel || weeks.length) + i - weeks.length + 1);
-        if (i % every === 0 || i === slots - 1) s += `<text class="pf-tick" x="${X(i)}" y="${H - mg.b + 15}" text-anchor="middle">${label}</text>`;
-    }
-    s += `<line class="pf-axis" x1="${mg.l}" x2="${W - mg.r}" y1="${H - mg.b}" y2="${H - mg.b}"/>`;
-    const band = (a, b, cls) => {
-        const idx = q.map((r, i) => r[a] != null ? i : null).filter(i => i != null);
-        if (!idx.length) return "";
-        const top = idx.map(i => `${X(i).toFixed(1)} ${Y(q[i][b]).toFixed(1)}`);
-        const bot = idx.reverse().map(i => `${X(i).toFixed(1)} ${Y(q[i][a]).toFixed(1)}`);
-        return `<path class="${cls}" d="M${[...top, ...bot].join("L")}Z"/>`;
-    };
-    s += band("p10", "p90", "vp-band-outer") + band("p25", "p75", "vp-band-inner");
-    const med = weeks.map((w, i) => data.fieldDist[w] != null ? `${X(i).toFixed(1)} ${Y(data.fieldDist[w]).toFixed(1)}` : null).filter(Boolean);
-    if (med.length) s += `<path class="vp-med-line" d="M${med.join("L")}"/>`;
-    let d = "", prev = false;
-    weeks.forEach((w, i) => {
-        if (mine[w] != null) { d += (prev ? "L" : "M") + X(i).toFixed(1) + " " + Y(mine[w]).toFixed(1); prev = true; }
-        else prev = false;
-    });
-    if (d) s += `<path class="pf-me-line" d="${d}"/>`;
-    const half = (W - mg.l - mg.r) / (slots - 1) / 2;
-    weeks.forEach((w, i) => {
-        const r = q[i], f = v => v == null ? "—" : _pfDistFmt(+v.toFixed(1));
-        const label = `Week ${_pfWeekLabel(data.season, w)}: median ${f(data.fieldDist[w])}, middle 50% ${f(r.p25)}–${f(r.p75)}, 10th–90th ${f(r.p10)}–${f(r.p90)}`
-            + (focus ? `; ${esc(focus.name)} ${mine[w] != null ? _pfDistFmt(mine[w]) : "no ballot"}` : "");
-        if (mine[w] != null) s += `<circle class="pf-me-pt" cx="${X(i).toFixed(1)}" cy="${Y(mine[w]).toFixed(1)}" r="4"/>`;
-        s += `<rect class="pf-hit pf-hit-quiet" x="${(X(i) - half).toFixed(1)}" y="${mg.t}" width="${(2 * half).toFixed(1)}" height="${H - mg.t - mg.b}"><title>${label}</title></rect>`;
-    });
-    return s + `</svg>`;
-}
-
-// Pair compasses on the Voters page: x / y are PROFILE_METRICS keys; quads name the corners
-// [top left, top right, bottom left, bottom right], split at the field medians.
-const VP_PAIRS = [
-    { x: "dist", y: "lead", title: "Predictive",
-      tip: "Across: distance from consensus · Up: predicts next week's poll",
-      quads: ["Crowd, ahead", "Contrarian, early", "Crowd, following", "Contrarian, not followed"] },
-];
 
 // Voters page Zoom glyph, between − and +: ten fixed dots and a dashed fence ring that shrinks
 // with the outlier level; dots outside the ring fade. Radii are in the 32×32 viewBox, level 0 = the ring at the edge.
@@ -2853,93 +3245,124 @@ function _vpZoomGlyphSet(svg, level) {
     svg.querySelectorAll(".vp-zoom-dot").forEach((c, i) => c.classList.toggle("vp-zoom-out", Math.hypot(...VP_ZOOM_DOTS[i]) >= r));
 }
 
+// The Find a voter box: one element for the page's life, moved into each render (re-rendering a
+// focused text box loses the caret; see Safari AutoFill and text boxes). Typing re-renders the
+// table body only; Enter tags the first match and opens its row.
+function _vpSearchForm() {
+    let f = _votersPage.searchForm;
+    if (!f) {
+        f = document.createElement("form");
+        f.className = "input-form vp-search";
+        f.setAttribute("role", "search");
+        f.innerHTML = `<input type="search" placeholder="Find a voter" aria-label="Find a voter" autocomplete="off" spellcheck="false">`;
+        const input = f.querySelector("input");
+        input.addEventListener("input", () => { _votersPage.query = input.value.trim(); _vpRenderBody(); });
+        f.addEventListener("submit", e => {
+            e.preventDefault();
+            const M = _votersPage.model, r = M && _vpFilteredRows(M)[0];
+            if (!r) return;
+            _votersPage.focus = r.name;
+            _votersPage.open.add(r.name);
+            renderVotersPage();
+            input.focus();
+        });
+        _votersPage.searchForm = f;
+    }
+    const input = f.querySelector("input");
+    if (input.value.trim() !== _votersPage.query) input.value = _votersPage.query;
+    return f;
+}
+
+function _vpRenderBody() {
+    const table = _vpOpen(), M = _votersPage.model;
+    const t = table?.querySelector(".vp-table");
+    if (!t || !M) return;
+    t.querySelector("tbody").outerHTML = _vpBodyHtml(M);
+    _vpFillDetails(t);
+    initRecordsLogos(t);
+}
+
 function renderVotersPage() {
     const table = _vpOpen();
     if (!table) return;
-    const ctx = _votersPage.ctx, esc = _pfEsc;
-    const data = _pfDistView(ctx.data);
-    const year = data.season, voters = data.voters;
-    const hasLean = data.leanWeeks.length > 0;
-    const metrics = PROFILE_METRICS.filter(m => m.k !== "lean" || hasLean);
-    const focus = _votersPage.focus ? voters.find(v => v.name === _votersPage.focus) || null : null;
-    const extra = name => ctx.extras[name] || ctx.extras[Object.keys(ctx.extras).find(k => k.toLowerCase() === name.toLowerCase())] || {};
-    const logo = team => team ? `<img class="records-logo" data-team="${esc(team)}" alt="">` : "";
-    const nameBtn = (v, txt) => `<button type="button" class="pf-link vp-name" data-vp-open="${esc(v.name)}" title="Profile">${esc(txt ?? v.name)}</button>`;
+    const S = _votersPage, esc = _pfEsc;
+    const M = S.model = _vpModel();
+    const focus = M.find(S.focus);
+    if (!focus) S.focus = null;
+    let cmp = focus ? M.find(S.cmp) : null;
+    if (!cmp || cmp === focus) { S.cmp = null; cmp = null; }
+    if (S.view === "compare" && !cmp) S.view = "list";
+    if (S.page === "maps" && S.view === "compare") S.view = "list";
+    if (!M.metrics.some(m => m.k === S.mapX)) S.mapX = "dist";
+    if (!M.metrics.some(m => m.k === S.mapY) || S.mapY === S.mapX) S.mapY = S.mapX === "lead" ? "dist" : "lead";
+    if (!["name", "polls", "fav", "hate", ...M.metrics.map(m => m.k)].includes(S.sort)) { S.sort = "dist"; S.dir = "asc"; }
 
     const lvl = _profile.outlierLevel;
     const zoomBtn = (step, sym, dir, off) => `<button type="button" class="vp-zoom-btn" data-pf-outliers="${lvl + step}" data-vp-zoom="${dir}" aria-label="Zoom ${dir}"${off ? " disabled" : ""}>${sym}</button>`;
     // The glyph is drawn at the level it showed last, then moved to the new one below, so the fence animates
     const outlierToggle = `<span class="vp-zoom" role="group" aria-label="Zoom">${zoomBtn(-1, "−", "out", lvl === 0)}${_vpZoomGlyph(_vpZoomShown ?? lvl)}${zoomBtn(1, "+", "in", lvl === PF_OUTLIER_MAX_LEVEL)}</span>`;
-    // Tagged voter + the Zoom − / + (outlier levels) sit at the right end of the window title (outside the view, so they get the click handler too)
+    // Tagged / compared voters + the Zoom − / + sit at the right end of the window title (outside the view, so they get the click handler too)
     const title = document.getElementById("season-stats-title");
     title.querySelector(".vp-title-controls")?.remove();
     const controls = document.createElement("span");
     controls.className = "records-title-note vp-title-controls";
-    controls.innerHTML = `${focus ? `<span>Tagged: ${nameBtn(focus)} <button type="button" class="pf-link" data-pf-compare="">✕</button></span>` : ""}${outlierToggle}`;
+    controls.innerHTML = (focus ? `<span>Tagged: ${_vpNameBtn(focus.name)} <button type="button" class="pf-link" data-pf-compare="" aria-label="Untag">✕</button></span>` : "")
+        + (cmp ? `<span>vs ${_vpNameBtn(cmp.name)} <button type="button" class="pf-link" data-vp-cmp="" aria-label="Stop comparing">✕</button></span>` : "")
+        + outlierToggle;
     title.appendChild(controls);
     const glyph = controls.querySelector(".vp-zoom-glyph");
     if (_vpZoomShown !== null && _vpZoomShown !== lvl) glyph.getBoundingClientRect();   // commit the old state so the change transitions
     _vpZoomGlyphSet(glyph, lvl);
     _vpZoomShown = lvl;
-    let html = "";
 
-    // All profiled voters (sortable table, at the bottom of the page)
-    const rows = voters.map(v => {
-        const x = extra(v.name);
-        return { ...v, flair: x.flair || null, fav: x.fav || null, hate: x.hate || null };
-    });
-    const metricCol = m => ({ k: m.k, label: m.col || m.short, fmt: m.fmt, title: m.desc });
-    const cols = [{ k: "name", label: "Voter" }, { k: "ballots", label: "#Bal", fmt: v => v, title: "Ballots" },
-        ...["dist", "lead", "lean", "loss", "vol", "mid"].map(k => metrics.find(m => m.k === k)).filter(Boolean).map(metricCol),   // Lean before Penalty
-        { k: "fav", label: "High", team: true, title: "Furthest above consensus (avg spots)" },
-        { k: "hate", label: "Low", team: true, title: "Furthest below consensus (avg spots)" }];
-    const sortVal = (r, k) => k === "fav" ? r.fav?.d ?? null : k === "hate" ? (r.hate ? -r.hate.d : null) : r[k];
-    if (!cols.some(c => c.k === _votersPage.sort)) { _votersPage.sort = "dist"; _votersPage.dir = "asc"; }
-    const sk = _votersPage.sort;
-    rows.sort((a, b) => {
-        const A = sortVal(a, sk), B = sortVal(b, sk);
-        if (A == null && B == null) return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-        if (A == null) return 1; if (B == null) return -1;
-        const c = typeof A === "string" ? A.localeCompare(B, undefined, { sensitivity: "base" }) : A - B;
-        return (_votersPage.dir === "asc" ? c : -c) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-    });
-    const dev = d => `<span class="fan-dev">${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}</span>`;
-    const cell = (r, c) => {
-        if (c.k === "name") return `<td class="vp-voter">${r.flair ? logo(r.flair) : `<i class="vp-nologo"></i>`}${esc(r.name)}</td>`;
-        if (c.k === "fav" || c.k === "hate") { const t = r[c.k]; if (!t) return `<td class="pf-na vp-team">—</td>`;
-            const full = formatTeamName(t.team), short = teamAbbr(t.team);
-            return `<td class="vp-team"${short !== full ? ` title="${esc(full)}"` : ""}>${logo(t.team)}${esc(short)} ${dev(t.d)}</td>`; }
-        return r[c.k] == null ? `<td class="pf-na">—</td>` : `<td>${c.fmt(r[c.k])}</td>`;
-    };
-    const tableHtml = `<div class="pf-sub">All profiled voters</div><div class="pf-table-wrap"><table class="pf-table vp-table"><thead><tr>${cols.map(c =>
-        `<th${c.team ? ` class="vp-team"` : ""}><button type="button" data-vp-sort="${c.k}"${c.k === sk ? ` data-dir="${_votersPage.dir}"` : ""}${c.title ? ` title="${esc(c.title)}"` : ""}>${esc(c.label)}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r =>
-        `<tr data-pf-compare="${esc(r.name)}"${focus && r.name === focus.name ? ` class="pf-on"` : ""} title="${focus && r.name === focus.name ? "Untag" : "Tag"}">${cols.map(c => cell(r, c)).join("")}</tr>`).join("")}</tbody></table></div>`;
-
-    // Compasses side by side: lean × dist (lean weeks only, so 2027+) and the VP_PAIRS compass
-    // (VP_PAIRS, every season), then the field chart, then the table
-    html += `<div class="pf-charts">${hasLean ? `<div class="pf-chart"><div class="pf-sub" title="Across: BPI ↔ SOR · Up: distance from consensus">Voter Lean</div><div class="vp-map vp-map-compass"></div></div>` : ""}${VP_PAIRS.map((p, i) =>
-        `<div class="pf-chart"><div class="pf-sub" title="${esc(p.tip)}">${esc(p.title)}</div><div class="vp-map vp-pair" data-i="${i}"></div></div>`).join("")}</div>`;
-    html += `<div class="pf-charts vp-charts"><div class="pf-chart"><div class="pf-sub">Consensus Distance by Week</div>
-        <div class="pf-legend"><span><i class="vp-sw-med"></i>Field median</span><span><i class="vp-sw-band"></i>Middle 50%</span><span><i class="vp-sw-band vp-sw-outer"></i>10th–90th</span>${focus ? `<span><i class="pf-sw-line"></i>${esc(focus.name)}</span>` : ""}</div><div class="vp-field"></div></div></div>`;
-    html += tableHtml;
+    let html;
+    if (S.page === "maps") {
+        // Voter Maps page (Menu › Stats › Voter Maps): the map, then the field's distance by week
+        const opts = sel => M.metrics.map(m => `<option value="${m.k}"${m.k === sel ? " selected" : ""}>${esc(m.label)}</option>`).join("");
+        html = `<div class="vp-map-head"><span class="pf-sub">Voter map</span>`
+            + `<label class="vp-axis">Across <select data-vp-axis="x">${opts(S.mapX)}</select></label>`
+            + `<label class="vp-axis">Up <select data-vp-axis="y">${opts(S.mapY)}</select></label></div>`
+            + `<div class="vp-map"></div>`
+            + `<div class="pf-sub">Consensus Distance by Week</div>`
+            + `<div class="pf-legend"><span><i class="vp-sw-med"></i>Field median</span><span><i class="vp-sw-band"></i>Middle 50%</span><span><i class="vp-sw-band vp-sw-outer"></i>10th–90th</span>${focus ? `<span><i class="pf-sw-line"></i>${esc(focus.name)}</span>` : ""}</div>`
+            + `<div class="vp-field"></div>`;
+    } else if (S.view === "compare") html = _vpCompareHtml(M, focus, cmp);
+    else {
+        const n = { all: M.rows.length, full: M.rows.filter(r => r.v.ballots >= M.weeks.length).length,
+            vets: M.rows.filter(r => RANKING_TENURE.Veterans.test(r.career)).length };
+        const chip = (k, label) => `<button type="button" data-vp-filter="${k}" aria-pressed="${S.filter === k}">${label} ${n[k]}</button>`;
+        const notes = [M.unprofiled ? `${M.unprofiled} more voter${M.unprofiled === 1 ? " has" : "s have"} fewer than ${M.data.minBallots} ballots` : "",
+            M.lowSample != null ? `faded rows have ${M.lowSample}` : ""].filter(Boolean).join(" · ");
+        html = `<div class="vp-bar"><span class="vp-search-slot"></span><span class="pf-seg" role="group" aria-label="Show">${chip("all", "All")}${chip("full", "Every poll")}${chip("vets", "Veterans")}</span></div>`
+            + `<div class="vp-table-wrap"><table class="pf-table vp-table">${_vpTableHeadHtml(M)}${_vpBodyHtml(M)}</table></div>`
+            + (notes ? `<div class="pf-cap">${notes[0].toUpperCase()}${notes.slice(1)}.</div>` : "");
+    }
 
     const box = document.getElementById("season-stats-box"), scroll = box.scrollTop;
-    const tableScroll = table.querySelector(".pf-table-wrap")?.scrollTop || 0;
+    const searchFocused = document.activeElement === S.searchForm?.querySelector("input");
     const view = document.createElement("div");
     view.className = "pf-view vp-view";
     view.innerHTML = html;
+    view.querySelector(".vp-search-slot")?.replaceWith(_vpSearchForm());
     table.innerHTML = "";
     table.appendChild(view);
-    view.querySelector(".pf-table-wrap").scrollTop = tableScroll;
+    if (searchFocused) S.searchForm.querySelector("input").focus();
 
-    const compass = view.querySelector(".vp-map-compass");
-    if (compass) compass.innerHTML = _pfCompassSvg(data, null, Math.max(260, compass.clientWidth), focus);
-    view.querySelectorAll(".vp-pair").forEach(host => {
-        const p = VP_PAIRS[host.dataset.i], m = k => PROFILE_METRICS.find(x => x.k === k);
-        host.innerHTML = _vpPairSvg(voters, m(p.x), m(p.y), p.quads, Math.max(260, host.clientWidth), focus);
-    });
+    const map = view.querySelector(".vp-map");
+    if (map) {
+        const m = k => M.metrics.find(x => x.k === k);
+        map.innerHTML = _vpMapSvg(M, m(S.mapX), m(S.mapY), Math.max(300, map.clientWidth),
+            [focus && { v: focus.v }, cmp && { v: cmp.v, cls: "vp-voter-cmp", clear: "data-vp-cmp" }].filter(Boolean));
+    }
     const field = view.querySelector(".vp-field");
-    field.innerHTML = _vpFieldSvg(data, focus, Math.max(260, field.clientWidth));
+    if (field) field.innerHTML = _vpFieldSvg(M.data, focus?.v, Math.max(260, field.clientWidth), 204, VP_FIELD_WEEKS);
+    _vpFillDetails(view);
+    if (S.view === "compare" && S.page !== "maps") {
+        view.querySelectorAll(".vp-x-plot").forEach(host => {
+            const mm = M.metrics.find(x => x.k === host.dataset.k);
+            host.innerHTML = _pfStripSvg(mm, M.data.voters, focus.v, mm.k === "lean" ? M.data.consLean ?? null : null, Math.max(160, host.clientWidth), cmp.v);
+        });
+    }
     // Restore the scroll only once the charts are back: before that the page is shorter
     // and the browser clamps it (tagging a voter jumped the window)
     box.scrollTop = scroll;
@@ -2959,29 +3382,107 @@ function renderVotersPage() {
             }
             return;
         }
-        const sortBtn = e.target.closest("[data-vp-sort]");
-        if (sortBtn) {
-            const k = sortBtn.dataset.vpSort;
-            if (k === _votersPage.sort) _votersPage.dir = _votersPage.dir === "asc" ? "desc" : "asc";
-            else { _votersPage.sort = k; _votersPage.dir = k === "name" || k === "dist" ? "asc" : "desc"; }
-            renderVotersPage();
-            return;
-        }
-        const cmp = e.target.closest("[data-pf-compare]");
-        if (cmp) {
-            const n = cmp.dataset.pfCompare;
-            _votersPage.focus = n && n !== _votersPage.focus ? n : null;
-            renderVotersPage();
-            return;
-        }
-        const open = e.target.closest("[data-vp-open]");
-        if (open) {
-            showVoterProfile(open.dataset.vpOpen);
+        const t = e.target.closest("[data-vp-sort], [data-vp-open], [data-vp-cmp], [data-vp-tag], [data-pf-compare], [data-vp-more], [data-vp-filter], [data-vp-view], [data-vp-row]");
+        if (!t) return;
+        const d = t.dataset;
+        if (d.vpSort != null) {
+            const k = d.vpSort;
+            if (k === S.sort) S.dir = S.dir === "asc" ? "desc" : "asc";
+            else { S.sort = k; S.dir = k === "name" || k === "dist" ? "asc" : "desc"; }
+        } else if (d.vpOpen != null) {
+            showVoterProfile(d.vpOpen);
             document.getElementById("voter-history-box").scrollTop = 0;
+            return;
+        } else if (d.vpCmp != null) {
+            S.cmp = d.vpCmp || null;
+            S.view = S.cmp ? "compare" : "list";
+            if (S.cmp) box.scrollTop = 0;
+        } else if (d.vpTag != null) {
+            S.focus = d.vpTag === S.focus ? null : d.vpTag;
+        } else if (d.pfCompare != null) {
+            const n = d.pfCompare;
+            S.focus = n && n !== S.focus ? n : null;
+        } else if (d.vpMore != null) {
+            S.more = !S.more;
+        } else if (d.vpFilter != null) {
+            S.filter = d.vpFilter;
+        } else if (d.vpView != null) {
+            S.view = d.vpView;
+        } else if (d.vpRow != null) {
+            const n = d.vpRow;
+            if (S.open.has(n)) S.open.delete(n); else S.open.add(n);
         }
+        renderVotersPage();
     };
     view.addEventListener("click", onClick);
     controls.addEventListener("click", onClick);
+    view.addEventListener("change", e => {
+        const sel = e.target.closest("select[data-vp-axis]");
+        if (!sel) return;
+        const [mine, other] = sel.dataset.vpAxis === "x" ? ["mapX", "mapY"] : ["mapY", "mapX"];
+        if (sel.value === S[other]) S[other] = S[mine];   // picking the other axis's measure swaps them
+        S[mine] = sel.value;
+        localStorage.setItem("vpMapX", S.mapX);
+        localStorage.setItem("vpMapY", S.mapY);
+        renderVotersPage();
+    });
+}
+
+// Polls in a full season (Pre-Season + weeks 2–21): the Voter Maps chart's fixed x-axis length.
+const VP_FIELD_WEEKS = 21;
+
+// Field's distance from consensus by poll: median (data.fieldDist) with the profiled voters'
+// 25–75% and 10–90% bands; focus = a voter drawn as a line. The x-axis spans at least
+// minSlots polls: the detail row passes none (polls so far), Voter Maps a full season
+// (VP_FIELD_WEEKS), so a season in progress fills in left to right.
+function _vpFieldSvg(data, focus, W, H = 204, minSlots = 0) {
+    const esc = _pfEsc, mg = { l: 32, r: 12, t: 12, b: 28 };
+    const weeks = data.weeks;
+    const q = weeks.map(w => {
+        const xs = data.voters.map(v => v.weekly.find(r => r[0] === w)?.[1]).filter(x => x != null).sort((a, b) => a - b);
+        return { n: xs.length, p10: _vpQuantile(xs, 0.1), p25: _vpQuantile(xs, 0.25), p75: _vpQuantile(xs, 0.75), p90: _vpQuantile(xs, 0.9) };
+    });
+    const mine = Object.fromEntries((focus?.weekly || []).map(r => [r[0], r[1]]));
+    const vals = [...q.map(r => r.p90), ...Object.values(data.fieldDist), ...Object.values(mine)].filter(x => x != null);
+    if (!vals.length) return "";
+    const ymax = Math.max(...vals) * 1.1;
+    const slots = Math.max(minSlots, weeks.length);
+    const X = _pfScale(0, Math.max(1, slots - 1), mg.l, W - mg.r), Y = _pfScale(0, ymax, H - mg.b, mg.t);
+    let s = `<svg class="pf-weekly-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+    for (const t of _pfTicks(0, ymax, 4)) s += `<line class="pf-grid" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="pf-tick" x="${mg.l - 6}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
+    const every = Math.max(1, Math.ceil(slots / Math.max(2, Math.floor((W - mg.l - mg.r) / 34))));
+    const lastLabel = weeks.length ? parseInt(_pfWeekLabel(data.season, weeks[weeks.length - 1])) : 0;
+    for (let i = 0; i < slots; i++) {
+        // Future slots continue the numbering from the latest poll's label
+        const label = i < weeks.length ? _pfWeekLabel(data.season, weeks[i]) : String((lastLabel || weeks.length) + i - weeks.length + 1);
+        if (i % every === 0 || i === slots - 1) s += `<text class="pf-tick" x="${X(i)}" y="${H - mg.b + 15}" text-anchor="middle">${label}</text>`;
+    }
+    s += `<line class="pf-axis" x1="${mg.l}" x2="${W - mg.r}" y1="${H - mg.b}" y2="${H - mg.b}"/>`;
+    const band = (a, b, cls) => {
+        const idx = q.map((r, i) => r[a] != null ? i : null).filter(i => i != null);
+        if (!idx.length) return "";
+        const top = idx.map(i => `${X(i).toFixed(1)} ${Y(q[i][b]).toFixed(1)}`);
+        const bot = idx.reverse().map(i => `${X(i).toFixed(1)} ${Y(q[i][a]).toFixed(1)}`);
+        return `<path class="${cls}" d="M${[...top, ...bot].join("L")}Z"/>`;
+    };
+    s += band("p10", "p90", "vp-band-outer") + band("p25", "p75", "vp-band-inner");
+    const med = weeks.map((w, i) => data.fieldDist[w] != null ? `${X(i).toFixed(1)} ${Y(data.fieldDist[w]).toFixed(1)}` : null).filter(Boolean);
+    if (med.length) s += `<path class="vp-med-line" d="M${med.join("L")}"/>`;
+    let d = "", prev = false;
+    weeks.forEach((w, i) => {
+        if (mine[w] != null) { d += (prev ? "L" : "M") + X(i).toFixed(1) + " " + Y(mine[w]).toFixed(1); prev = true; }
+        else prev = false;
+    });
+    if (d) s += `<path class="pf-me-line" d="${d}"/>`;
+    const half = (W - mg.l - mg.r) / Math.max(1, slots - 1) / 2;
+    weeks.forEach((w, i) => {
+        const r = q[i], f = v => v == null ? "—" : _pfDistFmt(+v.toFixed(1));
+        const label = `Week ${_pfWeekLabel(data.season, w)}: median ${f(data.fieldDist[w])}, middle 50% ${f(r.p25)}–${f(r.p75)}, 10th–90th ${f(r.p10)}–${f(r.p90)}`
+            + (focus ? `; ${esc(focus.name)} ${mine[w] != null ? _pfDistFmt(mine[w]) : "no ballot"}` : "");
+        if (mine[w] != null) s += `<circle class="pf-me-pt" cx="${X(i).toFixed(1)}" cy="${Y(mine[w]).toFixed(1)}" r="4"/>`;
+        s += `<rect class="pf-hit pf-hit-quiet" x="${(X(i) - half).toFixed(1)}" y="${mg.t}" width="${(2 * half).toFixed(1)}" height="${H - mg.t - mg.b}"><title>${label}</title></rect>`;
+    });
+    return s + `</svg>`;
 }
 
 let _vpResizeRaf = 0;
@@ -7903,7 +8404,7 @@ document.getElementById("year-team-stats")?.addEventListener("click", e => {
 // Voters is its own page in the same window (Menu › Stats › Voters, Shift+V): plain
 // "YEAR Voters" title, no tabs, so it never links to or from Records.
 function seasonModalTitleHtml(currentYear, isApMode, mode) {
-    if (mode === "voters") return `${currentYear}${isApMode ? " AP" : ""} Voters`;
+    if (mode === "voters") return `${currentYear}${isApMode ? " AP" : ""} ${_votersPage.page === "maps" && !isApMode && profileSeasonAvailable(currentYear) ? "Voter Maps" : "Voters"}`;
     const modeTabs = [
         { key: "stats", label: "Stats", hidden: true },  // unused; kept for showSeasonStatsModal("stats")
         { key: "records", label: "Records" },
@@ -11312,8 +11813,10 @@ const COMMANDS = [
       run: () => handlePickerAction("userRank") },
     { id: "year", label: "Year", group: "Views", keys: "Shift+Y", aliases: "results season history overall poll team stats supporter hater",
       legend: { section: "Views" }, run: () => handlePickerAction("year") },
-    { id: "voters", label: "Voters", group: "Views", keys: "Shift+V", aliases: "leaderboard",
+    { id: "voters", label: "Voters", group: "Views", keys: "Shift+V", aliases: "leaderboard beta",
       legend: { section: "Views" }, run: () => handlePickerAction("voters") },
+    { id: "voterMaps", label: "Voter Maps", group: "Views", aliases: "map compass scatter distance beta",
+      run: () => handlePickerAction("voterMaps") },
     { id: "reports", label: "Reports", group: "Views", keys: "Shift+M",
       legend: { section: "Views", label: "Reports Menu" }, run: () => showReportsModal() },
     { id: "share", label: "Share ballot", group: "Views", keys: "Shift+I", aliases: "image instagram",
