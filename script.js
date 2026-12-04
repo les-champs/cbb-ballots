@@ -2644,8 +2644,8 @@ function _pfRenderBreakdown(view, activeTab, snaps) {
 // - Scorecard table (_vpBodyHtml()): Ballots (x/y); Dist with a bar; Ahead; Move / Penalty / Mids /
 //   Lean as numbers; High / Low. A Find a voter box
 //   (_vpSearchForm(), one element kept across renders; typing re-renders the body only, Enter
-//   tags and opens the first match), All / Active (VP_ACTIVE_RATE of polls) / Veterans filters,
-//   default Active sorted by Voter A–Z; the first VP_TABLE_SHOWN rows then "Show N more voters".
+//   tags and opens the first match), Active (VP_ACTIVE_RATE of polls) / Veterans / All filters,
+//   default Active sorted by Voter A–Z; All shows the first VP_TABLE_SHOWN rows then "Show N more voters".
 //   While a search is typed the window keeps its unsearched height (_votersPage.listH). Rows with the season's minimum ballot count are faded.
 // - Clicking a row opens its detail row (_vpDetailHtml(), _votersPage.open): season headlines
 //   (_vpVoterSeason()) with the teams furthest above / below the poll, conference tilt, ballot
@@ -2822,7 +2822,7 @@ function _vpBodyHtml(M) {
     const S = _votersPage, esc = _pfEsc, { style } = _vpCols(M);
     const COLS = 7 + style.length;
     const rows = _vpFilteredRows(M);
-    const narrowed = !!S.query || S.filter === "vets";
+    const narrowed = !!S.query || S.filter !== "all";
     const shown = narrowed || S.more ? rows : rows.slice(0, VP_TABLE_SHOWN);
     const teamCell = t => {
         if (!t) return `<td class="pf-na vp-team">—</td>`;
@@ -3348,7 +3348,7 @@ function renderVotersPage() {
         const chip = (k, label) => `<button type="button" data-vp-filter="${k}" aria-pressed="${S.filter === k}">${label} ${n[k]}</button>`;
         const notes = [M.unprofiled ? `${M.unprofiled} more voter${M.unprofiled === 1 ? " has" : "s have"} fewer than ${M.data.minBallots} ballots` : "",
             M.lowSample != null ? `faded rows have ${M.lowSample}` : ""].filter(Boolean).join(" · ");
-        html = `<div class="vp-bar"><span class="vp-search-slot"></span><span class="pf-seg" role="group" aria-label="Show">${chip("all", "All")}${chip("active", "Active")}${chip("vets", "Veterans")}</span></div>`
+        html = `<div class="vp-bar"><span class="vp-search-slot"></span><span class="pf-seg" role="group" aria-label="Show">${chip("active", "Active")}${chip("vets", "Veterans")}${chip("all", "All")}</span></div>`
             + `<div class="vp-table-wrap"><table class="pf-table vp-table">${_vpTableHeadHtml(M)}${_vpBodyHtml(M)}</table></div>`
             + (notes ? `<div class="pf-cap">${notes[0].toUpperCase()}${notes.slice(1)}.</div>` : "");
     }

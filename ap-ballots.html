@@ -5517,7 +5517,7 @@ function _vpBodyHtml(M){
 const S=_votersPage,esc=_pfEsc,{style}=_vpCols(M);
 const COLS=7 + style.length;
 const rows=_vpFilteredRows(M);
-const narrowed=!!S.query||S.filter==="vets";
+const narrowed=!!S.query||S.filter!=="all";
 const shown=narrowed||S.more?rows:rows.slice(0,VP_TABLE_SHOWN);
 const teamCell=t=>{
 if(!t)return `<td class="pf-na vp-team">—</td>`;
@@ -5978,7 +5978,7 @@ vets:M.rows.filter(r=>RANKING_TENURE.Veterans.test(r.career)).length};
 const chip=(k,label)=>`<button type="button" data-vp-filter="${k}" aria-pressed="${S.filter===k}">${label} ${n[k]}</button>`;
 const notes=[M.unprofiled?`${M.unprofiled} more voter${M.unprofiled===1?" has":"s have"} fewer than ${M.data.minBallots} ballots`:"",
 M.lowSample!=null?`faded rows have ${M.lowSample}`:""].filter(Boolean).join(" · ");
-html=`<div class="vp-bar"><span class="vp-search-slot"></span><span class="pf-seg" role="group" aria-label="Show">${chip("all","All")}${chip("active","Active")}${chip("vets","Veterans")}</span></div>`
+html=`<div class="vp-bar"><span class="vp-search-slot"></span><span class="pf-seg" role="group" aria-label="Show">${chip("active","Active")}${chip("vets","Veterans")}${chip("all","All")}</span></div>`
 + `<div class="vp-table-wrap"><table class="pf-table vp-table">${_vpTableHeadHtml(M)}${_vpBodyHtml(M)}</table></div>`
 +(notes?`<div class="pf-cap">${notes[0].toUpperCase()}${notes.slice(1)}.</div>`:"");
 }
