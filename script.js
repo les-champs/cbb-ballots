@@ -2661,7 +2661,7 @@ const VP_TABLE_SHOWN = 25;
 const VP_ACTIVE_RATE = 0.8;
 const _vpIsActive = (M, r) => r.v.ballots >= Math.ceil(VP_ACTIVE_RATE * M.weeks.length - 1e-9);
 const _votersPage = { ctx: null, model: null, token: 0, page: "list", focus: null, cmp: null, view: "list",
-    sort: "name", dir: "asc", filter: "active", listH: null, query: "", more: false, open: new Set(), searchForm: null,
+    sort: "name", dir: "asc", filter: "active", listH: null, find: null, query: "", more: false, open: new Set(), searchForm: null,
     mapX: localStorage.getItem("vpMapX") || "dist", mapY: localStorage.getItem("vpMapY") || "lead" };
 // Quadrant names for pairs that have their own, by "x|y": [top left, top right, bottom left, bottom right]
 const VP_QUADS = {
@@ -2690,6 +2690,13 @@ async function showVotersPage(year, weekBallots, voterWeeksVoted, totalWeeks) {
     _votersPage.ctx = { year, data, weekBallots, voterWeeksVoted, totalWeeks,
         extras: seasonVoterExtras(weekBallots, voterWeeksVoted) };
     renderVotersPage();
+}
+
+// From the ⌘K palette: Voters (list) on All, no search, every row shown, with this voter's row
+// expanded, scrolled near the top of the window and flashed (renderVotersPage() handles _votersPage.find)
+function showVoterInVotersPage(name) {
+    Object.assign(_votersPage, { page: "list", view: "list", filter: "all", query: "", more: true, find: name });
+    showSeasonStatsModal("voters");
 }
 
 function _vpOpen() {
@@ -3304,6 +3311,9 @@ function renderVotersPage() {
     const M = S.model = _vpModel();
     const focus = M.find(S.focus);
     if (!focus) S.focus = null;
+    const found = S.page === "list" && S.view === "list" ? M.find(S.find) : null;
+    S.find = null;
+    if (found) S.open.add(found.name);
     let cmp = focus ? M.find(S.cmp) : null;
     if (!cmp || cmp === focus) { S.cmp = null; cmp = null; }
     if (S.view === "compare" && !cmp) S.view = "list";
@@ -3382,6 +3392,13 @@ function renderVotersPage() {
     // Restore the scroll only once the charts are back: before that the page is shorter
     // and the browser clamps it (tagging a voter jumped the window)
     box.scrollTop = scroll;
+    if (found) {
+        const tr = [...view.querySelectorAll("tr.vp-row")].find(t => t.dataset.vpRow === found.name);
+        if (tr) {
+            box.scrollTop += tr.getBoundingClientRect().top - box.getBoundingClientRect().top - 48;
+            tr.classList.add("records-found");
+        }
+    }
     initRecordsLogos(view);
 
     const onClick = e => {
@@ -11964,7 +11981,7 @@ function paletteCommands(query) {
         });
     // Teams interleave by match strength: a command's label-prefix match, then a team's name-prefix
     // match, then label-contains, word-start, alias, substring.
-    const teams = paletteTeams(query).map(r => ({ ...r, tier: r.rank * 2 + 1 }));
+    const teams = [...paletteTeams(query), ...paletteVoters(query)].map(r => ({ ...r, tier: r.rank * 2 + 1 }));
     return [...cmds, ...teams]
         .sort((a, b) => (words.length ? a.tier - b.tier : 0)
             || COMMAND_GROUPS.indexOf(a.cmd.group) - COMMAND_GROUPS.indexOf(b.cmd.group))
@@ -11998,6 +12015,42 @@ function paletteTeams(query) {
         }));
 }
 
+// Voters in the palette: the active Userpoll season's profiled voters (the Voters page's rows;
+// profileSeasonAvailable(), so 2025+), from profiles-YEAR.json, prefetched by openPalette().
+// Ranked 0 = name starts with the query, 1 = a word / "_" part starts with it, 2 = contains it.
+// Picking one opens Voters on All with the voter's row expanded (showVoterInVotersPage()).
+const PALETTE_VOTERS_MAX = 8;
+let _paletteVoterPool = null;   // { season, names } (alphabetical)
+function _paletteSeason() {
+    return _apCurrentYear !== null ? _apCurrentYear : document.querySelector(".week-tab.active")?.dataset.year;
+}
+function paletteVoterPrefetch() {
+    const season = _paletteSeason();
+    if (!season || !profileSeasonAvailable(season) || _paletteVoterPool?.season === season) return;
+    fetchProfiles(season).then(data => {
+        if (!data) return;
+        _paletteVoterPool = { season, names: data.voters.map(v => v.name).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })) };
+        if (_palette()?.classList.contains("open") && document.getElementById("command-input").value.trim()) renderPalette();
+    }).catch(() => {});
+}
+function paletteVoters(query) {
+    const q = query.trim().toLowerCase();
+    const season = _paletteSeason();
+    if (q.length < 2 || _paletteVoterPool?.season !== season || !profileSeasonAvailable(season)) return [];
+    return _paletteVoterPool.names.map((name, i) => {
+        const n = name.toLowerCase();
+        const rank = n.startsWith(q) ? 0 : n.split(/[\s_\-.]+/).some(w => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : -1;
+        return { name, i, rank };
+    }).filter(r => r.rank >= 0)
+        .sort((a, b) => a.rank - b.rank || a.i - b.i)
+        .slice(0, PALETTE_VOTERS_MAX)
+        .map(({ name, rank }) => ({
+            rank,
+            cmd: { id: `voter-${name}`, label: name, group: "Voters", voter: name,
+                run: () => showVoterInVotersPage(name) },
+        }));
+}
+
 function renderPalette() {
     const input = document.getElementById("command-input");
     const list = document.getElementById("command-list");
@@ -12020,7 +12073,8 @@ function renderPalette() {
         const keys = cmd.keys && (!_keyLocked(cmd) || unlocked) ? `<span class="command-keys">${cmd.keys.replace(/^Shift\+/, "⇧")}</span>` : "";
         // Teams: logo, name, conference
         const logo = cmd.team ? `<img class="records-logo command-logo" data-team="${_pfEsc(cmd.team)}" data-espn="${espnIdFor(cmd.team)}" alt="">` : "";
-        const conf = cmd.team ? `<span class="command-keys">${_pfEsc(cmd.conf)}</span>` : "";
+        const conf = cmd.team ? `<span class="command-keys">${_pfEsc(cmd.conf)}</span>`
+            : cmd.voter ? `<span class="command-keys">Voter</span>` : "";
         return head + `<li id="cmd-${i}" class="command-item" role="option" aria-selected="${i === _paletteSel}" data-i="${i}">`
             + `${logo}<span class="command-label">${_pfEsc(cmd.label)}</span>${st}${keys}${conf}</li>`;
     }).join("");
@@ -12046,6 +12100,7 @@ function openPalette() {
     const input = document.getElementById("command-input");
     input.value = "";
     _paletteSel = 0;
+    paletteVoterPrefetch();
     renderPalette();
     modal.classList.add("open");
     input.focus();

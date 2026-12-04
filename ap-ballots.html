@@ -2374,6 +2374,8 @@ body.dark {
 
 /* Voters page (Year window › Voters) */
 #season-stats-table.season-vp { display: block; white-space: normal; width: 100%; }
+/* Voters / Voter Maps: about 10% shorter than the Year window's 88vh */
+#season-stats-box:has(#season-stats-table.season-vp) { max-height: 79vh; }
 .vp-view { width: min(920px, 77vw); }
 /* A profile opened from the Voters page sits above the Year window */
 #voter-history-modal[data-chart-type="profile"] { z-index: 1002; }
@@ -5373,7 +5375,7 @@ const VP_TABLE_SHOWN=25;
 const VP_ACTIVE_RATE=0.8;
 const _vpIsActive=(M,r)=>r.v.ballots>=Math.ceil(VP_ACTIVE_RATE*M.weeks.length - 1e-9);
 const _votersPage={ctx:null,model:null,token:0,page:"list",focus:null,cmp:null,view:"list",
-sort:"name",dir:"asc",filter:"active",listH:null,query:"",more:false,open:new Set(),searchForm:null,
+sort:"name",dir:"asc",filter:"active",listH:null,find:null,query:"",more:false,open:new Set(),searchForm:null,
 mapX:localStorage.getItem("vpMapX")||"dist",mapY:localStorage.getItem("vpMapY")||"lead"};
 const VP_QUADS={
 "dist|lead":["Crowd, ahead","Contrarian, early","Crowd, following","Contrarian, not followed"],
@@ -5400,6 +5402,10 @@ if(!data){table.innerHTML=`<div class="pf-view vp-view"><div class="pf-empty">No
 _votersPage.ctx={year,data,weekBallots,voterWeeksVoted,totalWeeks,
 extras:seasonVoterExtras(weekBallots,voterWeeksVoted)};
 renderVotersPage();
+}
+function showVoterInVotersPage(name){
+Object.assign(_votersPage,{page:"list",view:"list",filter:"all",query:"",more:true,find:name});
+showSeasonStatsModal("voters");
 }
 function _vpOpen(){
 const modal=document.getElementById("season-stats-modal");
@@ -5939,6 +5945,9 @@ const S=_votersPage,esc=_pfEsc;
 const M=S.model=_vpModel();
 const focus=M.find(S.focus);
 if(!focus)S.focus=null;
+const found=S.page==="list"&&S.view==="list"?M.find(S.find):null;
+S.find=null;
+if(found)S.open.add(found.name);
 let cmp=focus?M.find(S.cmp):null;
 if(!cmp||cmp===focus){S.cmp=null;cmp=null;}
 if(S.view==="compare"&&!cmp)S.view="list";
@@ -6008,6 +6017,13 @@ host.innerHTML=_pfStripSvg(mm,M.data.voters,focus.v,mm.k==="lean"?M.data.consLea
 });
 }
 box.scrollTop=scroll;
+if(found){
+const tr=[...view.querySelectorAll("tr.vp-row")].find(t=>t.dataset.vpRow===found.name);
+if(tr){
+box.scrollTop +=tr.getBoundingClientRect().top - box.getBoundingClientRect().top - 48;
+tr.classList.add("records-found");
+}
+}
 initRecordsLogos(view);
 const onClick=e=>{
 const zoomBtn=e.target.closest("[data-pf-outliers]");
@@ -13168,7 +13184,7 @@ const l=cmd.label.toLowerCase();
 const rank=!words.length?0:l.startsWith(words[0])?0:words.every(w=>l.includes(w))?1:2;
 return{cmd,rank,tier:rank*2};
 });
-const teams=paletteTeams(query).map(r=>({...r,tier:r.rank*2 + 1}));
+const teams=[...paletteTeams(query),...paletteVoters(query)].map(r=>({...r,tier:r.rank*2 + 1}));
 return[...cmds,...teams]
 .sort((a,b)=>(words.length?a.tier - b.tier:0)
 ||COMMAND_GROUPS.indexOf(a.cmd.group)- COMMAND_GROUPS.indexOf(b.cmd.group))
@@ -13197,6 +13213,37 @@ cmd:{id:`team-${c.key}`,label:c.name,group:"Teams",team:c.key,conf:c.conf,
 run:()=>showTeamInRecords(season,c.key,c.conf)},
 }));
 }
+const PALETTE_VOTERS_MAX=8;
+let _paletteVoterPool=null;
+function _paletteSeason(){
+return _apCurrentYear!==null?_apCurrentYear:document.querySelector(".week-tab.active")?.dataset.year;
+}
+function paletteVoterPrefetch(){
+const season=_paletteSeason();
+if(!season||!profileSeasonAvailable(season)||_paletteVoterPool?.season===season)return;
+fetchProfiles(season).then(data=>{
+if(!data)return;
+_paletteVoterPool={season,names:data.voters.map(v=>v.name).sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}))};
+if(_palette()?.classList.contains("open")&&document.getElementById("command-input").value.trim())renderPalette();
+}).catch(()=>{});
+}
+function paletteVoters(query){
+const q=query.trim().toLowerCase();
+const season=_paletteSeason();
+if(q.length<2||_paletteVoterPool?.season!==season||!profileSeasonAvailable(season))return[];
+return _paletteVoterPool.names.map((name,i)=>{
+const n=name.toLowerCase();
+const rank=n.startsWith(q)?0:n.split(/[\s_\-.]+/).some(w=>w.startsWith(q))?1:n.includes(q)?2:-1;
+return{name,i,rank};
+}).filter(r=>r.rank>=0)
+.sort((a,b)=>a.rank - b.rank||a.i - b.i)
+.slice(0,PALETTE_VOTERS_MAX)
+.map(({name,rank})=>({
+rank,
+cmd:{id:`voter-${name}`,label:name,group:"Voters",voter:name,
+run:()=>showVoterInVotersPage(name)},
+}));
+}
 function renderPalette(){
 const input=document.getElementById("command-input");
 const list=document.getElementById("command-list");
@@ -13217,7 +13264,8 @@ lastGroup=cmd.group;
 const st=cmd.state?`<span class="command-state${cmd.state()?" on":""}">${cmd.state()?"On":"Off"}</span>`:"";
 const keys=cmd.keys&&(!_keyLocked(cmd)||unlocked)?`<span class="command-keys">${cmd.keys.replace(/^Shift\+/,"⇧")}</span>`:"";
 const logo=cmd.team?`<img class="records-logo command-logo" data-team="${_pfEsc(cmd.team)}" data-espn="${espnIdFor(cmd.team)}" alt="">`:"";
-const conf=cmd.team?`<span class="command-keys">${_pfEsc(cmd.conf)}</span>`:"";
+const conf=cmd.team?`<span class="command-keys">${_pfEsc(cmd.conf)}</span>`
+:cmd.voter?`<span class="command-keys">Voter</span>`:"";
 return head + `<li id="cmd-${i}" class="command-item" role="option" aria-selected="${i===_paletteSel}" data-i="${i}">`
 + `${logo}<span class="command-label">${_pfEsc(cmd.label)}</span>${st}${keys}${conf}</li>`;
 }).join("");
@@ -13241,6 +13289,7 @@ closeVoterMenu();
 const input=document.getElementById("command-input");
 input.value="";
 _paletteSel=0;
+paletteVoterPrefetch();
 renderPalette();
 modal.classList.add("open");
 input.focus();
