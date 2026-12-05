@@ -7022,6 +7022,15 @@ function shareSeasonVoters(season) {
     shareSeasonTabs(season).forEach(t => Object.keys(shareWeekBallots(t.dataset.week)).forEach(v => set.add(v)));
     return [...set].sort(shareByName);
 }
+// D1 teams to pick as the share image's flair team (the voter's own flair stays the default), by display name.
+let _shareFlairTeams = null;
+function shareFlairTeams() {
+    if (!_shareFlairTeams) {
+        const espn = typeof CONFERENCE_DATA !== "undefined" ? CONFERENCE_DATA.espn || {} : {};
+        _shareFlairTeams = Object.keys(espn).sort((a, b) => shareByName(conferenceDisplayName(a), conferenceDisplayName(b)));
+    }
+    return _shareFlairTeams;
+}
 // The Official Overall row of a week (its aggregate section), else official points.
 function shareConsensus(weekId) {
     const sec = document.getElementById(`${weekId}-aggregate`);
@@ -7223,12 +7232,15 @@ function shareModel() {
     });
     const tally = {};
     items.forEach(x => { if (x.conf) tally[x.conf] = (tally[x.conf] || 0) + 1; });
+    // Flair team: the voter's own flair unless another team is picked for this image (Customize › Name).
+    const ownFlair = flair;
+    if (s.flairTeam) flair = s.flairTeam;
     const name = s.nameMode === "custom" && s.custom.trim() ? s.custom.trim() : (voter || "My Top 25");
     // Subheading: "Week #04 · 2026-27" by default; the textbox replaces all of it.
     const weekLabel = `Week #${String(weekNum).padStart(2, "0")}`;
     const defaultSub = `${weekLabel} · ${Number(season) - 1}-${String(season).slice(-2)}`;
     return {
-        season, voter, flair, items, cmp, name, weekLabel, defaultSub,
+        season, voter, flair, ownFlair, items, cmp, name, weekLabel, defaultSub,
         sub: s.title.trim() || defaultSub,
         dropped: cmp && !cmp.cons ? cmp.teams.filter(t => !teams.includes(t)) : [],
         tally: Object.entries(tally).sort((a, b) => b[1] - a[1] || shareByName(a[0], b[0])),
@@ -7551,6 +7563,7 @@ function shareOptionsHtml() {
       <form class="input-form"><input type="text" id="share-title-input" class="share-input" maxlength="40" aria-label="Subheading title"></form>
       <label class="share-ck"><input type="checkbox" data-o="flair"> Flair logo</label>
       <select id="share-head-color" class="settings-select" aria-label="Name color">${SHARE_HEAD_COLORS.map(([v, l]) => `<option value="${v}">Name color: ${l}</option>`).join("")}</select>
+      <select id="share-flair-team" class="settings-select" aria-label="Flair team"></select>
       <select id="share-flair-mode" class="settings-select" aria-label="Flair logo">${SHARE_FLAIR_MODES.map(([v, l]) => `<option value="${v}">Flair: ${l}</option>`).join("")}</select>
     </div>
     <div class="share-group"><h3 class="settings-group"><label for="share-cmp">Change Since</label></h3>
@@ -7596,6 +7609,14 @@ function shareSyncOptions() {
     opts.querySelector('[data-o="sub"]').checked = s.sub;
     opts.querySelector('[data-o="flair"]').checked = s.flair;
     $("share-head-color").value = s.headColor;
+    // Flair team list: built once per voter flair (367 options), then only its value follows s.flairTeam.
+    const own = s.model?.ownFlair || "", ftSel = $("share-flair-team");
+    if (ftSel.dataset.own !== own || !ftSel.options.length) {
+        ftSel.dataset.own = own;
+        ftSel.innerHTML = options([["", `Flair team: ${own ? `${conferenceDisplayName(own)} (voter's)` : "None (voter's)"}`],
+            ...shareFlairTeams().map(t => [t, `Flair team: ${conferenceDisplayName(t)}`])], s.flairTeam);
+    }
+    ftSel.value = s.flairTeam;
     const flairColors = s.model?.flair ? _shareColors[s.model.flair] : null;
     $("share-head-color").querySelectorAll("option").forEach(o => {
         if (o.value === "primary" || o.value === "secondary") o.disabled = !flairColors?.[o.value]; });
@@ -7682,6 +7703,7 @@ function shareLink() {
     if (!s.flair) p.set("fl", "0");
     if (s.headColor !== "default") p.set("hc", s.headColor);
     if (s.flairMode !== "auto") p.set("fm", s.flairMode);
+    if (s.flairTeam) p.set("ft", s.flairTeam);
     p.set("c", s.cmp);
     if (s.cmp === "other") { p.set("cw", shareTab(s.cmpWeekId).dataset.weeknum); p.set("cv", s.cmpVoter); }
     if (s.nameMode === "custom" && s.custom.trim()) p.set("n", s.custom.trim());
@@ -7762,7 +7784,7 @@ async function showShareImage(opts = {}) {
     const prevWeek = tabs[Math.max(0, tabs.findIndex(t => t.dataset.week === weekId) - 1)]?.dataset.week || weekId;
     _share = {
         ...look, season, src: opts.src === "tool" ? "tool" : "ballot", weekId, voter: voter || "",
-        me: opts.me ?? shareMe(), nameMode: opts.custom ? "custom" : "voter", custom: opts.custom || "", title: opts.title || "",
+        me: opts.me ?? shareMe(), flairTeam: opts.flairTeam || "", nameMode: opts.custom ? "custom" : "voter", custom: opts.custom || "", title: opts.title || "",
         cmp: "prev", cmpWeekId: prevWeek, cmpVoter: voter || "", tool: opts.tool || null,
         toolAvailable: pickerAvailable(season), model: null, imgs: null,
         ...(opts.look || {}),
@@ -7800,7 +7822,8 @@ async function shareOpenFromHash() {
     if (SHARE_FLAIR_MODES.some(([k]) => k === p.get("fm"))) look.flairMode = p.get("fm");
     if (["prev", "other", "cons", "none"].includes(p.get("c"))) look.cmp = p.get("c");
     if (p.get("cw")) { look.cmpWeekId = `week-${season}-${p.get("cw")}`; look.cmpVoter = p.get("cv") || ""; }
-    const base = { season, custom: p.get("n") || "", title: p.get("t") || "", look };
+    const ft = p.get("ft"), flairTeam = ft && shareFlairTeams().includes(ft) ? ft : "";
+    const base = { season, custom: p.get("n") || "", title: p.get("t") || "", flairTeam, look };
     _shareFromHash = true;
     if (p.get("tool")) {
         const teams = p.get("tool").split(",").filter(Boolean).slice(0, 25);
@@ -7845,7 +7868,9 @@ async function shareOpenFromHash() {
         else if (t.id === "share-voter") {
             if (s.src === "tool") { s.me = t.value; setShareMe(t.value); }
             else { s.voter = t.value; s.cmpVoter = s.cmpVoter || t.value; }
+            s.flairTeam = "";   // a new voter brings their own flair
         }
+        else if (t.id === "share-flair-team") s.flairTeam = t.value;
         else if (t.id === "share-head-color") { s.headColor = t.value; shareSaveLook(); }
         else if (t.id === "share-flair-mode") { s.flairMode = t.value; shareSaveLook(); }
         else if (t.id === "share-week") s.weekId = t.value;
