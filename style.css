@@ -2613,6 +2613,21 @@ body.dark {
 .share-seg button + button { border-left: 1px solid var(--color-border-tab); }
 .share-seg button:hover { background: var(--color-bg-tab-hover); }
 .share-seg button.active { background: var(--color-bg-tab-active); color: var(--color-tab-active); }
+.share-seg button:disabled { opacity: 0.4; cursor: default; background: var(--color-bg-tab); }
+.share-row > .share-seg { flex: 0 0 auto; margin-bottom: 0; }
+.share-row > .share-seg.share-grow { flex: 1 1 0; min-width: 0; }
+.share-row > .share-seg button { padding: 5px 4px; }
+/* Team 1–8 themes as swatches: primary scale, then the secondary scale when the team has one */
+.share-swatch-row { display: flex; gap: 8px; margin-bottom: 4px; }
+.share-seg.share-swatches { flex: 1 1 0; gap: 4px; border: 0; border-radius: 0; overflow: visible; margin-bottom: 0; }
+.share-seg.share-swatches button {
+    flex: 1 1 0; min-width: 0; height: 26px; padding: 0;
+    border: 1px solid var(--color-border-tab); border-radius: 4px;
+    font-weight: 700; font-size: var(--text-xs);
+}
+.share-seg.share-swatches button + button { border-left: 1px solid var(--color-border-tab); }
+.share-seg.share-swatches button:hover { filter: brightness(0.94); }
+.share-seg.share-swatches button.active { outline: 2px solid var(--color-tab-active); outline-offset: 1px; }
 .share-row { display: flex; gap: 4px; margin-bottom: 4px; }
 .share-row .settings-select { flex: 1 1 0; min-width: 0; }
 .share-group > .settings-select { margin-bottom: 4px; }
@@ -2635,7 +2650,8 @@ body.dark {
 /* Customize shows the .share-adv options (hidden by default so new users see a short list) */
 .share-more-btn { width: 100%; margin-bottom: 10px; text-align: center; }
 #share-opts:not(.share-more) .share-adv { display: none; }
-.share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 10px; }
+.share-foot { margin-top: 10px; }
+.share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .share-actions .settings-item { text-align: center; }
 #share-status { font-size: var(--text-xs); color: var(--color-section-title); min-height: 15px; margin-top: 6px; }
 @media (hover: none) { .share-input, #share-opts .settings-select { font-size: 16px; } }
