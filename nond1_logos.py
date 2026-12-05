@@ -388,25 +388,25 @@ def _valid_svg(data):
     return b"<script" not in low and b"foreignobject" not in low
 
 
-def _rasterize(svg, dest):
-    """Render SVG bytes with headless Chrome (transparent background) and save a WebP."""
+def _rasterize(svg, dest, size=LOGO_SIZE, render=RENDER_SIZE):
+    """Render SVG bytes with headless Chrome (transparent background) and save a size×size WebP."""
     with tempfile.TemporaryDirectory() as tmp:
         with open(os.path.join(tmp, "logo.svg"), "wb") as f:
             f.write(svg)
         with open(os.path.join(tmp, "wrap.html"), "w") as f:
             f.write("<!doctype html><style>html,body{margin:0;background:transparent}"
-                    f"img{{display:block;width:{RENDER_SIZE}px;height:{RENDER_SIZE}px;object-fit:contain}}"
+                    f"img{{display:block;width:{render}px;height:{render}px;object-fit:contain}}"
                     '</style><img src="logo.svg">')
         png = os.path.join(tmp, "out.png")
         subprocess.run([CHROME, "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
                         f"--user-data-dir={os.path.join(tmp, 'profile')}",
-                        "--default-background-color=00000000", f"--window-size={RENDER_SIZE},{RENDER_SIZE}",
+                        "--default-background-color=00000000", f"--window-size={render},{render}",
                         f"--screenshot={png}", "file://" + os.path.join(tmp, "wrap.html")],
                        check=True, capture_output=True, timeout=90)
         im = Image.open(png).convert("RGBA")
         if not im.getbbox():
             raise ValueError("rendered blank")
-        im.resize((LOGO_SIZE, LOGO_SIZE), Image.LANCZOS).save(dest, "WEBP", quality=90, method=6)
+        im.resize((size, size), Image.LANCZOS).save(dest, "WEBP", quality=90, method=6)
 
 
 def _download_one(out_dir, tid, slug):

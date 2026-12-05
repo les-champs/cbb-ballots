@@ -303,6 +303,156 @@ def download_dark_logos():
     print(f"\n✓ Done. Downloaded {downloaded}, skipped {skipped} existing, "
           f"{no_dark} had no dark variant on ESPN, {failed} errors.")
 
+ALT_DIR = os.path.join(OUTPUT_DIR, "alt")
+
+# Logos taken from NCAA.com's dark-background SVGs instead of ESPN (--ncaa-picks), picked by eye
+# from a side-by-side sheet on 2026-12-05. File (under cbb-logos/) → (NCAA.com slug, marks): each
+# mark is a snippet that occurs once in the SVG inside the <path> of a ®/™ symbol; that path is deleted.
+# --dark-logos skips files that already exist, so it leaves these alone.
+NCAA_LOGO_PICKS = {
+    "AlabamaState-dark.webp":    ("alabama-st", []),
+    "Gonzaga-dark.webp":         ("gonzaga", ['d="M115.236 174.4V168.8']),   # ™
+    "KansasState-dark.webp":     ("kansas-st", ['id="path22"']),               # ®
+    "Nevada-dark.webp":          ("nevada", []),
+    "NorthernArizona-dark.webp": ("northern-ariz", []),
+    "Pepperdine-dark.webp":      ("pepperdine", []),
+    "alt/UCLA-alt.webp":         ("ucla", ['id="Fill-3"']),                    # ®; gold script, share Alt flair
+}
+
+
+def render_ncaa_logo_picks():
+    """Render every NCAA_LOGO_PICKS file (500 px, like ESPN's dark logos) from NCAA.com's bgd SVG, marks removed."""
+    for fname, (slug, marks) in NCAA_LOGO_PICKS.items():
+        try:
+            svg = nond1_logos._get(nond1_logos.NCAA_LOGO_URL.format(bg="bgd", slug=slug)).decode("utf-8")
+            if not nond1_logos._valid_svg(svg.encode()):
+                raise ValueError("not a plain SVG")
+            for mark in marks:
+                paths = [m for m in re.finditer(r'<path\b[^>]*?(?:/>|>\s*</path>)', svg) if mark in m.group(0)]
+                if len(paths) != 1:
+                    raise ValueError(f"mark {mark!r} matched {len(paths)} paths; the SVG changed, recheck it")
+                svg = svg[:paths[0].start()] + svg[paths[0].end():]
+            dest = os.path.join(OUTPUT_DIR, fname)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            nond1_logos._rasterize(svg.encode(), dest, size=500, render=1000)
+            print(f"  ✓ {fname} ({slug}{', ' + str(len(marks)) + ' mark(s) removed' if marks else ''})")
+        except Exception as e:
+            print(f"  ✗ {fname}: {e}")
+WHITE_SAME_AS_DARK = 14   # mean RGB difference (0–255) under which a white-only logo counts as the same logo
+# Teams whose white logo looks like their dark flair though _same_white_logo() misses it (layout differs a little).
+WHITE_FLAIR_SKIP = {"Nevada"}
+WHITE_MAX_COLOR = 0.02    # share of a logo's visible pixels that may be coloured (not white / gray / black) and still count as white
+
+
+def get_alt_flair_logos():
+    """{team: [variant, …]} from cbb-logos/alt/{Team}-{variant}.webp: extra flair logos for the share image."""
+    out = {}
+    if os.path.isdir(ALT_DIR):
+        for fname in sorted(os.listdir(ALT_DIR)):
+            m = re.match(r'^(.+)-([a-z]+)\.webp$', fname)
+            if m:
+                out.setdefault(m.group(1), []).append(m.group(2))
+    return out
+
+
+def _logo_thumb(im, size=64, bg=(26, 26, 26)):
+    """Logo cropped to its visible pixels, fitted into size×size on the site's dark background (RGB)."""
+    im = im.convert("RGBA")
+    bbox = im.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
+    if bbox:
+        im = im.crop(bbox)
+    im.thumbnail((size, size), Image.LANCZOS)
+    canvas = Image.new("RGBA", (size, size), bg + (255,))
+    canvas.alpha_composite(im, ((size - im.width) // 2, (size - im.height) // 2))
+    return canvas.convert("RGB")
+
+
+def _logo_diff(a, b):
+    """Mean per-channel difference (0–255) of two logos drawn on the dark background."""
+    pa, pb = _logo_thumb(a).tobytes(), _logo_thumb(b).tobytes()
+    return sum(abs(x - y) for x, y in zip(pa, pb)) / len(pa)
+
+
+def _color_share(im):
+    """Share of a logo's visible pixels that are coloured (saturated), not white / gray / black."""
+    hsv = _logo_thumb(im, 96).convert("HSV")
+    vis = [px for px, a in zip(hsv.getdata(), _logo_thumb_alpha(im, 96)) if a]
+    return sum(1 for h, sat, v in vis if sat > 64 and v > 48) / max(1, len(vis))
+
+
+def _logo_thumb_alpha(im, size):
+    """Visibility mask (1/0 per pixel) matching _logo_thumb(im, size)."""
+    im = im.convert("RGBA")
+    bbox = im.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
+    if bbox:
+        im = im.crop(bbox)
+    im.thumbnail((size, size), Image.LANCZOS)
+    canvas = Image.new("L", (size, size), 0)
+    canvas.paste(im.getchannel("A"), ((size - im.width) // 2, (size - im.height) // 2))
+    return [1 if a > 128 else 0 for a in canvas.getdata()]
+
+
+def _same_white_logo(white, other):
+    """True when `other` is already a white-only version of the same logo."""
+    return _color_share(other) < WHITE_MAX_COLOR and _logo_diff(white, other) < WHITE_SAME_AS_DARK
+
+
+def download_white_flair_logos(force=False):
+    """Save ESPN's all-white brand logo (primary_logo_white) as each team's White flair option,
+    cbb-logos/alt/{Team}-white.webp, unless it already looks like the team's dark flair
+    ({Team}-dark.webp, else {Team}.webp) or another alt logo of the team."""
+    from concurrent.futures import ThreadPoolExecutor
+    os.makedirs(ALT_DIR, exist_ok=True)
+    teams = sorted(t for t in conferences.ESPN_IDS if os.path.exists(os.path.join(OUTPUT_DIR, f"{t}.webp")))
+    for t in WHITE_FLAIR_SKIP:
+        if os.path.exists(os.path.join(ALT_DIR, f"{t}-white.webp")):
+            os.remove(os.path.join(ALT_DIR, f"{t}-white.webp"))
+    teams = [t for t in teams if t not in WHITE_FLAIR_SKIP]
+    api = "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/{id}"
+
+    def get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.read()
+
+    def one(team):
+        dest = os.path.join(ALT_DIR, f"{team}-white.webp")
+        if os.path.exists(dest) and not force:
+            return team, "exists", None
+        try:
+            logos = json.loads(get(api.format(id=conferences.ESPN_IDS[team])))["team"].get("logos", [])
+            href = next((l["href"] for l in logos if "primary_logo_white" in l.get("rel", [])), None)
+            if not href:
+                return team, "none", None
+            white = Image.open(BytesIO(get(href))).convert("RGBA")
+            if not white.getchannel("A").getbbox():
+                return team, "none", None
+            dark = os.path.join(OUTPUT_DIR, f"{team}-dark.webp")
+            dark = dark if os.path.exists(dark) else os.path.join(OUTPUT_DIR, f"{team}.webp")
+            others = [os.path.join(ALT_DIR, f) for f in os.listdir(ALT_DIR)
+                      if f.startswith(team + "-") and f != f"{team}-white.webp" and re.match(r'^[a-z]+\.webp$', f[len(team) + 1:])]
+            d = min(_logo_diff(white, Image.open(f)) for f in [dark] + others)
+            if any(_same_white_logo(white, Image.open(f)) for f in [dark] + others):
+                if os.path.exists(dest):
+                    os.remove(dest)
+                return team, "same", d
+            white.resize((500, 500), Image.LANCZOS).save(dest, format="WEBP", lossless=True)
+            return team, "saved", d
+        except Exception as e:
+            return team, f"error: {e}", None
+
+    with ThreadPoolExecutor(6) as pool:
+        results = list(pool.map(one, teams))
+    counts = {}
+    for team, status, d in results:
+        key = status if not status.startswith("error") else "error"
+        counts[key] = counts.get(key, 0) + 1
+        if status == "same" or key == "error":
+            print(f"  {status:<6} {team}" + (f"  (diff {d:.1f})" if d is not None else ""))
+    print(f"\n✓ White flair: {counts.get('saved', 0)} saved, {counts.get('same', 0)} same as the dark flair, "
+          f"{counts.get('none', 0)} with no white logo, {counts.get('exists', 0)} existing, {counts.get('error', 0)} errors.")
+
+
 # ESPN team IDs for schools whose conferences.py key doesn't match ESPN's
 # location name (used by --missing-logos).
 ESPN_ID_OVERRIDES = {
@@ -1739,6 +1889,7 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
     ap_tenure_counts_js = json.dumps(ap_tenure_counts or {})
     ap_fragment_years_js = json.dumps(ap_fragment_years or [])
     dark_logo_teams_js = "new Set(" + json.dumps(get_dark_logo_teams()) + ")"
+    alt_flair_logos_js = json.dumps(get_alt_flair_logos(), separators=(",", ":"))
     logo_teams_js = "new Set(" + json.dumps(get_logo_teams()) + ")"
     ncaa_light, ncaa_dark = nond1_logos.logo_ids(OUTPUT_DIR)
     ncaa_logo_ids_js = "new Set(" + json.dumps(ncaa_light) + ")"
@@ -1972,6 +2123,7 @@ const TENURE_COUNTS = {tenure_counts_js};
 const TENURE_BY_YEAR = {tenure_by_year_js};
 const AP_TENURE_COUNTS = {ap_tenure_counts_js};
 const DARK_LOGO_TEAMS = {dark_logo_teams_js};
+const ALT_FLAIR_LOGOS = {alt_flair_logos_js};
 const LOGO_TEAMS = {logo_teams_js};
 const NCAA_LOGO_IDS = {ncaa_logo_ids_js};
 const NCAA_DARK_LOGO_IDS = {ncaa_dark_logo_ids_js};
@@ -2290,6 +2442,8 @@ def main():
     parser.add_argument("--force", action="store_true", help="With --ncaa-logos: re-download files that already exist")
     parser.add_argument("--to-webp", action="store_true", help="Convert all existing PNG logos to WebP and exit")
     parser.add_argument("--dark-logos", action="store_true", help="Download ESPN dark-mode logos for all teams")
+    parser.add_argument("--ncaa-picks", action="store_true", dest="ncaa_picks", help="Render the NCAA.com logos in NCAA_LOGO_PICKS (dark logos picked over ESPN's, UCLA's Alt flair), ®/™ removed, and exit")
+    parser.add_argument("--white-flair", action="store_true", dest="white_flair", help="Save ESPN's all-white logos as share-image White flair options (cbb-logos/alt/) unless they match the dark flair, and exit (--force re-downloads)")
     parser.add_argument("--delete", action="store_true", help="Delete a specific week from the HTML")
     parser.add_argument("--cbbpoll", action="store_true", help="Scrape from cbbpoll.com (legacy site)")
     parser.add_argument("--cbbpoll-build", action="store_true", help="Build HTML from cached cbbpoll.com data")
@@ -2347,6 +2501,12 @@ def main():
         return
     if args.dark_logos:
         download_dark_logos()
+        return
+    if args.ncaa_picks:
+        render_ncaa_logo_picks()
+        return
+    if args.white_flair:
+        download_white_flair_logos(force=args.force)
         return
 
     if args.delete:

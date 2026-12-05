@@ -6948,8 +6948,11 @@ const SHARE_COND = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const SHARE_TEXT = 'Barlow, "Helvetica Neue", Arial, sans-serif';
 // Header (name) text colour; Primary / Secondary are the flair team's colours; Default when missing.
 const SHARE_HEAD_COLORS = [["default", "Default"], ["white", "White"], ["black", "Black"], ["primary", "Primary"], ["secondary", "Secondary"]];
-// Flair logo variant: Auto follows the theme (sharePalette flairDark); Light / Dark force it.
-const SHARE_FLAIR_MODES = [["auto", "Auto flair"], ["light", "Light flair"], ["dark", "Dark flair"]];
+// Flair logo variant: Auto follows the theme (sharePalette flairDark); Light / Dark force it;
+// White / Alt use the flair team's extra logos (ALT_FLAIR_LOGOS, cbb-logos/alt/{team}-{variant}.webp,
+// built from the files by userpoll.py) and show only for teams that have them.
+const SHARE_FLAIR_MODES = [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"], ["white", "White"], ["alt", "Alt"]];
+const SHARE_FLAIR_ALTS = ["white", "alt"];
 // Auto flair exceptions: team → themes where Auto uses the light flair even though the theme asks for dark.
 const SHARE_AUTO_LIGHT_FLAIR = { Virginia: ["team8"] };
 const SHARE_LOOK_DEFAULTS = { layout: "grid", theme: "light", size: "portrait", sub: true, flair: true, headColor: "default", flairMode: "auto",
@@ -7145,10 +7148,13 @@ function shareLoadImage(src) {
         img.src = src;
     });
 }
+// dark: true = the -dark variant; a variant name ("white", "alt") = that share-only logo from
+// cbb-logos/alt/, falling back to -dark when the team has none.
 function shareLogo(team, dark) {
-    const key = `${team}|${dark ? 1 : 0}`;
+    const key = `${team}|${typeof dark === "string" ? dark : dark ? 1 : 0}`;
     if (_shareImgCache.has(key)) return _shareImgCache.get(key);
     const srcs = [];
+    if (typeof dark === "string" && ALT_FLAIR_LOGOS[team]?.includes(dark)) srcs.push(`cbb-logos/alt/${team}-${dark}.webp`);
     if (typeof LOGO_TEAMS === "undefined" || LOGO_TEAMS.has(team)) {
         if (dark && DARK_LOGO_TEAMS.has(team)) srcs.push(`cbb-logos/${team}-dark.webp`);
         srcs.push(`cbb-logos/${team}.webp`);
@@ -7256,6 +7262,27 @@ function shareDrawLogo(ctx, img, x, y, w, h) {
     const dw = img.naturalWidth * k, dh = img.naturalHeight * k;
     ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
+// Visible (non-transparent) rows of a logo as fractions of its height, [top, bottom]; cached per image.
+// Sampled at ≤128 px; [0, 1] when the pixels can't be read.
+const _shareLogoRows = new WeakMap();
+function shareLogoRows(img) {
+    if (_shareLogoRows.has(img)) return _shareLogoRows.get(img);
+    let rows = [0, 1];
+    try {
+        const k = Math.min(1, 128 / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        const x = c.getContext("2d", { willReadFrequently: true });
+        x.drawImage(img, 0, 0, w, h);
+        const d = x.getImageData(0, 0, w, h).data;
+        let t = h, b = -1;
+        for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) if (d[(y * w + i) * 4 + 3] > 24) { if (y < t) t = y; b = y; }
+        if (b >= 0) rows = [t / h, (b + 1) / h];
+    } catch (e) { /* tainted canvas: keep the whole box */ }
+    _shareLogoRows.set(img, rows);
+    return rows;
+}
 function sharePalette(theme, color) {
     const mix = (rgb, p) => `rgb(${rgb.map(v => Math.round(255 + (v - 255) * p)).join(",")})`;
     const light = { ink: "#111111", mute: "#6b6b6b", up: "#1f8f1f", dn: "#c40000", acc: "#111111" };
@@ -7327,17 +7354,32 @@ function shareDraw(ctx, m, imgs) {
 
     // Header: flair logo, name, subheading
     const top = compact ? 30 : 44;
-    const flairS = compact ? 84 : 110, nameS = compact ? 62 : 78, subS = compact ? 26 : 30;
+    const nameS = compact ? 62 : 78, subS = compact ? 26 : 30;
     const nameH = nameS * 0.95, subH = s.sub ? 8 + subS * 1.2 : 0, textH = nameH + subH;
+    // Flair spans name + subheading; with the subheading off it shrinks to the name line.
+    const flairS = s.sub ? (compact ? 84 : 110) : Math.round(nameS * 1.05);
     const flairImg = s.flair ? imgs.flair : null;
     const headH = Math.max(flairImg ? flairS : 0, textH);
-    let tx = padX;
-    if (flairImg) { shareDrawLogo(ctx, flairImg, padX, top + (headH - flairS) / 2, flairS, flairS); tx += flairS + 24; }
-    const ty = top + (headH - textH) / 2;
+    const ty = top + (headH - textH) / 2, nameY = ty + nameH / 2 + nameS * 0.04;
     ctx.textAlign = "left";
-    ctx.fillStyle = headInk || P.ink;
     ctx.font = `800 ${nameS}px ${SHARE_COND}`;
-    ctx.fillText(shareFit(ctx, m.name.toUpperCase(), W - padX - tx), tx, ty + nameH / 2 + nameS * 0.04);
+    let tx = padX;
+    if (flairImg) {
+        // Name only: centre the flair on the drawn capitals (they sit below the em box's middle).
+        let fy = top + (headH - flairS) / 2;
+        // A logo taller than the capitals overhangs them evenly, which reads as sitting low: lift it by
+        // a quarter of the overhang (shorter logos stay centred). Height as drawn by shareDrawLogo().
+        if (!s.sub) {
+            const cap = ctx.measureText("H"), capH = cap.actualBoundingBoxAscent + cap.actualBoundingBoxDescent;
+            const [rt, rb] = shareLogoRows(flairImg);
+            const visH = (rb - rt) * flairImg.naturalHeight * Math.min(flairS / flairImg.naturalWidth, flairS / flairImg.naturalHeight);
+            fy = nameY + (cap.actualBoundingBoxDescent - cap.actualBoundingBoxAscent) / 2 - flairS / 2 - 0.25 * Math.max(0, visH - capH);
+        }
+        shareDrawLogo(ctx, flairImg, padX, fy, flairS, flairS);
+        tx += flairS + (s.sub ? 24 : 18);
+    }
+    ctx.fillStyle = headInk || P.ink;
+    ctx.fillText(shareFit(ctx, m.name.toUpperCase(), W - padX - tx), tx, nameY);
     if (s.sub) {
         ctx.fillStyle = subInk;
         ctx.font = `600 ${subS}px ${SHARE_TEXT}`;
@@ -7467,7 +7509,8 @@ async function shareImages(m) {
     const P = sharePalette(...shareThemeColor(_share.theme, teamColor)), fm = _share.flairMode;
     const [teams, flair] = await Promise.all([
         Promise.all(m.items.map(x => shareLogo(x.t, P.logoDark))),
-        m.flair ? shareLogo(m.flair, fm === "auto" ? P.flairDark && !SHARE_AUTO_LIGHT_FLAIR[m.flair]?.includes(_share.theme) : fm === "dark") : null,
+        m.flair ? shareLogo(m.flair, fm === "auto" ? P.flairDark && !SHARE_AUTO_LIGHT_FLAIR[m.flair]?.includes(_share.theme)
+            : SHARE_FLAIR_ALTS.includes(fm) ? fm : fm === "dark") : null,
     ]);
     return { teams, flair };
 }
@@ -7508,7 +7551,7 @@ function shareOptionsHtml() {
       <form class="input-form"><input type="text" id="share-title-input" class="share-input" maxlength="40" aria-label="Subheading title"></form>
       <label class="share-ck"><input type="checkbox" data-o="flair"> Flair logo</label>
       <select id="share-head-color" class="settings-select" aria-label="Name color">${SHARE_HEAD_COLORS.map(([v, l]) => `<option value="${v}">Name color: ${l}</option>`).join("")}</select>
-      ${seg("flairMode", SHARE_FLAIR_MODES)}
+      <select id="share-flair-mode" class="settings-select" aria-label="Flair logo">${SHARE_FLAIR_MODES.map(([v, l]) => `<option value="${v}">Flair: ${l}</option>`).join("")}</select>
     </div>
     <div class="share-group"><h3 class="settings-group"><label for="share-cmp">Change Since</label></h3>
       <select id="share-cmp" class="settings-select"></select>
@@ -7540,6 +7583,12 @@ function shareSyncOptions() {
     const options = (list, cur) => list.map(([v, l]) => `<option value="${shareEsc(v)}"${v === cur ? " selected" : ""}>${shareEsc(l)}</option>`).join("");
     opts.querySelectorAll(".share-seg").forEach(g => g.querySelectorAll("button").forEach(b =>
         b.classList.toggle("active", s[g.dataset.k] === b.dataset.v)));
+    // White / Alt flair only for teams that have that logo; a saved one the team lacks shows (and draws) as Dark.
+    const alts = ALT_FLAIR_LOGOS[s.model?.flair] || [];
+    $("share-flair-mode").querySelectorAll("option").forEach(o => {
+        if (SHARE_FLAIR_ALTS.includes(o.value)) o.hidden = o.disabled = !alts.includes(o.value); });
+    $("share-flair-mode").value = SHARE_FLAIR_ALTS.includes(s.flairMode) && !alts.includes(s.flairMode) ? "dark" : s.flairMode;
+    $("share-flair-mode").disabled = !s.flair;
     opts.querySelector('.share-seg[data-k="src"]').hidden = !s.toolAvailable;
     opts.querySelectorAll('.share-seg[data-k="size"] button').forEach(b => {
         b.hidden = s.layout !== "list" && SHARE_LIST_ONLY_SIZES.includes(b.dataset.v); });
@@ -7780,7 +7829,7 @@ async function shareOpenFromHash() {
                 const ballots = shareWeekBallots(s.weekId);
                 s.voter = ballots[s.me] ? s.me : Object.keys(ballots).filter(v => ballots[v].official).sort(shareByName)[0] || "";
             }
-            if (["layout", "theme", "size", "flairMode"].includes(k)) shareSaveLook();
+            if (["layout", "theme", "size"].includes(k)) shareSaveLook();
             shareRender();
             return;
         }
@@ -7798,6 +7847,7 @@ async function shareOpenFromHash() {
             else { s.voter = t.value; s.cmpVoter = s.cmpVoter || t.value; }
         }
         else if (t.id === "share-head-color") { s.headColor = t.value; shareSaveLook(); }
+        else if (t.id === "share-flair-mode") { s.flairMode = t.value; shareSaveLook(); }
         else if (t.id === "share-week") s.weekId = t.value;
         else if (t.id === "share-cmp") s.cmp = t.value;
         else if (t.id === "share-cmp-week") s.cmpWeekId = t.value;
