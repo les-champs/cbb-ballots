@@ -2520,7 +2520,7 @@ function _pfListHtml(W) {
     // One header row: the open view's name and its legend on the left, the view switch on the right
     const legend = noSnap ? `<span class="pf-cap">No BPI/SOR snapshot for this poll.</span>` : `<span class="pf-legend">` + (bvs
         ? `<span><b class="pf-poll-key pf-num-bpi">#</b>BPI</span><span><b class="pf-poll-key pf-num-sor">#</b>SOR</span>`
-        : `<span><i class="pf-fr-key pf-fr-b50"></i>Middle 50% of ballots</span><span><i class="pf-fr-key pf-fr-b80"></i>Middle 80%</span>`)
+        : `<span><i class="pf-fr-key pf-fr-b50"></i>Middle 50%</span><span><i class="pf-fr-key pf-fr-b80"></i>Middle 80%</span>`)
         + `<span><i class="pf-bs-key pf-bs-me"></i>This ballot</span>${bvs ? `<span><i class="pf-sw-poll"></i>Poll</span>` : `<span><b class="pf-poll-key">#</b>Poll rank</span>`}</span>`;
     let h = `<div class="pf-bd-head"><span class="pf-bd-title"><span class="pf-sub">${(PF_LENSES.find(l => l.id === _profile.lens) || PF_LENSES[0]).label}</span>${legend}</span>`
         + `<span class="pf-seg" role="group">${PF_LENSES.map(l => `<button type="button" data-pf-lens="${l.id}" aria-pressed="${_profile.lens === l.id}">${l.label}</button>`).join("")}</span></div>`;
