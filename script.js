@@ -320,6 +320,7 @@ const highlightClasses = [
     "team-highlight-1","team-highlight-2","team-highlight-3",
     "team-highlight-4","team-highlight-5"
 ];
+// Same colours as --hl-c1…5 in style.css (the avg-rank lines and consensus header numbers read them here).
 const highlightColorSets = {
     light: {
         "team-highlight-1": "#0077cc",
@@ -342,46 +343,60 @@ function getHighlightColors() {
 
 const highlightedTeams = {}; // "team-highlight-1" → team name, etc.
 
-function applyHighlightStyles() {
-    let el = document.getElementById("team-highlight-styles");
-    if (!el) {
-        el = document.createElement("style");
-        el.id = "team-highlight-styles";
-        document.head.appendChild(el);
+// Team highlights are classes on the matching elements, styled by static rules in style.css
+// (.team-hl + slot class team-hl-1…5, which sets --hl): highlighted .team-logo, the ballot
+// cell holding it (.team-hl-cell), and Week Stats rows. body.team-hl-on drives Dim mode.
+// Don't go back to rewriting a <style> element per click: Safari recalculated the style of the
+// whole page (~30k elements) on every stylesheet change, ~30-50 ms per click (Chrome <1 ms).
+const _hlSlotClasses = ["team-hl", "team-hl-cell", ...highlightClasses.map((c, i) => `team-hl-${i + 1}`)];
+const _hlSelector = team => {
+    const t = CSS.escape(team);
+    return `.team-logo[data-team="${t}"], #voter-history-table .week-stats-table tr[data-team="${t}"]`;
+};
+
+function _hlMark(el, slot) {
+    el.classList.add("team-hl", `team-hl-${slot}`);
+    const cell = el.parentElement;
+    if (el.classList.contains("team-logo") && cell?.matches("td.logo-cell")) {
+        cell.classList.add("team-hl-cell", `team-hl-${slot}`);
     }
-    const rules = [];
-    const lit = highlightClasses.map(c => highlightedTeams[c]).filter(Boolean);
-    // Dim mode (body.highlight-dim, Settings): fade every ballot logo that isn't highlighted.
-    // Opacity only, no grayscale filter: any highlight change repaints most of the table, and
-    // repainting ~2,000 filtered logos took ~250-400 ms per click in Safari (opacity ~70 ms).
-    const nots = lit.map(t => `:not([data-team="${t}"])`).join("");
-    if (lit.length) {
-        rules.push(`body.highlight-dim:not(.outliers-on) td.logo-cell > .team-logo${nots} { opacity: 0.22; }`);
-    }
-    // Dim mode + Outliers: fade everything except outlier cells and highlighted teams.
-    rules.push(`body.highlight-dim.outliers-on td.logo-cell:not(.outlier-high):not(.outlier-low) > .team-logo${nots} { opacity: 0.22; }`);
-    highlightClasses.forEach(cls => {
+}
+
+// Mark highlighted teams inside root (root included).
+function markTeamHighlights(root) {
+    highlightClasses.forEach((cls, i) => {
         const team = highlightedTeams[cls];
         if (!team) return;
-        const color = getHighlightColors()[cls];
-        // Logos outside the ballot tables (modals, stats tables) keep the square glow.
-        rules.push(`.team-logo[data-team="${team}"] { border-radius: 4px; box-shadow: 0 0 0 2px ${color}, 0 0 20px 6px ${color}; }`);
-        // Ballot tables frame the cell instead: glowing frame in Glow mode, plain frame in
-        // Dim mode and on rows showing Changes labels. Outlier marks live on the cell too (tag / bar).
-        const cell = `td.logo-cell:has(> .team-logo[data-team="${team}"])`;
-        rules.push(`td.logo-cell > .team-logo[data-team="${team}"] { box-shadow: none; }`);
-        // The frame is a ::before layer: collapsed-border table cells ignore border-radius
-        // and don't reliably paint an outer box-shadow.
-        rules.push(`${cell} { position: relative; z-index: 1; }`);
-        rules.push(`${cell}::before { content: ""; position: absolute; inset: 1px; border-radius: 3px; pointer-events: none; }`);
-        rules.push(`body:not(.highlight-dim) ${cell}::before { box-shadow: inset 0 0 0 2px ${color}, 0 0 12px 2px ${color}; }`);
-        rules.push(`body:not(.highlight-dim) .row-delta ${cell}::before, body:not(.highlight-dim) .row-cons ${cell}::before, body.delta-move:not(.highlight-dim) ${cell}::before, body.delta-cons:not(.highlight-dim) ${cell}::before, body.highlight-dim ${cell}::before { box-shadow: inset 0 0 0 2px ${color}; }`);
-        rules.push(`#voter-history-table .week-stats-table tr[data-team="${team}"] .ws-hist { color: ${color}; }`);
-        rules.push(`#voter-history-table .week-stats-table tr[data-team="${team}"] td { background: color-mix(in srgb, ${color} 22%, transparent); }`);
-        rules.push(`#voter-history-table .week-stats-table tr[data-team="${team}"] td:first-child { box-shadow: inset 3px 0 0 ${color}; }`);
+        const sel = _hlSelector(team);
+        if (root.matches?.(sel)) _hlMark(root, i + 1);
+        root.querySelectorAll?.(sel).forEach(el => _hlMark(el, i + 1));
     });
-    el.textContent = rules.join(" ");
 }
+
+function applyHighlightStyles() {
+    document.querySelectorAll(".team-hl, .team-hl-cell").forEach(el => el.classList.remove(..._hlSlotClasses));
+    markTeamHighlights(document.body);
+    document.body.classList.toggle("team-hl-on", highlightClasses.some(c => highlightedTeams[c]));
+}
+
+// Content rendered later (week switches, year fragments, windows, Week Stats rows) picks up
+// the current highlights. A ballot cell whose logo is swapped is re-checked.
+new MutationObserver(muts => {
+    if (!document.body.classList.contains("team-hl-on")) return;
+    for (const m of muts) {
+        // A changed data-team, or a ballot cell's children changing (logo swap, outlier tag):
+        // re-mark the element, or the whole cell.
+        const cell = m.target.matches?.("td.logo-cell") ? m.target
+            : m.type === "attributes" && m.target.parentElement?.matches("td.logo-cell") ? m.target.parentElement : null;
+        if (cell || m.type === "attributes") {
+            const el = cell || m.target;
+            [el, ...el.querySelectorAll(".team-hl")].forEach(e => e.classList.remove(..._hlSlotClasses));
+            markTeamHighlights(el);
+            continue;
+        }
+        m.addedNodes.forEach(n => { if (n.nodeType === 1) markTeamHighlights(n); });
+    }
+}).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-team"] });
 
 // Shared toggle used by ballot logos, rank headers, and the Week Stats table
 function toggleTeamHighlight(team) {

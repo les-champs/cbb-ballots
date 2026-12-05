@@ -2645,3 +2645,38 @@ body.dark {
     #share-box { --share-h: 90vh; }
     #share-canvas { height: 55vh; }
 }
+
+/* ─── Team highlight (toggleTeamHighlight → markTeamHighlights) ───
+   Static rules keyed on classes the JS puts on the matching elements: .team-hl + a slot class
+   team-hl-1…5 (sets --hl) on the team's logos and Week Stats rows, .team-hl-cell on the ballot
+   cell holding a highlighted logo, body.team-hl-on while any team is highlighted. Kept last so
+   it wins ties, as the old injected <style> did. */
+body { --hl-c1: #0077cc; --hl-c2: #ffcc00; --hl-c3: #ff6666; --hl-c4: #33cc33; --hl-c5: #cc66ff; }
+body.dark { --hl-c1: #ffffff; --hl-c2: #0099ff; --hl-c3: #ff6666; --hl-c4: #33cc33; --hl-c5: #ffcc00; }
+.team-hl-1 { --hl: var(--hl-c1); }
+.team-hl-2 { --hl: var(--hl-c2); }
+.team-hl-3 { --hl: var(--hl-c3); }
+.team-hl-4 { --hl: var(--hl-c4); }
+.team-hl-5 { --hl: var(--hl-c5); }
+/* Dim mode: fade every ballot logo that isn't highlighted (opacity only: a grayscale filter
+   made each click repaint ~2,000 filtered logos, 250-400 ms in Safari). With Outliers on,
+   outlier cells stay lit too, highlight or not. */
+body.highlight-dim.team-hl-on:not(.outliers-on) td.logo-cell > .team-logo:not(.team-hl),
+body.highlight-dim.outliers-on td.logo-cell:not(.outlier-high):not(.outlier-low) > .team-logo:not(.team-hl) { opacity: 0.22; }
+/* Logos outside the ballot tables (windows, stats tables) keep the square glow. */
+.team-logo.team-hl { border-radius: 4px; box-shadow: 0 0 0 2px var(--hl), 0 0 20px 6px var(--hl); }
+/* Ballot tables frame the cell instead: glowing frame in Glow mode, plain frame in Dim mode and
+   on rows showing Changes labels. The frame is a ::before layer: collapsed-border table cells
+   ignore border-radius and don't reliably paint an outer box-shadow. */
+td.logo-cell > .team-logo.team-hl { box-shadow: none; }
+td.logo-cell.team-hl-cell { position: relative; z-index: 1; }
+td.logo-cell.team-hl-cell::before { content: ""; position: absolute; inset: 1px; border-radius: 3px; pointer-events: none; }
+body:not(.highlight-dim) td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2px var(--hl), 0 0 12px 2px var(--hl); }
+body:not(.highlight-dim) .row-delta td.logo-cell.team-hl-cell::before,
+body:not(.highlight-dim) .row-cons td.logo-cell.team-hl-cell::before,
+body.delta-move:not(.highlight-dim) td.logo-cell.team-hl-cell::before,
+body.delta-cons:not(.highlight-dim) td.logo-cell.team-hl-cell::before,
+body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2px var(--hl); }
+#voter-history-table .week-stats-table tr.team-hl .ws-hist { color: var(--hl); }
+#voter-history-table .week-stats-table tr.team-hl td { background: color-mix(in srgb, var(--hl) 22%, transparent); }
+#voter-history-table .week-stats-table tr.team-hl td:first-child { box-shadow: inset 3px 0 0 var(--hl); }

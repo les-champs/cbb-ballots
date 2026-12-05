@@ -2672,6 +2672,41 @@ body.dark {
     #share-canvas { height: 55vh; }
 }
 
+/* ─── Team highlight (toggleTeamHighlight → markTeamHighlights) ───
+   Static rules keyed on classes the JS puts on the matching elements: .team-hl + a slot class
+   team-hl-1…5 (sets --hl) on the team's logos and Week Stats rows, .team-hl-cell on the ballot
+   cell holding a highlighted logo, body.team-hl-on while any team is highlighted. Kept last so
+   it wins ties, as the old injected <style> did. */
+body { --hl-c1: #0077cc; --hl-c2: #ffcc00; --hl-c3: #ff6666; --hl-c4: #33cc33; --hl-c5: #cc66ff; }
+body.dark { --hl-c1: #ffffff; --hl-c2: #0099ff; --hl-c3: #ff6666; --hl-c4: #33cc33; --hl-c5: #ffcc00; }
+.team-hl-1 { --hl: var(--hl-c1); }
+.team-hl-2 { --hl: var(--hl-c2); }
+.team-hl-3 { --hl: var(--hl-c3); }
+.team-hl-4 { --hl: var(--hl-c4); }
+.team-hl-5 { --hl: var(--hl-c5); }
+/* Dim mode: fade every ballot logo that isn't highlighted (opacity only: a grayscale filter
+   made each click repaint ~2,000 filtered logos, 250-400 ms in Safari). With Outliers on,
+   outlier cells stay lit too, highlight or not. */
+body.highlight-dim.team-hl-on:not(.outliers-on) td.logo-cell > .team-logo:not(.team-hl),
+body.highlight-dim.outliers-on td.logo-cell:not(.outlier-high):not(.outlier-low) > .team-logo:not(.team-hl) { opacity: 0.22; }
+/* Logos outside the ballot tables (windows, stats tables) keep the square glow. */
+.team-logo.team-hl { border-radius: 4px; box-shadow: 0 0 0 2px var(--hl), 0 0 20px 6px var(--hl); }
+/* Ballot tables frame the cell instead: glowing frame in Glow mode, plain frame in Dim mode and
+   on rows showing Changes labels. The frame is a ::before layer: collapsed-border table cells
+   ignore border-radius and don't reliably paint an outer box-shadow. */
+td.logo-cell > .team-logo.team-hl { box-shadow: none; }
+td.logo-cell.team-hl-cell { position: relative; z-index: 1; }
+td.logo-cell.team-hl-cell::before { content: ""; position: absolute; inset: 1px; border-radius: 3px; pointer-events: none; }
+body:not(.highlight-dim) td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2px var(--hl), 0 0 12px 2px var(--hl); }
+body:not(.highlight-dim) .row-delta td.logo-cell.team-hl-cell::before,
+body:not(.highlight-dim) .row-cons td.logo-cell.team-hl-cell::before,
+body.delta-move:not(.highlight-dim) td.logo-cell.team-hl-cell::before,
+body.delta-cons:not(.highlight-dim) td.logo-cell.team-hl-cell::before,
+body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2px var(--hl); }
+#voter-history-table .week-stats-table tr.team-hl .ws-hist { color: var(--hl); }
+#voter-history-table .week-stats-table tr.team-hl td { background: color-mix(in srgb, var(--hl) 22%, transparent); }
+#voter-history-table .week-stats-table tr.team-hl td:first-child { box-shadow: inset 3px 0 0 var(--hl); }
+
 </style>
 </head>
 <body>
@@ -3573,37 +3608,46 @@ function getHighlightColors(){
 return isDarkMode()?highlightColorSets.dark:highlightColorSets.light;
 }
 const highlightedTeams={};
-function applyHighlightStyles(){
-let el=document.getElementById("team-highlight-styles");
-if(!el){
-el=document.createElement("style");
-el.id="team-highlight-styles";
-document.head.appendChild(el);
+const _hlSlotClasses=["team-hl","team-hl-cell",...highlightClasses.map((c,i)=>`team-hl-${i + 1}`)];
+const _hlSelector=team=>{
+const t=CSS.escape(team);
+return `.team-logo[data-team="${t}"], #voter-history-table .week-stats-table tr[data-team="${t}"]`;
+};
+function _hlMark(el,slot){
+el.classList.add("team-hl",`team-hl-${slot}`);
+const cell=el.parentElement;
+if(el.classList.contains("team-logo")&&cell?.matches("td.logo-cell")){
+cell.classList.add("team-hl-cell",`team-hl-${slot}`);
 }
-const rules=[];
-const lit=highlightClasses.map(c=>highlightedTeams[c]).filter(Boolean);
-const nots=lit.map(t=>`:not([data-team="${t}"])`).join("");
-if(lit.length){
-rules.push(`body.highlight-dim:not(.outliers-on) td.logo-cell > .team-logo${nots} { opacity: 0.22; }`);
 }
-rules.push(`body.highlight-dim.outliers-on td.logo-cell:not(.outlier-high):not(.outlier-low) > .team-logo${nots} { opacity: 0.22; }`);
-highlightClasses.forEach(cls=>{
+function markTeamHighlights(root){
+highlightClasses.forEach((cls,i)=>{
 const team=highlightedTeams[cls];
 if(!team)return;
-const color=getHighlightColors()[cls];
-rules.push(`.team-logo[data-team="${team}"] { border-radius: 4px; box-shadow: 0 0 0 2px ${color}, 0 0 20px 6px ${color}; }`);
-const cell=`td.logo-cell:has(> .team-logo[data-team="${team}"])`;
-rules.push(`td.logo-cell > .team-logo[data-team="${team}"] { box-shadow: none; }`);
-rules.push(`${cell} { position: relative; z-index: 1; }`);
-rules.push(`${cell}::before { content: ""; position: absolute; inset: 1px; border-radius: 3px; pointer-events: none; }`);
-rules.push(`body:not(.highlight-dim) ${cell}::before { box-shadow: inset 0 0 0 2px ${color}, 0 0 12px 2px ${color}; }`);
-rules.push(`body:not(.highlight-dim) .row-delta ${cell}::before, body:not(.highlight-dim) .row-cons ${cell}::before, body.delta-move:not(.highlight-dim) ${cell}::before, body.delta-cons:not(.highlight-dim) ${cell}::before, body.highlight-dim ${cell}::before { box-shadow: inset 0 0 0 2px ${color}; }`);
-rules.push(`#voter-history-table .week-stats-table tr[data-team="${team}"] .ws-hist { color: ${color}; }`);
-rules.push(`#voter-history-table .week-stats-table tr[data-team="${team}"] td { background: color-mix(in srgb, ${color} 22%, transparent); }`);
-rules.push(`#voter-history-table .week-stats-table tr[data-team="${team}"] td:first-child { box-shadow: inset 3px 0 0 ${color}; }`);
+const sel=_hlSelector(team);
+if(root.matches?.(sel))_hlMark(root,i + 1);
+root.querySelectorAll?.(sel).forEach(el=>_hlMark(el,i + 1));
 });
-el.textContent=rules.join(" ");
 }
+function applyHighlightStyles(){
+document.querySelectorAll(".team-hl, .team-hl-cell").forEach(el=>el.classList.remove(..._hlSlotClasses));
+markTeamHighlights(document.body);
+document.body.classList.toggle("team-hl-on",highlightClasses.some(c=>highlightedTeams[c]));
+}
+new MutationObserver(muts=>{
+if(!document.body.classList.contains("team-hl-on"))return;
+for(const m of muts){
+const cell=m.target.matches?.("td.logo-cell")?m.target
+:m.type==="attributes"&&m.target.parentElement?.matches("td.logo-cell")?m.target.parentElement:null;
+if(cell||m.type==="attributes"){
+const el=cell||m.target;
+[el,...el.querySelectorAll(".team-hl")].forEach(e=>e.classList.remove(..._hlSlotClasses));
+markTeamHighlights(el);
+continue;
+}
+m.addedNodes.forEach(n=>{if(n.nodeType===1)markTeamHighlights(n);});
+}
+}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["data-team"]});
 function toggleTeamHighlight(team){
 const isHighlighted=highlightClasses.some(c=>highlightedTeams[c]===team);
 if(isHighlighted){
