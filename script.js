@@ -2292,6 +2292,10 @@ const PROFILE_METRICS = [
     { k: "mid", label: "Mid-major lean", short: "Mid-major", col: "Mids", lo: "Fewer", hi: "More",
       desc: "Mid-majors vs consensus top 25",
       fmt: v => _pfSigned(v, 1), unit: "teams" },
+    // Own flair team's spots above the poll + conference-mates' (per team), profiles.py
+    { k: "homer", label: "Homer", short: "Homer", col: "Homer", lo: "Tough on home", hi: "Homer",
+      desc: "Spots above the poll for own team + conference",
+      fmt: v => _pfSigned(v, 1), unit: "spots", zero: "The poll" },
 ];
 
 function fetchProfiles(season) {
@@ -2777,11 +2781,13 @@ function _pfWeeklySvg(data, me, W) {
 // ── Voters page (Year window › Voters, Shift+V) ──────────────────────────────
 // Layout chosen 2026-12-03 from the facelift mockups (A with the voter map in place of the
 // storylines, B detail row, D compare):
-// - Voter map (_vpMapSvg(), Voter Maps page with the full-season distance-by-week chart): any two PROFILE_METRICS from the Across / Up menus (_votersPage.mapX /
-//   mapY, localStorage vpMapX / vpMapY; default dist × lead), every voter a three-letter code
-//   (_vpVoterCodes()), dashed field-median lines splitting four named quadrants (VP_QUADS, else
-//   built from the measures' lo / hi words), a labelled line at 0 for a measure with `zero` and at
-//   the poll's own lean for lean. Zoom (outlier levels) fences both axes.
+// - Voter Maps page: one of the fixed maps in VP_MAPS, picked with tabs (_votersPage.map,
+//   localStorage vpMap; chosen 2026-12-05 in place of free Across / Up menus, since most measure
+//   pairs just redrew Distance). Scatter maps (_vpMapSvg()): every voter a three-letter code
+//   (_vpVoterCodes()), dashed field-median lines splitting four named quadrants, a labelled line
+//   at 0 for a measure with `zero` and at the poll's own lean for lean. Homer (_vpHomerSvg()):
+//   a beeswarm of flair logos. Zoom (outlier levels) fences every axis. Below: Consensus Distance
+//   by Week and (2027+) Lean by Week (_vpFieldSvg() with VP_FIELD_DIST / VP_FIELD_LEAN).
 // - Scorecard table (_vpBodyHtml()): Ballots (x/y); Dist with a bar; Ahead; Move / Penalty / Mids /
 //   Lean as numbers; High / Low. A Find a voter box
 //   (_vpSearchForm(), one element kept across renders; typing re-renders the body only, Enter
@@ -2803,11 +2809,19 @@ const VP_ACTIVE_RATE = 0.8;
 const _vpIsActive = (M, r) => r.v.ballots >= Math.ceil(VP_ACTIVE_RATE * M.weeks.length - 1e-9);
 const _votersPage = { ctx: null, model: null, token: 0, page: "list", focus: null, cmp: null, view: "list",
     sort: "name", dir: "asc", filter: "active", listH: null, find: null, query: "", more: false, open: new Set(), searchForm: null,
-    mapX: localStorage.getItem("vpMapX") || "dist", mapY: localStorage.getItem("vpMapY") || "lead" };
-// Quadrant names for pairs that have their own, by "x|y": [top left, top right, bottom left, bottom right]
-const VP_QUADS = {
-    "dist|lead": ["Crowd, ahead", "Contrarian, early", "Crowd, following", "Contrarian, not followed"],
-};
+    map: localStorage.getItem("vpMap") || "contrarian" };
+// Voter Maps: the fixed maps, in tab order. x / y = PROFILE_METRICS keys; quads = quadrant names
+// [top left, top right, bottom left, bottom right]; note = the line under the tabs; lean = needs lean weeks (2027+);
+// homer = the flair-logo beeswarm instead of a scatter.
+const VP_MAPS = [
+    { k: "contrarian", label: "Contrarian", note: "Distance from consensus against how well a ballot anticipates the next poll", x: "dist", y: "lead",
+      quads: ["Crowd, ahead", "Contrarian, early", "Crowd, following", "Contrarian, not followed"] },
+    { k: "restless", label: "Restless", note: "Weekly movement against how well a ballot anticipates the next poll", x: "vol", y: "lead",
+      quads: ["Steady, ahead", "Restless, ahead", "Steady, following", "Restless, churning"] },
+    { k: "philosophy", label: "Résumé vs predictive", note: "Lean toward SOR or BPI against the extra spots a team drops after a loss", x: "lean", y: "loss", lean: true,
+      quads: ["Predictive, punishing", "Résumé, punishing", "Predictive, patient", "Résumé, patient"] },
+    { k: "homer", label: "Homer", note: "Spots above the poll for each voter's own team, plus the average for its conference-mates", homer: true },
+];
 
 async function showVotersPage(year, weekBallots, voterWeeksVoted, totalWeeks) {
     const modal = document.getElementById("season-stats-modal");
@@ -2949,7 +2963,7 @@ const _vpNameBtn = (name, txt) => isKeybindsUnlocked()
     ? `<button type="button" class="pf-link vp-name" data-vp-open="${_pfEsc(name)}">${_pfEsc(txt ?? name)}</button>`
     : `<span class="vp-name">${_pfEsc(txt ?? name)}</span>`;
 
-const VP_STYLE_KEYS = ["vol", "loss", "mid", "lean"];
+const VP_STYLE_KEYS = ["vol", "loss", "mid", "lean", "homer"];
 function _vpCols(M) {
     const m = k => M.metrics.find(x => x.k === k);
     return { style: VP_STYLE_KEYS.map(m).filter(Boolean), dist: m("dist"), lead: m("lead") };
@@ -3321,12 +3335,13 @@ function _vpCompareHtml(M, a, b) {
         + `<div class="vp-x-body"><div class="vp-c-splits">${splits}</div><div class="vp-x-side">${agree}</div></div></div>`;
 }
 
-// Voter map: two PROFILE_METRICS measures as x and y, every profiled voter a three-letter code
-// (_vpVoterCodes()); dashed field-median lines split four named quadrants; a measure with `zero`
-// (lead) gets a labelled line at 0, and lean one at the poll's own lean (data.consLean). The
-// tagged voter (and the compared one) show their full name. Outlier Zoom fences both axes.
-function _vpMapSvg(M, mx, my, W, tags) {
+// Voter map: a VP_MAPS scatter, its two PROFILE_METRICS measures as x and y, every profiled voter a
+// three-letter code (_vpVoterCodes()); dashed field-median lines split the map's four named quadrants;
+// a measure with `zero` (lead) gets a labelled line at 0, and lean one at the poll's own lean
+// (data.consLean). The tagged voter (and the compared one) show their full name. Outlier Zoom fences both axes.
+function _vpMapSvg(M, map, W, tags) {
     const esc = _pfEsc, voters = M.data.voters;
+    const mx = M.metrics.find(m => m.k === map.x), my = M.metrics.find(m => m.k === map.y);
     const H = Math.round(Math.min(420, Math.max(280, W * 0.44)));
     const mg = { l: 40, r: 12, t: 22, b: 36 };
     const both = voters.filter(v => v[mx.k] != null && v[my.k] != null);
@@ -3358,7 +3373,7 @@ function _vpMapSvg(M, mx, my, W, tags) {
     s += `<line class="pf-medline" x1="${X(xMed)}" x2="${X(xMed)}" y1="${mg.t}" y2="${H - mg.b}"><title>Field median ${esc(mx.short)}: ${mx.fmt(xMed)}</title></line>`;
     s += `<line class="pf-medline" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(yMed)}" y2="${Y(yMed)}"><title>Field median ${esc(my.short)}: ${my.fmt(yMed)}</title></line>`;
     s += `<text class="pf-tick pf-halo" x="${W - mg.r}" y="${Y(yMed) - 5}" text-anchor="end">Field median</text>`;
-    const quads = VP_QUADS[`${mx.k}|${my.k}`] || [`${mx.lo} · ${my.hi}`, `${mx.hi} · ${my.hi}`, `${mx.lo} · ${my.lo}`, `${mx.hi} · ${my.lo}`];
+    const quads = map.quads;
     const qx = [mg.l + 6, W - mg.r - 6], qy = [mg.t + 12, H - mg.b - 6];
     quads.forEach((q, i) => s += `<text class="pf-tick pf-halo vp-quad" x="${qx[i % 2]}" y="${qy[i >> 1]}" text-anchor="${i % 2 ? "end" : "start"}">${esc(q)}</text>`);
     const tagged = tags.filter(t => t.v && t.v[mx.k] != null && t.v[my.k] != null).map(t => {
@@ -3371,6 +3386,73 @@ function _vpMapSvg(M, mx, my, W, tags) {
     s += _vpVoterCodes(pts.filter(v => !skip.has(v)).map(v => ({ v, x: X(v[mx.k]), y: Y(v[my.k]),
         title: `${v.name}: ${val(mx, v)}, ${val(my, v)}` })), tagged, W);
     return s + `</svg>`;
+}
+
+// Homer map: a beeswarm of every voter with a Homer value, each drawn as their flair logo (the
+// profile's season flair, else the table's) at their value, with a line at 0 (the poll) and a dashed
+// field median. Logos go left to right, each at the free spot nearest the centre line. Clicking a
+// logo tags the voter (ring + name); Zoom hides outliers (a tagged one sits at the edge, faded).
+function _vpHomerSvg(M, W, tags) {
+    const esc = _pfEsc, m = M.metrics.find(x => x.k === "homer");
+    const all = M.data.voters.filter(v => v.homer != null);
+    if (all.length < 3) return `<div class="pf-empty">Not enough voters yet.</div>`;
+    const keep = _pfFence(all.map(v => v.homer));
+    const pts = all.filter(v => keep(v.homer));
+    const L = W < 560 ? 16 : 20, D = L + 2;          // logo size; centre-to-centre gap
+    const mg = { l: 14, r: 14, t: 26, b: 36 };
+    const xs = pts.map(v => v.homer);
+    const lo = Math.min(0, ...xs), hi = Math.max(0, ...xs), pad = (hi - lo) * 0.04 || 0.5;
+    const X = _pfScale(lo - pad, hi + pad, mg.l + L / 2, W - mg.r - L / 2);
+    const placed = [];
+    [...pts].sort((a, b) => a.homer - b.homer || a.name.localeCompare(b.name)).forEach(v => {
+        const x = X(v.homer), near = placed.filter(p => Math.abs(p.x - x) < D);
+        const free = y => near.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 >= D * D - 0.01);
+        const cands = [0, ...near.flatMap(p => { const h = Math.sqrt(D * D - (p.x - x) ** 2); return [p.y + h, p.y - h]; })]
+            .sort((a, b) => Math.abs(a) - Math.abs(b) || a - b);
+        placed.push({ v, x, y: cands.find(free) ?? 0 });
+    });
+    const reach = Math.max(0, ...placed.map(p => Math.abs(p.y)));
+    const H = Math.round(Math.max(150, mg.t + 2 * reach + L + 16 + mg.b));
+    const mid = mg.t + (H - mg.t - mg.b) / 2;
+    const tick = t => (t > 0 ? "+" : "") + String(+t.toFixed(3)).replace("-", "−");
+    const med = _pfMedian(all.map(v => v.homer));
+    let s = `<svg class="vp-homer-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+    for (const t of _pfTicks(lo - pad, hi + pad, 8)) s += `<text class="pf-tick" x="${X(t)}" y="${H - mg.b + 15}" text-anchor="middle">${tick(t)}</text>`;
+    s += `<line class="pf-axis" x1="${mg.l}" x2="${W - mg.r}" y1="${H - mg.b}" y2="${H - mg.b}"/>`;
+    s += `<text class="pf-end" x="${mg.l}" y="${H - 5}">← ${esc(m.lo)}</text>`;
+    s += `<text class="pf-end" x="${W - mg.r}" y="${H - 5}" text-anchor="end">${esc(m.hi)} →</text>`;
+    // The poll's line and the field median, each labelled on the side away from the other
+    const right = med >= 0;
+    s += `<line class="pf-refline" x1="${X(0)}" x2="${X(0)}" y1="${mg.t - 4}" y2="${H - mg.b}"/>`
+        + `<text class="pf-tick pf-halo" x="${X(0) + (right ? -5 : 5)}" y="${mg.t - 10}" text-anchor="${right ? "end" : "start"}">${esc(m.zero)}</text>`;
+    s += `<line class="pf-medline" x1="${X(med)}" x2="${X(med)}" y1="${mg.t - 4}" y2="${H - mg.b}"><title>Field median: ${m.fmt(med)}</title></line>`
+        + `<text class="pf-tick pf-halo" x="${X(med) + (right ? 5 : -5)}" y="${mg.t - 10}" text-anchor="${right ? "start" : "end"}">Field median</text>`;
+    const flair = v => v.flair || M.find(v.name)?.flair || null;
+    const tip = v => {
+        const parts = [v.homerTeam != null ? `own team ${m.fmt(v.homerTeam)}` : "",
+            v.homerConf != null ? `${v.flairConf || "conference"} ${m.fmt(v.homerConf)}` : ""].filter(Boolean);
+        return `${v.name}: ${m.fmt(v.homer)}${parts.length ? ` (${parts.join(", ")})` : ""}`;
+    };
+    const mark = (v, x, y, cls, attr) => {
+        const f = flair(v);
+        return `<g class="vp-homer-pt${cls}" ${attr}><title>${esc(tip(v))}</title>`
+            + `<circle class="vp-homer-disc" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${L / 2 + 1}"/>`
+            + (f ? `<image href="${logoSrc(f)}" x="${(x - L / 2).toFixed(1)}" y="${(y - L / 2).toFixed(1)}" width="${L}" height="${L}"/>`
+                : `<circle class="pf-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5"/>`) + `</g>`;
+    };
+    const tagged = tags.filter(t => t.v && t.v.homer != null);
+    const skip = new Set(tagged.map(t => t.v));
+    placed.forEach(p => { if (!skip.has(p.v)) s += mark(p.v, p.x, mid + p.y, "", `data-pf-compare="${esc(p.v.name)}"`); });
+    tagged.forEach(t => {
+        const p = placed.find(q => q.v === t.v);
+        const x = p ? p.x : Math.min(W - mg.r - L / 2, Math.max(mg.l + L / 2, X(t.v.homer))), y = mid + (p ? p.y : 0);
+        const attr = `${t.clear || "data-pf-compare"}=""`, cls = ` vp-homer-on${p ? "" : " vp-homer-off"}${t.cls ? " " + t.cls : ""}`;
+        const w = _pfTextW(t.v.name) * 1.25 + 4, tx = Math.min(W - w / 2 - 1, Math.max(w / 2 + 1, x));
+        s += mark(t.v, x, y, cls, attr).replace("</g>", `<circle class="vp-homer-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${L / 2 + 3}"/>`
+            + `<text class="vp-homer-name pf-halo" x="${tx.toFixed(1)}" y="${(y - L / 2 - 6).toFixed(1)}" text-anchor="middle">${esc(t.v.name)}</text></g>`);
+    });
+    const missing = M.data.voters.length - all.length;
+    return s + `</svg>` + (missing ? `<div class="pf-cap">Not shown: ${missing} voter${missing === 1 ? " whose" : "s whose"} teams were never near the top 25.</div>` : "");
 }
 
 // Voters page Zoom glyph, between − and +: ten fixed dots and a dashed fence ring that shrinks
@@ -3460,8 +3542,10 @@ function renderVotersPage() {
     if (!cmp || cmp === focus) { S.cmp = null; cmp = null; }
     if (S.view === "compare" && !cmp) S.view = "list";
     if (S.page === "maps" && S.view === "compare") S.view = "list";
-    if (!M.metrics.some(m => m.k === S.mapX)) S.mapX = "dist";
-    if (!M.metrics.some(m => m.k === S.mapY) || S.mapY === S.mapX) S.mapY = S.mapX === "lead" ? "dist" : "lead";
+    // Maps this season can draw; a saved one it can't (Résumé vs predictive before 2027) falls back
+    // to the first for now, without changing the saved choice
+    const maps = VP_MAPS.filter(m => !m.lean || M.hasLean);
+    const mapDef = maps.find(m => m.k === S.map) || maps[0];
     if (!["name", "polls", "fav", "hate", ...M.metrics.map(m => m.k)].includes(S.sort)) { S.sort = "name"; S.dir = "asc"; }
 
     const lvl = _profile.outlierLevel;
@@ -3484,15 +3568,14 @@ function renderVotersPage() {
 
     let html;
     if (S.page === "maps") {
-        // Voter Maps page (Menu › Stats › Voter Maps): the map, then the field's distance by week
-        const opts = sel => M.metrics.map(m => `<option value="${m.k}"${m.k === sel ? " selected" : ""}>${esc(m.label)}</option>`).join("");
-        html = `<div class="vp-map-head"><span class="pf-sub">Voter map</span>`
-            + `<label class="vp-axis">Across <select data-vp-axis="x">${opts(S.mapX)}</select></label>`
-            + `<label class="vp-axis">Up <select data-vp-axis="y">${opts(S.mapY)}</select></label></div>`
-            + `<div class="vp-map"></div>`
-            + `<div class="pf-sub">Consensus Distance by Week</div>`
-            + `<div class="pf-legend"><span><i class="vp-sw-med"></i>Field median</span><span><i class="vp-sw-band"></i>Middle 50%</span><span><i class="vp-sw-band vp-sw-outer"></i>10th–90th</span>${focus ? `<span><i class="pf-sw-line"></i>${esc(focus.name)}</span>` : ""}</div>`
-            + `<div class="vp-field"></div>`;
+        // Voter Maps page (Menu › Stats › Voter Maps): the picked map, then the field by week
+        const tab = m => `<button type="button" data-vp-map="${m.k}" aria-pressed="${m === mapDef}">${esc(m.label)}</button>`;
+        const legend = poll => `<div class="pf-legend"><span><i class="vp-sw-med"></i>Field median</span><span><i class="vp-sw-band"></i>Middle 50%</span><span><i class="vp-sw-band vp-sw-outer"></i>10th–90th</span>`
+            + (poll ? `<span><i class="vp-sw-poll"></i>The poll</span>` : "") + (focus ? `<span><i class="pf-sw-line"></i>${esc(focus.name)}</span>` : "") + `</div>`;
+        html = `<div class="vp-map-head"><span class="pf-sub">Voter map</span><span class="pf-seg" role="group" aria-label="Map">${maps.map(tab).join("")}</span></div>`
+            + `<div class="pf-cap vp-map-note">${esc(mapDef.note)}</div><div class="vp-map"></div>`
+            + `<div class="pf-sub">Consensus Distance by Week</div>${legend(false)}<div class="vp-field" data-vp-field="dist"></div>`
+            + (M.hasLean ? `<div class="pf-sub">Lean by Week</div>${legend(true)}<div class="vp-field" data-vp-field="lean"></div>` : "");
     } else if (S.view === "compare") html = _vpCompareHtml(M, focus, cmp);
     else {
         const n = { all: M.rows.length, active: M.rows.filter(r => _vpIsActive(M, r)).length,
@@ -3516,14 +3599,16 @@ function renderVotersPage() {
     if (searchFocused) S.searchForm.querySelector("input").focus();
     _vpHoldHeight();
 
-    const map = view.querySelector(".vp-map");
-    if (map) {
-        const m = k => M.metrics.find(x => x.k === k);
-        map.innerHTML = _vpMapSvg(M, m(S.mapX), m(S.mapY), Math.max(300, map.clientWidth),
-            [focus && { v: focus.v }, cmp && { v: cmp.v, cls: "vp-voter-cmp", clear: "data-vp-cmp" }].filter(Boolean));
+    const mapEl = view.querySelector(".vp-map");
+    if (mapEl) {
+        const W = Math.max(300, mapEl.clientWidth);
+        const tags = [focus && { v: focus.v }, cmp && { v: cmp.v, cls: "vp-voter-cmp", clear: "data-vp-cmp" }].filter(Boolean);
+        mapEl.innerHTML = mapDef.homer ? _vpHomerSvg(M, W, tags) : _vpMapSvg(M, mapDef, W, tags);
     }
-    const field = view.querySelector(".vp-field");
-    if (field) field.innerHTML = _vpFieldSvg(M.data, focus?.v, Math.max(260, field.clientWidth), 204, VP_FIELD_WEEKS);
+    view.querySelectorAll(".vp-field").forEach(field => {
+        const lean = field.dataset.vpField === "lean";
+        field.innerHTML = _vpFieldSvg(M.data, focus?.v, Math.max(260, field.clientWidth), lean ? 190 : 204, VP_FIELD_WEEKS, lean ? VP_FIELD_LEAN : VP_FIELD_DIST);
+    });
     _vpFillDetails(view);
     if (S.view === "compare" && S.page !== "maps") {
         view.querySelectorAll(".vp-x-plot").forEach(host => {
@@ -3557,7 +3642,7 @@ function renderVotersPage() {
             }
             return;
         }
-        const t = e.target.closest("[data-vp-sort], [data-vp-open], [data-vp-hist], [data-vp-cmp], [data-vp-tag], [data-pf-compare], [data-vp-more], [data-vp-filter], [data-vp-view], [data-vp-row]");
+        const t = e.target.closest("[data-vp-sort], [data-vp-open], [data-vp-hist], [data-vp-cmp], [data-vp-tag], [data-pf-compare], [data-vp-more], [data-vp-filter], [data-vp-view], [data-vp-map], [data-vp-row]");
         if (!t) return;
         const d = t.dataset;
         if (d.vpSort != null) {
@@ -3587,6 +3672,13 @@ function renderVotersPage() {
             S.filter = d.vpFilter;
         } else if (d.vpView != null) {
             S.view = d.vpView;
+        } else if (d.vpMap != null) {
+            const hadFocus = document.activeElement === t;
+            S.map = d.vpMap;
+            localStorage.setItem("vpMap", S.map);
+            renderVotersPage();
+            if (hadFocus) document.querySelector(`#season-stats-table [data-vp-map="${S.map}"]`)?.focus();
+            return;
         } else if (d.vpRow != null) {
             const n = d.vpRow;
             if (S.open.has(n)) S.open.delete(n); else S.open.add(n);
@@ -3595,40 +3687,40 @@ function renderVotersPage() {
     };
     view.addEventListener("click", onClick);
     controls.addEventListener("click", onClick);
-    view.addEventListener("change", e => {
-        const sel = e.target.closest("select[data-vp-axis]");
-        if (!sel) return;
-        const [mine, other] = sel.dataset.vpAxis === "x" ? ["mapX", "mapY"] : ["mapY", "mapX"];
-        if (sel.value === S[other]) S[other] = S[mine];   // picking the other axis's measure swaps them
-        S[mine] = sel.value;
-        localStorage.setItem("vpMapX", S.mapX);
-        localStorage.setItem("vpMapY", S.mapY);
-        renderVotersPage();
-    });
 }
 
-// Polls in a full season (Pre-Season + weeks 2–21): the Voter Maps chart's fixed x-axis length.
+// Polls in a full season (Pre-Season + weeks 2–21): the Voter Maps charts' fixed x-axis length.
 const VP_FIELD_WEEKS = 21;
+// What a by-poll chart draws: i = the index in each voter's weekly rows, field = the median by
+// week, poll = the published poll's own value by week (a diamond per poll), signed = centred on 0
+// with BPI / SOR end labels (lean) instead of starting at 0 (distance).
+const VP_FIELD_DIST = { i: 1, field: "fieldDist", fmt: v => _pfDistFmt(+v.toFixed(1)) };
+const VP_FIELD_LEAN = { i: 2, field: "fieldLean", poll: "pollLean", signed: true, fmt: v => _pfSigned(v, 2) };
 
-// Field's distance from consensus by poll: median (data.fieldDist) with the profiled voters'
-// 25–75% and 10–90% bands; focus = a voter drawn as a line. The x-axis spans at least
-// minSlots polls: the detail row passes none (polls so far), Voter Maps a full season
-// (VP_FIELD_WEEKS), so a season in progress fills in left to right.
-function _vpFieldSvg(data, focus, W, H = 204, minSlots = 0) {
-    const esc = _pfEsc, mg = { l: 32, r: 12, t: 12, b: 28 };
-    const weeks = data.weeks;
+// The field by poll: median (data[spec.field]) with the profiled voters' 25–75% and 10–90% bands;
+// focus = a voter drawn as a line; spec.poll adds the poll's own value. The x-axis spans at
+// least minSlots polls (Voter Maps passes a full season, VP_FIELD_WEEKS, so a season in
+// progress fills in left to right and the distance and lean charts line up).
+function _vpFieldSvg(data, focus, W, H = 204, minSlots = 0, spec = VP_FIELD_DIST) {
+    const esc = _pfEsc, mg = { l: 32, r: 12, t: spec.signed ? 22 : 12, b: 28 };
+    const weeks = data.weeks, field = data[spec.field] || {}, poll = spec.poll ? data[spec.poll] || {} : {};
     const q = weeks.map(w => {
-        const xs = data.voters.map(v => v.weekly.find(r => r[0] === w)?.[1]).filter(x => x != null).sort((a, b) => a - b);
+        const xs = data.voters.map(v => v.weekly.find(r => r[0] === w)?.[spec.i]).filter(x => x != null).sort((a, b) => a - b);
         return { n: xs.length, p10: _vpQuantile(xs, 0.1), p25: _vpQuantile(xs, 0.25), p75: _vpQuantile(xs, 0.75), p90: _vpQuantile(xs, 0.9) };
     });
-    const mine = Object.fromEntries((focus?.weekly || []).map(r => [r[0], r[1]]));
-    const vals = [...q.map(r => r.p90), ...Object.values(data.fieldDist), ...Object.values(mine)].filter(x => x != null);
+    const mine = Object.fromEntries((focus?.weekly || []).filter(r => r[spec.i] != null).map(r => [r[0], r[spec.i]]));
+    const vals = [...q.flatMap(r => [r.p10, r.p90]), ...Object.values(field), ...Object.values(poll), ...Object.values(mine)].filter(x => x != null);
     if (!vals.length) return "";
-    const ymax = Math.max(...vals) * 1.1;
+    let y0 = 0, y1 = Math.max(...vals) * 1.1;
+    if (spec.signed) {
+        const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), pad = (hi - lo) * 0.1 || 0.1;
+        y0 = lo - pad; y1 = hi + pad;
+    }
+    const tick = t => spec.signed ? (t > 0 ? "+" : "") + String(+t.toFixed(3)).replace("-", "−") : t;
     const slots = Math.max(minSlots, weeks.length);
-    const X = _pfScale(0, Math.max(1, slots - 1), mg.l, W - mg.r), Y = _pfScale(0, ymax, H - mg.b, mg.t);
+    const X = _pfScale(0, Math.max(1, slots - 1), mg.l, W - mg.r), Y = _pfScale(y0, y1, H - mg.b, mg.t);
     let s = `<svg class="pf-weekly-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
-    for (const t of _pfTicks(0, ymax, 4)) s += `<line class="pf-grid" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="pf-tick" x="${mg.l - 6}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
+    for (const t of _pfTicks(y0, y1, 4)) s += `<line class="pf-grid" x1="${mg.l}" x2="${W - mg.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="pf-tick" x="${mg.l - 6}" y="${Y(t) + 4}" text-anchor="end">${tick(t)}</text>`;
     const every = Math.max(1, Math.ceil(slots / Math.max(2, Math.floor((W - mg.l - mg.r) / 34))));
     const lastLabel = weeks.length ? parseInt(_pfWeekLabel(data.season, weeks[weeks.length - 1])) : 0;
     for (let i = 0; i < slots; i++) {
@@ -3637,6 +3729,10 @@ function _vpFieldSvg(data, focus, W, H = 204, minSlots = 0) {
         if (i % every === 0 || i === slots - 1) s += `<text class="pf-tick" x="${X(i)}" y="${H - mg.b + 15}" text-anchor="middle">${label}</text>`;
     }
     s += `<line class="pf-axis" x1="${mg.l}" x2="${W - mg.r}" y1="${H - mg.b}" y2="${H - mg.b}"/>`;
+    if (spec.signed) {
+        s += `<text class="pf-tick vp-axis-y pf-end-sor" x="${mg.l - 6}" y="${mg.t - 10}">↑ Closer to SOR</text>`;
+        s += `<text class="pf-tick vp-axis-y pf-end-bpi pf-halo" x="${mg.l + 4}" y="${H - mg.b - 6}">↓ Closer to BPI</text>`;
+    }
     const band = (a, b, cls) => {
         const idx = q.map((r, i) => r[a] != null ? i : null).filter(i => i != null);
         if (!idx.length) return "";
@@ -3645,19 +3741,32 @@ function _vpFieldSvg(data, focus, W, H = 204, minSlots = 0) {
         return `<path class="${cls}" d="M${[...top, ...bot].join("L")}Z"/>`;
     };
     s += band("p10", "p90", "vp-band-outer") + band("p25", "p75", "vp-band-inner");
-    const med = weeks.map((w, i) => data.fieldDist[w] != null ? `${X(i).toFixed(1)} ${Y(data.fieldDist[w]).toFixed(1)}` : null).filter(Boolean);
+    const line = (vals, cls) => {
+        let d = "", prev = false;
+        weeks.forEach((w, i) => {
+            if (vals[w] != null) { d += (prev ? "L" : "M") + X(i).toFixed(1) + " " + Y(vals[w]).toFixed(1); prev = true; }
+            else prev = false;
+        });
+        return d ? `<path class="${cls}" d="${d}"/>` : "";
+    };
+    const med = weeks.map((w, i) => field[w] != null ? `${X(i).toFixed(1)} ${Y(field[w]).toFixed(1)}` : null).filter(Boolean);
     if (med.length) s += `<path class="vp-med-line" d="M${med.join("L")}"/>`;
-    let d = "", prev = false;
+    if (spec.poll) {
+        s += line(poll, "vp-poll-line");
+        weeks.forEach((w, i) => {
+            if (poll[w] == null) return;
+            const cx = X(i), cy = Y(poll[w]);
+            s += `<path class="pf-ref" d="M${cx.toFixed(1)} ${(cy - 4.5).toFixed(1)}L${(cx + 4.5).toFixed(1)} ${cy.toFixed(1)}L${cx.toFixed(1)} ${(cy + 4.5).toFixed(1)}L${(cx - 4.5).toFixed(1)} ${cy.toFixed(1)}Z"/>`;
+        });
+    }
+    s += line(mine, "pf-me-line");
+    const half = (W - mg.l - mg.r) / Math.max(1, slots - 1) / 2, to = spec.signed ? " to " : "–";
     weeks.forEach((w, i) => {
-        if (mine[w] != null) { d += (prev ? "L" : "M") + X(i).toFixed(1) + " " + Y(mine[w]).toFixed(1); prev = true; }
-        else prev = false;
-    });
-    if (d) s += `<path class="pf-me-line" d="${d}"/>`;
-    const half = (W - mg.l - mg.r) / Math.max(1, slots - 1) / 2;
-    weeks.forEach((w, i) => {
-        const r = q[i], f = v => v == null ? "—" : _pfDistFmt(+v.toFixed(1));
-        const label = `Week ${_pfWeekLabel(data.season, w)}: median ${f(data.fieldDist[w])}, middle 50% ${f(r.p25)}–${f(r.p75)}, 10th–90th ${f(r.p10)}–${f(r.p90)}`
-            + (focus ? `; ${esc(focus.name)} ${mine[w] != null ? _pfDistFmt(mine[w]) : "no ballot"}` : "");
+        const r = q[i], f = v => v == null ? "—" : spec.fmt(v);
+        if (!r.n && field[w] == null && poll[w] == null) return;
+        const label = `Week ${_pfWeekLabel(data.season, w)}: median ${f(field[w])}, middle 50% ${f(r.p25)}${to}${f(r.p75)}, 10th–90th ${f(r.p10)}${to}${f(r.p90)}`
+            + (spec.poll ? `, poll ${f(poll[w])}` : "")
+            + (focus ? `; ${esc(focus.name)} ${mine[w] != null ? spec.fmt(mine[w]) : "no ballot"}` : "");
         if (mine[w] != null) s += `<circle class="pf-me-pt" cx="${X(i).toFixed(1)}" cy="${Y(mine[w]).toFixed(1)}" r="4"/>`;
         s += `<rect class="pf-hit pf-hit-quiet" x="${(X(i) - half).toFixed(1)}" y="${mg.t}" width="${(2 * half).toFixed(1)}" height="${H - mg.t - mg.b}"><title>${label}</title></rect>`;
     });
@@ -12827,9 +12936,9 @@ const COMMANDS = [
       run: () => handlePickerAction("userRank") },
     { id: "year", label: "Year", group: "Views", keys: "Shift+Y", aliases: "results season history overall poll team stats supporter hater",
       legend: { section: "Views" }, run: () => handlePickerAction("year") },
-    { id: "voters", label: "Voters", group: "Views", keys: "Shift+V", aliases: "leaderboard beta",
+    { id: "voters", label: "Voters", group: "Views", keys: "Shift+V", aliases: "leaderboard",
       legend: { section: "Views" }, run: () => handlePickerAction("voters") },
-    { id: "voterMaps", label: "Voter Maps", group: "Views", aliases: "map compass scatter distance beta",
+    { id: "voterMaps", label: "Voter Maps", group: "Views", aliases: "map compass scatter distance",
       run: () => handlePickerAction("voterMaps") },
     { id: "reports", label: "Reports", group: "Views", keys: "Shift+M",
       legend: { section: "Views", label: "Reports Menu" }, run: () => showReportsModal() },

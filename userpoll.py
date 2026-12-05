@@ -1448,8 +1448,8 @@ APP_MENU_HTML = (
     + _menu_item("yearlyStats", "Team Stats", hint="⇧T")
     + _menu_item("userRank", "Ranking Tool", hint="⇧R")
     + _menu_item("reports", "Reports", hint="⇧M")
-    + _menu_item("voters", "Voters", hint="⇧V", badge="beta")
-    + _menu_item("voterMaps", "Voter Maps", badge="beta")
+    + _menu_item("voters", "Voters", hint="⇧V")
+    + _menu_item("voterMaps", "Voter Maps")
     + "<div class='app-menu-sep'></div>"
     + _menu_item("palette", "Search…", hint="⌘K")
     + _menu_item("settings", "Settings…")

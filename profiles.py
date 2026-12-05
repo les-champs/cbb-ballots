@@ -24,6 +24,19 @@ Measures (one value per voter, plus a per-week distance series):
           averaged with weight |BPI - SOR|. -1 = sits on BPI, +1 = sits on SOR. Uses the BPI
           snapshot matched to the poll deadline the same way script.js's bpiSnapshotForTab()
           does. Seasons before 2027 have only a final snapshot, so no lean.
+    homer Homer = homerTeam + homerConf (either alone when the other is missing; the user's
+          choice 2026-12-05 over averaging them, so backing both scores higher than one).
+          homerTeam: spots above the leave-one-out consensus (unranked = #26) for that
+          ballot's flair team, on ballots where the voter or the consensus has it (2+).
+          homerConf: mean spots above the consensus per conference-mate (the flair team's
+          conference, teams on either list; 3+ team-ballots), measured with the flair team
+          taken out of both lists and each cut to 24 (unranked = #25), so boosting one's own
+          team doesn't push its conference-mates down a spot (that shift was 0 for most
+          voters, up to 0.75 spots per team in 2025-27). flair = the voter's most common flair that
+          season (latest on a tie), flairConf its conference. Tested 2026-12-05: independent
+          of dist / lead / vol (|r| <= 0.32 in 2025-27); 61-71% of voters put their own team
+          above the poll, while conference-mates get only +0.0 to +0.3 spots more from fans
+          than from everyone else.
 
 Game results come from games-YEAR.json (`--games`: every balloted team's ESPN schedule,
 completed games only, with start times), refreshed daily for the current season by the
@@ -31,8 +44,13 @@ refresh-quads workflow. Without it, loss is null.
 
     {"season": 2027, "minBallots": 3, "weeks": [0, 2, 3], "leanWeeks": [2, 3],
      "consLean": 0.21, "fieldDist": {"2": 41}, "fieldDistW": {"2": 52.3}, "fieldLean": {"2": 0.2},
+     "pollLean": {"2": 0.18},
      "voters": [{"name", "ballots", "leanBallots", "nLoss", "dist", "distW", "lead", "loss",
-                 "vol", "mid", "lean", "weekly": [[week, dist, lean|null, distW], ...]}, ...]}
+                 "vol", "mid", "lean", "homer", "homerTeam", "homerConf", "flair",
+                 "flairConf", "weekly": [[week, dist, lean|null, distW], ...]}, ...]}
+
+pollLean = the published poll's own lean each lean week (its top 25 by points from every
+official ballot); consLean = the same pooled over the season.
 """
 
 import datetime
@@ -50,6 +68,8 @@ LEAN_FROM = 2027
 CAP = 26
 LEAN_MIN_GAP = 5
 MIN_LOSSES = 5
+HOMER_MIN_TEAM = 2       # ballots with the flair team near the top 25
+HOMER_MIN_CONF = 3       # conference-mate team-ballots
 BPI_MATCH_BEFORE = 4 * 86400        # seconds; same window as BPI_MATCH_*_MS in script.js
 BPI_MATCH_AFTER = 12 * 3600
 NOT_VOTERS = {"Official Overall", "AP Overall", "Recency"}
@@ -70,7 +90,7 @@ def parse_season(html, year):
         ids = re.findall(r'cbbpoll\.net/ballots/[^/"]+/([0-9a-f]{24})', block)
         deadline = max((int(i[:8], 16) for i in ids), default=None)
         off = re.search(rf'id="week-{year}-{m.group(1)}-official"(.*?)(?=id="week-{year}-{m.group(1)}-|$)', block, re.S)
-        ballots = {}
+        ballots, flairs = {}, {}
         for row in re.findall(r'<tr class="voter-row">(.*?)</tr>', off.group(1) if off else "", re.S):
             name = re.search(r'class="voter-name"[^>]*>([^<]+)<', row)
             if not name or name.group(1).strip() in NOT_VOTERS:
@@ -78,10 +98,14 @@ def parse_season(html, year):
             teams = re.findall(r'<img class="logo team-logo" data-team="([^"]+)"', row)
             if len(teams) >= 25:
                 ballots[name.group(1).strip()] = teams[:25]
+                # Flair: the voter cell's logo (no team-logo class), before the name
+                flair = re.search(r'class="voter-cell"[^>]*><img class="logo" data-team="([^"]+)"', row)
+                if flair:
+                    flairs[name.group(1).strip()] = flair.group(1)
         agg = re.search(rf'id="week-{year}-{m.group(1)}-aggregate".*?<tr class="voter-row">(.*?)</tr>', block, re.S)
         order = re.findall(r'<img class="logo team-logo" data-team="([^"]+)"', agg.group(1)) if agg else []
         if ballots:
-            weeks.append({"week": int(m.group(1)), "deadline": deadline, "ballots": ballots,
+            weeks.append({"week": int(m.group(1)), "deadline": deadline, "ballots": ballots, "flairs": flairs,
                           "agg": order[:25] or [t for t, _ in sorted(_cons_rank(ballots).items(), key=lambda x: x[1])][:25]})
     return sorted(weeks, key=lambda w: w["week"])
 
@@ -276,9 +300,11 @@ def compute(season, weeks, losses, snaps):
     min_ballots = max(3, math.ceil(len(weeks) / 2))
     pop = sorted((v for v, n in counts.items() if n >= min_ballots), key=str.lower)
     tier = lambda t: conferences.tier(t, season)  # noqa: E731
-    acc = {v: {"weekly": [], "lead": ([], []), "loss": [], "vol": [], "mid": [], "lean": [], "leanBallots": 0}
+    conf = lambda t: conferences.conference(t, season)  # noqa: E731
+    acc = {v: {"weekly": [], "lead": ([], []), "loss": [], "vol": [], "mid": [], "lean": [], "leanBallots": 0,
+               "homerTeam": [], "homerConf": [], "flairs": []}
            for v in pop}
-    field_dist, field_dist_w, field_lean, cons_lean, lean_weeks = {}, {}, {}, [], []
+    field_dist, field_dist_w, field_lean, poll_lean, cons_lean, lean_weeks = {}, {}, {}, {}, [], []
 
     for i, w in enumerate(weeks):
         B = w["ballots"]
@@ -287,7 +313,10 @@ def compute(season, weeks, losses, snaps):
         snap = _snapshot_for(snaps, w["deadline"]) if season >= LEAN_FROM and w["week"] != 0 else None
         if snap:
             lean_weeks.append(w["week"])
-            cons_lean += _lean_items({t: r for t, r in _cons_rank(B).items() if r <= 25}, snap)
+            items = _lean_items({t: r for t, r in _cons_rank(B).items() if r <= 25}, snap)
+            cons_lean += items
+            if items:
+                poll_lean[str(w["week"])] = _r(_wmean(items), 2)
         dists, dists_w, leans = [], [], []
         for v in pop:
             if v not in B:
@@ -309,6 +338,18 @@ def compute(season, weeks, losses, snaps):
             a["weekly"].append([w["week"], d, _r(lean, 2), round(dw, 2)])
             a["mid"].append(sum(tier(t) == "Mid-Major" for t in B[v])
                             - sum(tier(t) == "Mid-Major" for t in _top25(cr)))
+            flair = w.get("flairs", {}).get(v)
+            if flair:
+                a["flairs"].append(flair)
+                home = conf(flair)
+                if flair in vr or flair in _top25(cr):
+                    a["homerTeam"].append(_rk(cr, flair) - _rk(vr, flair))
+                if home:
+                    # Without the flair team in either list, so its own boost doesn't shift the mates
+                    vx = _brank([t for t in B[v] if t != flair][:24])
+                    cx = _brank([t for t in cons if t != flair][:24])
+                    a["homerConf"] += [min(cx.get(t, 25), 25) - min(vx.get(t, 25), 25)
+                                       for t in sorted(set(vx) | set(cx)) if conf(t) == home]
             if nxt:
                 cn = _brank(_loo(nxt["ballots"], nxt["agg"], v))
                 for t in sorted(set(vr) | _top25(cr)):
@@ -332,6 +373,10 @@ def compute(season, weeks, losses, snaps):
         a = acc[v]
         lost = [d for l, d in a["loss"] if l]
         kept = [d for l, d in a["loss"] if not l]
+        # Most common flair over the season, the latest on a tie
+        flair = max(reversed(a["flairs"]), key=a["flairs"].count) if a["flairs"] else None
+        h_team = st.mean(a["homerTeam"]) if len(a["homerTeam"]) >= HOMER_MIN_TEAM else None
+        h_conf = st.mean(a["homerConf"]) if len(a["homerConf"]) >= HOMER_MIN_CONF else None
         voters.append({
             "name": v,
             "ballots": counts[v],
@@ -344,6 +389,11 @@ def compute(season, weeks, losses, snaps):
             "vol": _r(st.mean(a["vol"])) if a["vol"] else None,
             "mid": _r(st.mean(a["mid"])) if a["mid"] else None,
             "lean": _r(_wmean(a["lean"])),
+            "homer": _r(sum(x for x in (h_team, h_conf) if x is not None)) if h_team is not None or h_conf is not None else None,
+            "homerTeam": _r(h_team),
+            "homerConf": _r(h_conf),
+            "flair": flair,
+            "flairConf": conf(flair) if flair else None,
             "weekly": a["weekly"],
         })
     return {
@@ -355,6 +405,7 @@ def compute(season, weeks, losses, snaps):
         "fieldDist": field_dist,
         "fieldDistW": field_dist_w,
         "fieldLean": field_lean,
+        "pollLean": poll_lean,
         "hasGames": bool(losses),
         "voters": voters,
     }

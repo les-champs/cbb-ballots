@@ -2451,13 +2451,25 @@ body.dark {
 .vp-table .records-logo { width: 18px; height: 18px; object-fit: contain; vertical-align: middle; margin-right: 4px; }
 .vp-table .vp-nologo { display: inline-block; width: 18px; margin-right: 4px; }
 .vp-table .fan-dev { font-size: var(--text-xs); opacity: 0.6; }
-/* Voters page facelift (2026-12-03, renderVotersPage()): voter map with Across / Up menus, then the
+/* Voters page facelift (2026-12-03, renderVotersPage()): Voter Maps (fixed maps picked with tabs since 2026-12-05), then the
    scorecard table (group headers, poll cells, Dist bar, Trend sparkline, Style rails), detail rows and the compare view */
 .vp-map-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
 .vp-map-head .pf-sub { margin-top: 0; margin-right: 4px; }
-.vp-axis { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--color-muted); }
-.vp-axis select { font: inherit; font-size: var(--text-sm); color: var(--color-ink); background: var(--color-bg-modal); border: 1px solid var(--color-edge); border-radius: var(--radius-item); height: 26px; padding: 0 6px; cursor: pointer; }
-.vp-axis select:hover { background: var(--color-hover); }
+/* Homer map: flair logos in a beeswarm (_vpHomerSvg()) */
+.vp-map .pf-cap { margin-top: 8px; }
+.vp-map-note { margin-top: -6px; }
+.pf-view .vp-homer-pt { cursor: pointer; }
+.pf-view .vp-homer-disc { fill: var(--color-bg-modal); }
+.pf-view .vp-homer-pt:hover .vp-homer-disc { fill: var(--color-hover); }
+.pf-view .vp-homer-ring { fill: none; stroke: var(--color-heading); stroke-width: 2; }
+.pf-view .vp-voter-cmp .vp-homer-ring { stroke: var(--color-avg-label); stroke-dasharray: 3 2; }
+.pf-view svg .vp-homer-name { font-size: 10px; font-weight: 700; fill: var(--color-heading); }
+.pf-view svg .vp-voter-cmp .vp-homer-name { fill: var(--color-avg-label); }
+.pf-view .vp-homer-off image { opacity: 0.5; }
+.pf-view svg .vp-homer-off .vp-homer-name { font-style: italic; }
+/* Lean by Week: the poll's own lean (diamonds on a thin line) */
+.pf-view .vp-poll-line { fill: none; stroke: var(--color-section-title); stroke-width: 1.25; }
+.pf-legend i.vp-sw-poll { width: 7px; height: 7px; box-sizing: border-box; border: 1.5px solid var(--color-avg-label); background: var(--color-bg-modal); transform: rotate(45deg); margin: 0 7px 0 2px; vertical-align: 0; }
 .pf-view svg .vp-axis-y { font-size: 10px; }
 .pf-view svg .pf-voter-focus.vp-voter-cmp text:not(.pf-voter-code-halo) { fill: var(--color-avg-label); }
 .vp-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 4px; }
