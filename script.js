@@ -9376,6 +9376,7 @@ let _recordsView = "all";  // "all" (Team Stats) | "picker" (Ranking Tool); set 
 // means the default "Week WW AP Votes" list.
 let _recordsConf = null;
 let _recordsRenderToken = 0;
+let _pickerRerender = null;   // the open Ranking Tool's re-render (Compare's list mode calls it after a move)
 const _recordsExpanded = new Set();   // `${season}:${espnId}`
 // A team picked in the ⌘K palette (`${season}:${espnId}`): the next render with ESPN data scrolls
 // to its row and flashes it (showTeamInRecords()).
@@ -9421,6 +9422,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         if (token !== _recordsRenderToken || !table.classList.contains("season-records")) return;
         last = [data, error];
         const isPicker = _recordsView === "picker";
+        _pickerRerender = isPicker ? () => render(...last) : null;
         table.classList.toggle("season-teampicker", isPicker);
         // A re-render keeps the Tool search's text and focus (data arriving, a team added).
         const search = table.querySelector(".tp-search-input");
@@ -9446,12 +9448,15 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
             // Ranking Tool: Share and Clear buttons before the ESPN time (Suggested is a button under the list).
             const btns = (isPicker && data && !isApMode && Number(currentYear) >= SHARE_FIRST_YEAR && table.querySelector("tr.tp-row")
                 ? `<button type="button" class="tp-title-btn tp-share">Share</button>` : "")
+                + (isPicker && data && String(currentYear) === compareSeason() && table.querySelector("tr.tp-row")
+                    ? `<button type="button" class="tp-title-btn tp-compare">Compare</button>` : "")
                 + (isPicker && table.querySelector("tr.tp-row") ? `<button type="button" class="tp-title-btn tp-reset">Clear</button>` : "");
             noteEl.innerHTML = (btns ? `<span class="tp-title-btns">${btns}</span>` : "") + recordsNoteHtml(currentYear, data);
             noteEl.querySelector(".tp-share")?.addEventListener("click", () => {
                 document.getElementById("season-stats-modal").classList.remove("open");
                 showShareImage({ src: "tool", season: currentYear });
             });
+            noteEl.querySelector(".tp-compare")?.addEventListener("click", () => showCompareList(currentYear));
             noteEl.querySelector(".tp-reset")?.addEventListener("click", () => {
                 if (!confirm("Remove every team from your list?")) return;
                 pickerSaveOrder(currentYear, null);
@@ -13136,7 +13141,7 @@ const _bodyHas = c => document.body.classList.contains(c);
 // life (CLAUDE.md rule 7); renders replace only #compare-chips and #compare-body.
 const COMPARE_MAX = 4;
 const COMPARE_TOP = 10;   // AP poll teams offered as one-click adds while the list is empty
-const _compare = { season: null, keys: [], token: 0, moreShared: false, pool: [], poolFor: null };
+const _compare = { season: null, keys: [], token: 0, moreShared: false, pool: [], poolFor: null, list: null };
 
 function compareAvailable(season) {
     return !!season && typeof QUAD_FILES !== "undefined" && !!QUAD_FILES[season]?.quads && Number(season) >= RESUME_FROM_SEASON;
@@ -13162,6 +13167,7 @@ function compareSyncSeason() {
         _compare.season = season;
         _compare.keys = compareLoad(season);
         _compare.moreShared = false;
+        _compare.list = null;
     }
     return true;
 }
@@ -13179,9 +13185,46 @@ function compareRemove(key) {
     compareSave();
 }
 
+// Ranking Tool list mode (the Tool's Compare button): the viewer's Tool list, COMPARE_MAX teams a page
+// (`_compare.list = { page, flash }`). The title row shows a pager instead of the chips and search box;
+// each team's head gets move buttons (« one page up, ‹ one spot up, › one spot down, » one page down;
+// up = left). A spot move at a page's edge crosses into the next page; « puts the team last on the page
+// above, » first on the page below. Moves save the Tool list (pickerSaveOrder()) and re-render the Tool
+// underneath (_pickerRerender). The page stays put; the team that arrived on it (else the moved one) flashes.
+function compareListKeys(season) {
+    return [...new Set(pickerSavedOrder(season))].filter(k => espnIdFor(k));
+}
+function showCompareList(season) {
+    if (!compareSyncSeason() || _compare.season !== String(season)) return;
+    _compare.list = { page: 0, flash: null };
+    _compare.moreShared = false;
+    closeAppMenu();
+    document.getElementById("compare-modal").classList.add("open");
+    renderCompare();
+}
+function compareListMove(key, how) {
+    const L = _compare.list, season = _compare.season;
+    const list = compareListKeys(season);
+    const from = list.indexOf(key);
+    if (!L || from < 0) return;
+    const start = L.page * COMPARE_MAX;
+    const to = Math.max(0, Math.min(list.length - 1,
+        how === "up" ? from - 1 : how === "down" ? from + 1 : how === "pageUp" ? start - 1 : start + COMPARE_MAX));
+    if (to === from) return;
+    const before = list.slice(start, start + COMPARE_MAX);
+    list.splice(from, 1);
+    list.splice(to, 0, key);
+    const after = list.slice(start, start + COMPARE_MAX);
+    L.flash = after.find(k => !before.includes(k)) || key;
+    pickerSaveOrder(season, list);
+    _pickerRerender?.();
+    renderCompare();
+}
+
 // Open the window (optionally adding a team first).
 function showCompare(addKey) {
     if (!compareSyncSeason()) return;
+    _compare.list = null;
     if (addKey) compareAdd(addKey);
     closeAppMenu();
     document.getElementById("compare-modal").classList.add("open");
@@ -13192,20 +13235,35 @@ function renderCompare() {
     const modal = document.getElementById("compare-modal");
     if (!modal.classList.contains("open")) return;
     if (!compareSyncSeason()) { modal.classList.remove("open"); return; }
-    const season = _compare.season, keys = _compare.keys.slice();
+    const season = _compare.season, L = _compare.list;
     const esc = _pfEsc;
+    // Ranking Tool list mode: this page's slice of the Tool list.
+    const all = L ? compareListKeys(season) : null;
+    const pages = L ? Math.max(1, Math.ceil(all.length / COMPARE_MAX)) : 1;
+    if (L) L.page = Math.max(0, Math.min(pages - 1, L.page));
+    const start = L ? L.page * COMPARE_MAX : 0;
+    const keys = L ? all.slice(start, start + COMPARE_MAX) : _compare.keys.slice();
+    const flash = L?.flash;
+    if (L) L.flash = null;
     document.getElementById("compare-title").textContent = `${season} Compare`;
-    // Chips: logo, short name, ✕.
+    const input = document.getElementById("compare-search-input");
+    input.closest("form").hidden = !!L;
+    // Chips: logo, short name, ✕. List mode: the pager instead.
     const chips = document.getElementById("compare-chips");
-    chips.innerHTML = keys.map(k => `<span class="cmp-chip"><img class="records-logo cmp-chip-logo" data-team="${esc(k)}" data-espn="${espnIdFor(k)}" alt="">`
+    if (L) {
+        chips.innerHTML = `<span class="cmp-pager"><button type="button" class="cmp-pager-btn" data-cmp-page="-1" aria-label="Previous ${COMPARE_MAX} teams"${L.page ? "" : " disabled"}>`
+            + `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>`
+            + `<span class="cmp-pager-label">Ranking Tool · ${all.length ? `${start + 1}–${start + keys.length} of ${all.length}` : "no teams"}</span>`
+            + `<button type="button" class="cmp-pager-btn" data-cmp-page="1" aria-label="Next ${COMPARE_MAX} teams"${L.page < pages - 1 ? "" : " disabled"}>`
+            + `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button></span>`;
+    } else chips.innerHTML = keys.map(k => `<span class="cmp-chip"><img class="records-logo cmp-chip-logo" data-team="${esc(k)}" data-espn="${espnIdFor(k)}" alt="">`
         + `<span>${esc(shortTeamName(k))}</span><button type="button" class="cmp-chip-x" data-cmp-remove="${esc(k)}" aria-label="Remove ${esc(conferenceDisplayName(k))}">`
         + `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></span>`).join("");
     initRecordsLogos(chips);
-    const input = document.getElementById("compare-search-input");
     const full = keys.length >= COMPARE_MAX;
-    input.disabled = full;
+    input.disabled = full || !!L;
     input.placeholder = full ? `${COMPARE_MAX} teams: remove one to add` : keys.length ? "Add a team" : "Add a team to compare";
-    if (full) compareSearchClose();
+    if (input.disabled) compareSearchClose();
 
     const body = document.getElementById("compare-body");
     const token = ++_compare.token;
@@ -13226,7 +13284,9 @@ function renderCompare() {
             document.getElementById("compare-note").innerHTML = recordsNoteHtml(season, records)
                 + (qd.official ? "" : ` · Quads: ${qd.source === "net" ? "NET" : "BPI"}-based, unofficial`);
             body.classList.remove("cmp-pending");
-            body.innerHTML = keys.length ? buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll)
+            body.innerHTML = keys.length ? buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll,
+                L ? { start, total: all.length, flash } : null)
+                : L ? `<div class="cmp-msg">Your Ranking Tool list is empty.</div>`
                 : buildCompareEmptyHtml(apPoll, ctx?.weekLabel);
             initRecordsLogos(body);
         }, err => {
@@ -13259,7 +13319,9 @@ function compareWinChance(qd, key, oppKey, site) {
     return _rPhi((a - b + (site === "H" ? SEV_HOME : site === "A" ? -SEV_HOME : 0)) / REPORT_SIGMA);
 }
 
-function buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll) {
+// `list` (Ranking Tool list mode): { start (list index of the first team), total, flash (key) }: each
+// team's head gets its list spot and the move buttons (see showCompareList()).
+function buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll, list) {
     const esc = _pfEsc;
     const rankLabel = qd.source === "net" ? "NET" : "BPI";
     const site = s => s === "H" ? "vs" : s === "A" ? "@" : "N";
@@ -13284,13 +13346,28 @@ function buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll) {
     const buckets = [1, 2, 3, 4, ...(teams.some(T => T.games.some(g => g.quad === "nd")) ? ["nd"] : [])];
     const cols = `style="--cmp-n:${teams.length}"`;
 
-    const head = `<div class="cmp-row cmp-head" ${cols}><div></div>` + teams.map(T => {
+    const arrow = d => `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+    const moveBtns = (T, i) => {
+        if (!list) return "";
+        const at = list.start + i, name = esc(conferenceDisplayName(T.key));
+        const lastPageStart = Math.floor((list.total - 1) / COMPARE_MAX) * COMPARE_MAX;
+        const btn = (how, label, d, on) => `<button type="button" class="cmp-move-btn" data-cmp-move="${how}" data-team="${esc(T.key)}" aria-label="Move ${name} ${label}"${on ? "" : " disabled"}>${arrow(d)}</button>`;
+        return `<div class="cmp-move">`
+            + btn("pageUp", "up one page", "M8 3L3 8l5 5M13 3L8 8l5 5", list.start > 0)
+            + btn("up", "up one spot", "M10 3L5 8l5 5", at > 0)
+            + btn("down", "down one spot", "M6 3l5 5-5 5", at < list.total - 1)
+            + btn("pageDown", "down one page", "M3 3l5 5-5 5M8 3l5 5-5 5", list.start < lastPageStart)
+            + `</div>`;
+    };
+    const head = `<div class="cmp-row cmp-head" ${cols}><div></div>` + teams.map((T, i) => {
         const rec = T.r ? `${T.r.wins}-${T.r.losses}` : "";
         const bits = [rec, T.t.rank ? `${rankLabel} #${T.t.rank}` : "", T.t.sor ? `SOR #${T.t.sor}` : "", T.t.sos ? `SOS #${T.t.sos}` : ""].filter(Boolean);
-        return `<div class="cmp-team"><img class="records-logo cmp-team-logo" data-team="${esc(T.key)}" data-espn="${T.id}" alt="">`
+        return `<div class="cmp-team${list ? " cmp-team-listed" : ""}${list?.flash === T.key ? " cmp-flash" : ""}">`
+            + (list ? `<span class="cmp-pos">${list.start + i + 1}</span>` : "")
+            + `<img class="records-logo cmp-team-logo" data-team="${esc(T.key)}" data-espn="${T.id}" alt="">`
             + `<div class="cmp-team-text"><div class="cmp-team-name">${esc(conferenceDisplayName(T.key))}`
             + `${T.rank && T.rank <= 25 ? ` <span class="cmp-team-rank">#${T.rank}</span>` : ""}</div>`
-            + `<div class="cmp-team-meta">${bits.join(" · ")}${T.stale ? " · couldn't refresh" : ""}</div></div></div>`;
+            + `<div class="cmp-team-meta">${bits.join(" · ")}${T.stale ? " · couldn't refresh" : ""}</div>${moveBtns(T, i)}</div></div>`;
     }).join("") + `</div>`;
 
     // "H 1–30 · N 1–50 · A 1–75" per quad from the snapshot's cutoffs, one site per line.
@@ -13465,6 +13542,10 @@ function compareSearchClose() {
         const ad = e.target.closest("[data-cmp-add]");
         if (ad) { compareAdd(ad.dataset.cmpAdd); renderCompare(); return; }
         if (e.target.closest("[data-cmp-more]")) { _compare.moreShared = !_compare.moreShared; renderCompare(); return; }
+        const pg = e.target.closest("[data-cmp-page]");
+        if (pg && _compare.list) { _compare.list.page += Number(pg.dataset.cmpPage); _compare.moreShared = false; renderCompare(); return; }
+        const mv = e.target.closest("[data-cmp-move]");
+        if (mv) { compareListMove(mv.dataset.team, mv.dataset.cmpMove); return; }
         if (e.target.closest("[data-cmp-retry]")) renderCompare();
     });
 })();

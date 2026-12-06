@@ -2837,6 +2837,21 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
     border: 0; border-radius: 50%; background: none; color: var(--color-muted); cursor: pointer;
 }
 .cmp-chip-x:hover { background: var(--color-hover); color: var(--color-ink); }
+/* Ranking Tool list mode (showCompareList()): pager in the title row, list spot + move buttons per team */
+.cmp-pager { display: inline-flex; align-items: center; gap: 4px; }
+.cmp-pager-label { min-width: 150px; text-align: center; font-size: var(--text-sm); color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.cmp-pager-btn, .cmp-move-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
+    border: 1px solid var(--color-edge); border-radius: 14px; background: var(--color-bg-modal); color: var(--color-ink); cursor: pointer;
+}
+.cmp-pager-btn:hover:not(:disabled), .cmp-move-btn:hover:not(:disabled) { background: var(--color-hover); }
+.cmp-pager-btn:disabled, .cmp-move-btn:disabled { opacity: 0.35; cursor: default; }
+.cmp-team-listed { align-items: flex-start; gap: 8px; padding-top: 4px; padding-bottom: 4px; border-radius: var(--radius-md); }
+.cmp-pos { flex: none; min-width: 16px; padding-top: 9px; font-size: var(--text-md); font-weight: 600; color: var(--color-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.cmp-team-listed .cmp-team-logo { width: 30px; height: 30px; margin-top: 2px; }
+.cmp-move { display: flex; gap: 3px; margin-top: 5px; }
+.cmp-move-btn { width: 24px; height: 22px; border-radius: var(--radius-item); }
+.cmp-team.cmp-flash { animation: ws-flash 1.4s ease-out; }
 .cmp-search .tp-search-input { width: 190px; border-radius: 14px; }
 .cmp-search .tp-search-input:disabled { opacity: 0.6; }
 #compare-note { margin-left: auto; font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
