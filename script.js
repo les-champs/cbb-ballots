@@ -9732,7 +9732,7 @@ function quadColumnsHtml(games, season, teamKey, records) {
 
 // Ranking Tool game lists show the next RG_TOOL_UPCOMING unplayed games; "Show N more" reveals the full
 // schedule (Results included).
-const RG_TOOL_UPCOMING = 5;
+const RG_TOOL_UPCOMING = 4;
 
 // One team's games: split summary + one line per game (completed, live, then upcoming).
 // opts.tool (Ranking Tool rows, toggleTeamGames()): no split summary; the Q1–Q4 columns, then the next RG_TOOL_UPCOMING games under

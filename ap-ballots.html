@@ -11667,7 +11667,7 @@ return `<div class="rgq-col"><div class="rgq-head"><b>Q${q}</b><span>${w.length}
 +(list.length?`<ul>${[...w,...l].map(item).join("")}</ul>`:`<div class="rgq-none">No games</div>`)+ `</div>`;
 }).join("")}</div>`;
 }
-const RG_TOOL_UPCOMING=5;
+const RG_TOOL_UPCOMING=4;
 function buildTeamGamesHtml(sched,teamId,records,season,opts={}){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const games=sched.games;
