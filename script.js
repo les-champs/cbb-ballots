@@ -13288,6 +13288,7 @@ function renderCompare() {
                 L ? { start, total: all.length, flash } : null)
                 : L ? `<div class="cmp-msg">Your Ranking Tool list is empty.</div>`
                 : buildCompareEmptyHtml(apPoll, ctx?.weekLabel);
+            compareFitNames(body);
             initRecordsLogos(body);
         }, err => {
             if (token !== _compare.token) return;
@@ -13295,6 +13296,18 @@ function renderCompare() {
             body.innerHTML = `<div class="cmp-msg">Couldn't load the data (${esc(err?.message || err)}). <button type="button" class="cmp-link" data-cmp-retry>Retry</button></div>`;
         });
 }
+
+// Quad game lines: an opponent name that doesn't fit its line (ellipsis) switches to its code
+// (ABBREVIATIONS via teamAbbr()). Batched: reset all, measure all, then switch. After each render and on resize.
+function compareFitNames(root) {
+    const names = [...root.querySelectorAll(".cmp-opp > .cmp-name")];
+    names.forEach(n => { n.textContent = n.dataset.full; });
+    names.filter(n => n.parentElement.scrollWidth > n.parentElement.clientWidth)
+        .forEach(n => { n.textContent = n.dataset.short; });
+}
+window.addEventListener("resize", () => {
+    if (document.getElementById("compare-modal")?.classList.contains("open")) compareFitNames(document.getElementById("compare-body"));
+});
 
 // Empty list: a line on what this does, plus the viewed week's AP top COMPARE_TOP as one-click adds.
 function buildCompareEmptyHtml(apPoll, weekLabel) {
@@ -13383,7 +13396,10 @@ function buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll, list) 
         const star = g.result === "W" && markOfGame(season, T.key, g)?.star ? ` <span class="rg-star" title="${STAR_TIP}">★</span>` : "";
         const orank = g.opp.key ? qd.teams[g.opp.key]?.rank : null;
         return `<li class="cmp-game"><span class="cmp-date">${md(g.date)}</span><span class="cmp-site">${site(g.site)}</span>${logo(g, "cmp-opp-logo")}`
-            + `<span class="cmp-opp" title="${esc(g.opp.key ? conferenceDisplayName(g.opp.key) : g.opp.name || "")}">${esc(oppName(g))}`
+            + `<span class="cmp-opp" title="${esc(g.opp.key ? conferenceDisplayName(g.opp.key) : g.opp.name || "")}">`
+            + (g.opp.key && teamAbbr(g.opp.key) !== oppName(g)
+                ? `<span class="cmp-name" data-full="${esc(oppName(g))}" data-short="${esc(teamAbbr(g.opp.key))}">${esc(oppName(g))}</span>`
+                : esc(oppName(g)))
             + `${orank ? ` <span class="cmp-orank">${orank}</span>` : ""}${star}</span>`
             + `<span class="cmp-score ${g.result === "W" ? "cmp-w" : "cmp-l"}">${g.us}–${g.them}</span></li>`;
     };
