@@ -2843,7 +2843,7 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
    Layout "C · Team sheets by quad" (canvas "Userpoll Team Compare — mockups", 2026-12-05).
    Title row: chips + the kept search box; body: one grid row per quad, then Common ground. */
 #compare-box {
-    width: min(940px, 95vw);
+    width: min(900px, 92vw);
     max-width: 95vw;
     max-height: 88vh;
     overflow: auto;
@@ -15076,8 +15076,13 @@ body.innerHTML=`<div class="cmp-msg">Couldn't load the data (${esc(err?.message|
 function compareFitNames(root){
 const names=[...root.querySelectorAll(".cmp-opp > .cmp-name")];
 names.forEach(n=>{n.textContent=n.dataset.full;});
-names.filter(n=>n.parentElement.scrollWidth>n.parentElement.clientWidth)
-.forEach(n=>{n.textContent=n.dataset.short;});
+const range=document.createRange();
+const over=p=>{
+range.selectNodeContents(p);
+return range.getBoundingClientRect().right>p.getBoundingClientRect().right + 0.01;
+};
+const cut=new Set(names.filter(n=>over(n.parentElement)).map(n=>n.dataset.short));
+names.filter(n=>cut.has(n.dataset.short)).forEach(n=>{n.textContent=n.dataset.short;});
 }
 window.addEventListener("resize",()=>{
 if(document.getElementById("compare-modal")?.classList.contains("open"))compareFitNames(document.getElementById("compare-body"));

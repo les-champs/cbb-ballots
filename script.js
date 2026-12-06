@@ -13297,13 +13297,21 @@ function renderCompare() {
         });
 }
 
-// Quad game lines: an opponent name that doesn't fit its line (ellipsis) switches to its code
-// (ABBREVIATIONS via teamAbbr()). Batched: reset all, measure all, then switch. After each render and on resize.
+// Quad game lines: an opponent whose name doesn't fit any of its lines (ellipsis) switches to its
+// code (ABBREVIATIONS via teamAbbr()) on every line, so a team reads the same across the sheet.
+// "Doesn't fit" counts the rank and ★ after the name, measured to the sub-pixel: scrollWidth rounds,
+// so a line over by under 1px passed while its rank was cut off.
+// Batched: reset all, measure all, then switch. After each render and on resize.
 function compareFitNames(root) {
     const names = [...root.querySelectorAll(".cmp-opp > .cmp-name")];
     names.forEach(n => { n.textContent = n.dataset.full; });
-    names.filter(n => n.parentElement.scrollWidth > n.parentElement.clientWidth)
-        .forEach(n => { n.textContent = n.dataset.short; });
+    const range = document.createRange();
+    const over = p => {
+        range.selectNodeContents(p);
+        return range.getBoundingClientRect().right > p.getBoundingClientRect().right + 0.01;
+    };
+    const cut = new Set(names.filter(n => over(n.parentElement)).map(n => n.dataset.short));
+    names.filter(n => cut.has(n.dataset.short)).forEach(n => { n.textContent = n.dataset.short; });
 }
 window.addEventListener("resize", () => {
     if (document.getElementById("compare-modal")?.classList.contains("open")) compareFitNames(document.getElementById("compare-body"));
