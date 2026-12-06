@@ -6118,7 +6118,7 @@ function buildWeekStatsTableHtml(weekId, data = weekBallotData(weekId)) {
             const d = Math.round(1000 * (share - (prevPts[team] || 0) / (25 * prevVoters))) / 10;
             if (d > 0) shareDelta = `<span class="delta-up">+${d.toFixed(1)}</span>`;
             else if (d < 0) shareDelta = `<span class="delta-down">\u2212${(-d).toFixed(1)}</span>`;
-            shareTip += ` (${d > 0 ? "+" : d < 0 ? "\u2212" : "\u00b1"}${Math.abs(d).toFixed(1)} since last poll)`;
+            shareTip += ` (${d > 0 ? "+" : d < 0 ? "\u2212" : "\u00b1"}${Math.abs(d).toFixed(1)})`;
         }
         const histTip = `On ${s.count} of ${total} ballots · Avg ${s.avg.toFixed(1)} · Middle 80% ${_wsRangeText(s.hi, s.lo)}`;
         const teamAttr = _wsEsc(team);
@@ -6144,9 +6144,9 @@ function buildWeekStatsTableHtml(weekId, data = weekBallotData(weekId)) {
         <th></th>
         <th class="team-col">Team</th>
         <th class="ws-pts">Pts</th>
-        <th class="ws-share" title="Share of max points · change since last poll (percentage points)">Share · ±</th>
-        <th class="ws-dev" title="Standard deviation of the ranks given (teams on 85%+ of ballots)">Dev</th>
-        <th class="ws-hist-col" title="Ballots at each rank, #1 to #25 then unranked; ▲ = average rank">#1 → #25 · NR</th>
+        <th class="ws-share" title="Share of max points · change">Share · ±</th>
+        <th class="ws-dev" title="Std. dev. of ranks">Dev</th>
+        <th class="ws-hist-col" title="Ballots at each rank">#1 → #25 · NR</th>
         <th class="ws-res">Since last poll</th>
     </tr></thead><tbody>`;
     top25.forEach((team, i) => { html += buildRow(team, i + 1, (i + 1) % 5 === 0 && i < 24 ? "ws-five" : ""); });
@@ -6450,8 +6450,8 @@ function buildConferenceView(weekId) {
         <th class="team-col">Conference</th>
         <th title="Teams in the Top 25">T25</th>
         <th class="conf-pts" title="Ballot points">Pts</th>
-        <th class="conf-share" title="Share of all points · change since last poll (percentage points)">Share · ±</th>
-        <th class="conf-teams" title="Teams with votes, by points; badge = Top 25 rank">Teams</th>
+        <th class="conf-share" title="Share of all points · change">Share · ±</th>
+        <th class="conf-teams" title="Teams with votes">Teams</th>
     </tr></thead><tbody>
         ${stats.voted.map(row).join("")}
     </tbody>`;
@@ -9725,7 +9725,7 @@ function buildTeamGamesHtml(sched, teamId, records, season, opts = {}) {
         return `<tr class="${g.result ? "" : "records-game-pending"}">
             <td class="rg-date">${fmtDate(g.date)}</td>
             <td class="rg-site" title="${g.site === "N" ? "Neutral site" : g.site === "H" ? "Home" : "Away"}">${site}</td>
-            <td class="rg-opp" title="${esc(name)}">${logo}${g.oppRank ? `<span class="rg-rank" title="AP rank at game time">${g.oppRank}</span>` : ""}${g.oppSeed ? `<span class="rg-rank" title="Seed">(${g.oppSeed})</span>` : ""}${esc(name)}${recTag}${nonD1}</td>${quadCell}${markCell}
+            <td class="rg-opp">${logo}${g.oppRank ? `<span class="rg-rank" title="AP rank at game time">${g.oppRank}</span>` : ""}${g.oppSeed ? `<span class="rg-rank" title="Seed">(${g.oppSeed})</span>` : ""}${esc(name)}${recTag}${nonD1}</td>${quadCell}${markCell}
             <td class="rg-res">${res}</td>
             <td class="rg-note">${esc(g.note)}${g.postseason && !g.note ? "Postseason" : ""}</td>
         </tr>`;
@@ -10225,7 +10225,6 @@ function buildPickerTableHtml(season, data, error) {
     const row = (c, i, suggested) => {
         const fullName = conferenceDisplayName(c.key);
         const name = fullName.length > RECORDS_NAME_MAX && c.r.name && c.r.name.length < fullName.length ? c.r.name : fullName;
-        const tip = `Eligibility #${cands.indexOf(c) + 1}: SOR #${c.sorRank}, BPI #${c.bpiRank}, W-L #${c.wlRank}`;
         const games = pickerGames(season, c.key, c.id);
         const h = suggested ? "" : " tp-handle";
         // A thin rule after every 5th team (tp-five), the #25 line after the list's 25th (positional; initPickerDrag() moves both).
@@ -10233,7 +10232,7 @@ function buildPickerTableHtml(season, data, error) {
         return `<tr class="${suggested ? "tp-suggest-row" : "tp-row"} records-team-row${line}" data-team="${esc(c.key)}" data-espn="${c.id}">
             <td class="tp-num${h}">${suggested ? "" : i + 1}</td>
             <td class="${h.trim()}"><img class="logo-sm records-logo" data-team="${esc(c.key)}" data-espn="${c.id}" alt=""></td>
-            <td class="team-col${h}" title="${esc(`${fullName} · ${tip}`)}">${esc(name)}</td>
+            <td class="team-col${h}">${esc(name)}</td>
             <td class="records-wl">${c.r.wins}-${c.r.losses}</td>
             <td class="records-resume">${c.sorRank}</td>
             <td class="records-bpi records-bpi-main" title="BPI #${c.bpiRank}">${num(c.t.bpi)}</td>
@@ -11804,7 +11803,7 @@ function _rStdCols(ctx, env, m) {
         sos: { k: "sos", label: "SOS", tip: "Strength of Schedule rank (ESPN)", dir: 1, show: hasQuadsFile && Number(ctx.season) >= RESUME_FROM_SEASON,
             cell: x => x.t?.sos ?? blank, val: x => x.t?.sos ?? null },
         metrics: { k: "metrics", label: "Metrics", dir: 1, show: !!qAvail,
-            tip: `Rank by the average of the team's ${m?.label || "NET / BPI / SOR"} ranks`,
+            tip: `Avg of ${m?.label || "NET / BPI / SOR"} ranks`,
             cell: x => x.mRank ?? blank, val: x => x.mRank },
     };
 }
@@ -11812,13 +11811,13 @@ const _rPollCols = (cur, prev) => ({
     rk: { k: "rk", label: "Rk", tip: "Poll rank (points)", dir: 1, show: true, cell: x => _rRk(x.rank), val: x => x.rank ?? 999 },
     prk: { k: "prk", label: "P. Rk", tip: "Previous poll rank", dir: 1, show: !!prev,
         cell: x => `<span class="mm-dim">${x.prevRank ?? "NR"}</span>`, val: x => x.prevRank ?? 999 },
-    drk: { k: "drk", label: "ΔRk", tip: "Rank change (+ = up; NR counts as one past the last vote-getter)", dir: -1, show: !!prev,
+    drk: { k: "drk", label: "ΔRk", tip: "Rank change", dir: -1, show: !!prev,
         cell: x => _rSigned(x.dRank), val: x => x.dRank },
     pct: { k: "pct", label: "Pts %", tip: `% of max points (${25 * cur.n})`, dir: -1, show: true,
         cell: x => x.pct ? `<span title="${cur.pts[x.team] || 0} pts">${x.pct.toFixed(1)}%</span>` : "—", val: x => x.pct },
-    dpct: { k: "dpct", label: "Pts Δ%", tip: "Pts % change since the previous poll", dir: -1, show: !!prev,
+    dpct: { k: "dpct", label: "Pts Δ%", tip: "Pts % change", dir: -1, show: !!prev,
         cell: x => _rSigned(x.dPct, 1, "%"), val: x => x.dPct },
-    votes: { k: "votes", label: "Voters", tip: "Official voters who ranked the team", dir: -1, show: true,
+    votes: { k: "votes", label: "Voters", tip: "Voters who ranked the team", dir: -1, show: true,
         cell: x => `${x.votes}<span class="mm-of">/${cur.n}</span>`, val: x => x.votes },
     dvotes: { k: "dvotes", label: "ΔVoters", tip: "Voter change", dir: -1, show: !!prev,
         cell: x => _rSigned(x.dVotes, 0, "", true), val: x => x.dVotes },
@@ -12046,7 +12045,7 @@ const REPORTS = {
                 { k: "rk", label: "Rk", tip: "Poll rank (points)", dir: 1, cell: x => _rRk(x.rank), val: x => x.rank ?? 999 },
                 S.metrics,
                 { k: "gap", label: "Gap", dir: -1, sep: true,
-                    tip: "Metrics rank − poll rank (unranked = 26): + = the poll ranks the team higher than its metrics, − = lower",
+                    tip: "Metrics rank − poll rank",
                     cell: x => x.gap == null ? "—" : `<span class="${Math.abs(x.gap) >= 5 ? "rpt-big" : ""}">${_rSigned(x.gap, 0, "", true)}</span>`,
                     val: x => x.gap },
                 S.wl, { ...S.conf, sep: true }, S.q1, S.net, S.bpiRk, S.sor, S.sos,
@@ -12098,7 +12097,7 @@ const REPORTS = {
             const cols = [
                 { k: "rk", label: "Userpoll", tip: "Userpoll rank (points)", dir: 1, cell: x => _rRk(x.rank), val: x => x.rank ?? 999 },
                 { k: "ap", label: "AP", tip: "AP rank (ESPN)", dir: 1, cell: x => x.ap ?? "NR", val: x => x.ap ?? 999 },
-                { k: "diff", label: "Diff", dir: -1, sep: true, tip: "AP rank − Userpoll rank (NR = 26): + = the Userpoll ranks the team higher",
+                { k: "diff", label: "Diff", dir: -1, sep: true, tip: "AP rank − Userpoll rank",
                     cell: x => `<span class="${Math.abs(x.diff) >= 5 ? "rpt-big" : ""}">${_rSigned(x.diff, 0, "", true)}</span>`, val: x => x.diff },
                 { k: "pct", label: "UP %", tip: `Userpoll % of max points (${25 * cur.n})`, dir: -1,
                     cell: x => x.pct ? `${x.pct.toFixed(1)}%` : "—", val: x => x.pct },
@@ -12107,7 +12106,7 @@ const REPORTS = {
                 { k: "dpct", label: "Δ%", tip: "Userpoll % − AP %", dir: -1, sep: true,
                     cell: x => _rSigned(x.dPct, 1, "%", true), val: x => x.dPct },
                 S.metrics,
-                { k: "closer", label: "Closer", tip: "Which poll is nearer the metrics rank", dir: 1, sep: true, show: S.metrics.show,
+                { k: "closer", label: "Closer", tip: "Poll nearer the metrics rank", dir: 1, sep: true, show: S.metrics.show,
                     cell: x => x.closer ? `<span class="rpt-closer${x.closer === "=" ? " mm-dim" : ""}">${x.closer}</span>` : "—", val: x => x.closer ?? null },
                 S.wl, S.bpiRk, S.sor,
             ];
@@ -12157,13 +12156,13 @@ const REPORTS = {
             const cols = [
                 P.rk, P.prk, { ...P.drk, sep: true },
                 { k: "pts", label: "Pts", dir: -1, cell: x => x.pts, val: x => x.pts },
-                { k: "margin", label: "Line", dir: -1, tip: "Points above #26 (inside the top 25) or behind #25 (outside)",
+                { k: "margin", label: "Line", dir: -1, tip: "Points from the Top 25 cutoff",
                     cell: x => _rSigned(x.margin, 0, "", true), val: x => x.margin },
                 P.votes, { ...P.dvotes, sep: true },
-                { k: "trend", label: "Trend", sep: true, tip: `Rank in the last ${trendTabs.length} polls (${trendTabs.map(_rWeekShort).join(", ")})`,
+                { k: "trend", label: "Trend", sep: true, tip: `Rank in the last ${trendTabs.length} polls`,
                     cell: x => `<span class="rpt-trend">${x.trend.map((r, i) => i === x.trend.length - 1 ? `<b>${r ?? "NR"}</b>` : `<span class="mm-dim">${r ?? "NR"}</span>`).join(" ")}</span>` },
                 S.wl, S.conf, S.q1, S.net, S.bpiRk, { ...S.sor, sep: ctx.latest },
-                { k: "next", label: "Next", tip: "Next game (ET date on hover)", show: ctx.latest && !!quadsAvailable(ctx.season), cell: nextCell },
+                { k: "next", label: "Next", tip: "Next game", show: ctx.latest && !!quadsAvailable(ctx.season), cell: nextCell },
             ];
             return {
                 rows, cols,
@@ -12204,14 +12203,14 @@ const REPORTS = {
             const cols = [
                 { k: "pre", label: "First", tip: `Rank in the first poll (${first})`, dir: 1, cell: x => x.pre ?? "NR", val: x => _r26(x.pre) },
                 { k: "now", label: "Now", tip: `Rank in this poll (${ctx.weekLabel})`, dir: 1, cell: x => x.now ?? "NR", val: x => _r26(x.now) },
-                { k: "d", label: "Δ", tip: "Spots gained since the first poll (NR = 26)", dir: -1, sep: true, cell: x => _rSigned(x.d), val: x => x.d },
+                { k: "d", label: "Δ", tip: "Spots gained since the first poll", dir: -1, sep: true, cell: x => _rSigned(x.d), val: x => x.d },
                 { k: "path", label: "Path", sep: true, tip: `Rank in each poll, ${first} → ${ctx.weekLabel}`,
                     cell: x => `<span class="rpt-path">${x.path.map(r => `<span class="rpt-cell rpt-t${r == null ? 0 : r === 1 ? 1 : r <= 5 ? 2 : r <= 10 ? 3 : r <= 15 ? 4 : 5}" title="${r ?? "NR"}"></span>`).join("")}</span>` },
                 { k: "peak", label: "Peak", tip: "Best rank (× polls there)", dir: 1,
                     cell: x => `${x.peak}${x.peakN > 1 ? `<span class="mm-of">×${x.peakN}</span>` : ""}`, val: x => x.peak - x.peakN / 100 },
-                { k: "low", label: "Low", tip: "Worst rank (NR if ever unranked)", dir: 1, sep: true, cell: x => x.low ?? "NR", val: x => _r26(x.low) },
+                { k: "low", label: "Low", tip: "Worst rank", dir: 1, sep: true, cell: x => x.low ?? "NR", val: x => _r26(x.low) },
                 { k: "ranked", label: "Ranked", tip: "Polls in the top 25", dir: -1, cell: x => `${x.ranked}<span class="mm-of">/${N}</span>`, val: x => x.ranked },
-                { k: "streak", label: "Streak", tip: "Consecutive polls in the top 25, through this one", dir: -1, sep: true,
+                { k: "streak", label: "Streak", tip: "Consecutive polls in the Top 25", dir: -1, sep: true,
                     cell: x => x.streak || "—", val: x => x.streak },
                 S.wl, S.bpiRk, S.sor,
             ];
@@ -12274,10 +12273,10 @@ const REPORTS = {
                 { k: "b", label: "Opponent", sep: true, cell: x => teamCell(x.B), val: x => _r26(x.B.rank) + (x.B.rank ? 0 : 1), dir: 1 },
                 { k: "pa", label: "Win %", tip: "Team's chance to win (BPI)", dir: -1,
                     cell: x => x.pA == null ? "—" : `${Math.round(x.pA * 100)}%`, val: x => x.pA },
-                { k: "line", label: "Line", tip: "Team's BPI margin (− = favored by)", dir: 1,
+                { k: "line", label: "Line", tip: "BPI spread", dir: 1,
                     cell: x => x.margin == null ? "—" : Math.abs(x.margin) < 0.05 ? "PK" : `${x.margin > 0 ? "−" : "+"}${Math.abs(x.margin).toFixed(1)}`, val: x => x.margin == null ? null : -x.margin },
                 { k: "stakes", label: "Stakes", dir: -1, sep: true,
-                    tip: "Poll spots at risk: for each top-25 team, (26 − its rank) × its chance to lose",
+                    tip: "Poll spots at risk",
                     cell: x => x.stakes == null ? "—" : `<span class="${x.stakes >= 8 ? "rpt-big" : ""}">${x.stakes.toFixed(1)}</span>`, val: x => x.stakes },
             ];
             const fetched = qd.fetched ? ` · schedules as of ${new Date(qd.fetched).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "";
@@ -12346,12 +12345,12 @@ const REPORTS = {
                 { k: "wk", label: "Poll", tip: "The poll that followed the loss", dir: -1, cell: x => _wsEsc(_rWeekShort(x.tab)), val: x => x.wk },
                 { k: "before", label: "Before", tip: "Rank in the poll before the loss", dir: 1, cell: x => x.before, val: x => x.before },
                 { k: "after", label: "After", tip: "Rank in the next poll", dir: 1, cell: x => _rRk(x.after), val: x => x.after ?? 999 },
-                { k: "d", label: "ΔRk", tip: "Rank change (unranked = 26)", dir: 1, sep: true, cell: x => _rSigned(x.d), val: x => x.d },
+                { k: "d", label: "ΔRk", tip: "Rank change", dir: 1, sep: true, cell: x => _rSigned(x.d), val: x => x.d },
                 { k: "games", label: "Losses", cell: x => `<div class="ws-res-list">${x.losses.map(l => chip(x, l)).join("")}</div>` },
                 { k: "wl", label: "W-L", tip: "Record between the two polls", dir: -1, sep: true, cell: x => `${x.nW}-${x.nL}`, val: x => x.nW - x.nL * 1.01 },
-                { k: "sev", label: "Sev", tip: "Total loss severity (losses below 0 count 0)", dir: -1, cell: x => sevText(x.sev), val: x => x.sev },
-                { k: "exp", label: "Exp", tip: "Expected rank change for these losses (season fit)", dir: 1, cell: x => _rSigned(x.exp, 1, "", true), val: x => x.exp },
-                { k: "vs", label: "vs Exp", dir: 1, sep: true, tip: "Actual − expected rank change: − = punished more than usual, + = less",
+                { k: "sev", label: "Sev", tip: "Total loss severity", dir: -1, cell: x => sevText(x.sev), val: x => x.sev },
+                { k: "exp", label: "Exp", tip: "Expected rank change", dir: 1, cell: x => _rSigned(x.exp, 1, "", true), val: x => x.exp },
+                { k: "vs", label: "vs Exp", dir: 1, sep: true, tip: "Actual − expected rank change",
                     cell: x => _rSigned(x.vs, 1), val: x => x.vs },
             ];
             const sevPer10 = fit ? fit[2] * 10 : 0;
