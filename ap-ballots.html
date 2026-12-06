@@ -1196,7 +1196,6 @@ kbd {
    columns (quadColumnsHtml()), then the schedule as Results / Upcoming, styled like the Week and
    Year detail rows: no stripes, hairline rules, small uppercase section labels. */
 #season-stats-table.season-teampicker > tbody > tr.records-games-row > td { padding: 12px 12px 16px; cursor: default; }
-.rg-tool .ws-x-top { margin-bottom: 14px; align-items: baseline; }
 .rg-quad-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 14px; margin-bottom: 14px; }
 .rgq-head { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--text-xs); color: var(--color-muted); padding-bottom: 3px; margin-bottom: 3px; border-bottom: 1px solid var(--color-border-spread); font-variant-numeric: tabular-nums; }
 .rgq-head b { color: var(--color-ink); font-weight: 600; }
@@ -11565,17 +11564,6 @@ return `<div class="records-games">
         ${gamesTable(games.map(line).join(""))}
     </div>`;
 }
-const kpi=(v,l)=>`<div class="ws-x-kpi"><span class="ws-x-kpi-v">${v}</span><span class="ws-x-kpi-l">${l}</span></div>`;
-const t=teamKey?qd?.teams?.[teamKey]:null;
-const signed=v=>(v>0?"+":v<0?"−":"")+ Math.abs(v).toFixed(1);
-const kpis=kpi(wl(s.overall),"record")
-+(s.conf.wins + s.conf.losses?kpi(wl(s.conf),"conf"):"")
-+ kpi(wl(s.home),"home")+ kpi(wl(s.away),"away")+ kpi(wl(s.neutral),"neutral")
-+(s.vsTop25.wins + s.vsTop25.losses?kpi(wl(s.vsTop25),"vs AP top 25"):"")
-+(s.nonD1.wins + s.nonD1.losses?kpi(wl(s.nonD1),"non-D1"):"")
-+(t?.sos!=null?kpi(`#${t.sos}`,"SOS"):"")
-+(t?.rank!=null?kpi(`#${t.rank}`,`${qd.source==="net"?"NET":"BPI"} rank`):"")
-+(t?.off!=null&&t?.def!=null?kpi(`${signed(t.off)} / ${signed(t.def)}`,"BPI off / def"):"");
 const played=games.filter(g=>g.result||g.state==="in");
 const upcoming=games.filter(g=>!g.result&&g.state!=="in");
 const section=(label,n)=>`<tr class="rg-section"><td colspan="7">${label}${n?`<span class="rg-section-n">${n}</span>`:""}</td></tr>`;
@@ -11589,8 +11577,7 @@ const rows=(hideResults?hide(results):results)
 +(more>0?`<tr class="rg-more-row"><td colspan="7"><button type="button" class="rg-more-btn" data-n="${more}">Show ${more} more</button></td></tr>`:"");
 const quadCols=teamKey?quadColumnsHtml(games,season,teamKey,records):"";
 return `<div class="records-games rg-tool">
-        <div class="ws-x-top"><div class="ws-x-kpis">${kpis}</div>${stale}</div>
-        ${quadCols}${gamesTable(rows)}
+        ${stale?`<div class="records-splits">${stale}</div>`:""}${quadCols}${gamesTable(rows)}
     </div>`;
 }
 function recordsNoteHtml(currentYear,data){

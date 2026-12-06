@@ -9672,8 +9672,7 @@ function quadColumnsHtml(games, season, teamKey, records) {
 const RG_TOOL_UPCOMING = 5;
 
 // One team's games: split summary + one line per game (completed, live, then upcoming).
-// opts.tool (Ranking Tool rows, toggleTeamGames()): key numbers (record splits, SOS, rank, off / def)
-// in place of the split summary, then the Q1–Q4 columns, then the next RG_TOOL_UPCOMING games under
+// opts.tool (Ranking Tool rows, toggleTeamGames()): no split summary; the Q1–Q4 columns, then the next RG_TOOL_UPCOMING games under
 // "Upcoming"; "Show N more" reveals the full schedule: Results (played games) above, all of Upcoming.
 // With no upcoming games (season over) Results show from the start.
 function buildTeamGamesHtml(sched, teamId, records, season, opts = {}) {
@@ -9739,18 +9738,7 @@ function buildTeamGamesHtml(sched, teamId, records, season, opts = {}) {
     </div>`;
     }
 
-    // Ranking Tool: key numbers, Q1–Q4 columns, then Results and Upcoming.
-    const kpi = (v, l) => `<div class="ws-x-kpi"><span class="ws-x-kpi-v">${v}</span><span class="ws-x-kpi-l">${l}</span></div>`;
-    const t = teamKey ? qd?.teams?.[teamKey] : null;
-    const signed = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
-    const kpis = kpi(wl(s.overall), "record")
-        + (s.conf.wins + s.conf.losses ? kpi(wl(s.conf), "conf") : "")
-        + kpi(wl(s.home), "home") + kpi(wl(s.away), "away") + kpi(wl(s.neutral), "neutral")
-        + (s.vsTop25.wins + s.vsTop25.losses ? kpi(wl(s.vsTop25), "vs AP top 25") : "")
-        + (s.nonD1.wins + s.nonD1.losses ? kpi(wl(s.nonD1), "non-D1") : "")
-        + (t?.sos != null ? kpi(`#${t.sos}`, "SOS") : "")
-        + (t?.rank != null ? kpi(`#${t.rank}`, `${qd.source === "net" ? "NET" : "BPI"} rank`) : "")
-        + (t?.off != null && t?.def != null ? kpi(`${signed(t.off)} / ${signed(t.def)}`, "BPI off / def") : "");
+    // Ranking Tool: Q1–Q4 columns, then Results and Upcoming (no key-numbers header since 2026-12-05).
     const played = games.filter(g => g.result || g.state === "in");
     const upcoming = games.filter(g => !g.result && g.state !== "in");
     const section = (label, n) => `<tr class="rg-section"><td colspan="7">${label}${n ? `<span class="rg-section-n">${n}</span>` : ""}</td></tr>`;
@@ -9764,8 +9752,7 @@ function buildTeamGamesHtml(sched, teamId, records, season, opts = {}) {
         + (more > 0 ? `<tr class="rg-more-row"><td colspan="7"><button type="button" class="rg-more-btn" data-n="${more}">Show ${more} more</button></td></tr>` : "");
     const quadCols = teamKey ? quadColumnsHtml(games, season, teamKey, records) : "";
     return `<div class="records-games rg-tool">
-        <div class="ws-x-top"><div class="ws-x-kpis">${kpis}</div>${stale}</div>
-        ${quadCols}${gamesTable(rows)}
+        ${stale ? `<div class="records-splits">${stale}</div>` : ""}${quadCols}${gamesTable(rows)}
     </div>`;
 }
 
