@@ -9399,20 +9399,14 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         } else table.innerHTML = html;
         const noteEl = title.querySelector(".records-title-note");
         if (noteEl) {
-            noteEl.innerHTML = (isPicker && table.querySelector("tbody.tp-body")
-                ? `<span class="records-retry tp-suggest">${_pickerSuggest ? "Hide" : "Show"} Suggested</span> · ` : "")
-                + (isPicker && data && !isApMode && Number(currentYear) >= SHARE_FIRST_YEAR
-                ? `<span class="records-retry tp-share">Share</span> · ` : "")
-                + (isPicker && table.querySelector("tr.tp-row")
-                ? `<span class="records-retry tp-reset">Clear</span> · ` : "")
-                + recordsNoteHtml(currentYear, data);
+            // Ranking Tool: Share and Clear buttons before the ESPN time (Suggested is a button under the list).
+            const btns = (isPicker && data && !isApMode && Number(currentYear) >= SHARE_FIRST_YEAR && table.querySelector("tr.tp-row")
+                ? `<button type="button" class="tp-title-btn tp-share">Share</button>` : "")
+                + (isPicker && table.querySelector("tr.tp-row") ? `<button type="button" class="tp-title-btn tp-reset">Clear</button>` : "");
+            noteEl.innerHTML = (btns ? `<span class="tp-title-btns">${btns}</span>` : "") + recordsNoteHtml(currentYear, data);
             noteEl.querySelector(".tp-share")?.addEventListener("click", () => {
                 document.getElementById("season-stats-modal").classList.remove("open");
                 showShareImage({ src: "tool", season: currentYear });
-            });
-            noteEl.querySelector(".tp-suggest")?.addEventListener("click", () => {
-                _pickerSuggest = !_pickerSuggest;
-                render(...last);
             });
             noteEl.querySelector(".tp-reset")?.addEventListener("click", () => {
                 if (!confirm("Remove every team from your list?")) return;
@@ -9422,6 +9416,13 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
             });
         }
         initRecordsConfDropdown(table, name => { _recordsConf = name; render(...last); });
+        table.querySelector(".tp-suggest-btn")?.addEventListener("click", e => {
+            e.stopPropagation();
+            _pickerSuggest = !_pickerSuggest;
+            render(...last);
+            // Keep focus on the toggle for keyboard users (the button is rebuilt by the render).
+            table.querySelector(".tp-suggest-btn")?.focus({ preventScroll: true });
+        });
         table.querySelector(".records-retry")?.addEventListener("click", () =>
             showSeasonRecords(currentYear, isApMode, activeTab));
         initRecordsLogos(table);
@@ -9600,8 +9601,16 @@ function toggleTeamGames(tr, season, records, forceOpen = false) {
     const cell = row.firstElementChild;
     const load = () => fetchTeamSchedule(id, season).then(sched => {
         if (!row.isConnected) return;
-        cell.innerHTML = buildTeamGamesHtml(sched, id, records, season);
+        const tool = !!tr.closest("table.season-teampicker");
+        cell.innerHTML = buildTeamGamesHtml(sched, id, records, season, { tool });
         initRecordsLogos(cell);
+        // Ranking Tool: "Show N more" / "Show fewer" upcoming games (not kept across re-renders).
+        cell.querySelector(".rg-more-btn")?.addEventListener("click", e => {
+            e.stopPropagation();
+            const wrap = cell.querySelector(".rg-tool");
+            const open = wrap.classList.toggle("rg-more-open");
+            e.currentTarget.textContent = open ? "Show fewer" : `Show ${e.currentTarget.dataset.n} more`;
+        });
     }, err => {
         if (!row.isConnected) return;
         cell.innerHTML = `<div class="records-games-msg">Couldn't load games from ESPN (${err.message.replace(/[<>&]/g, "")}).
@@ -9611,8 +9620,63 @@ function toggleTeamGames(tr, season, records, forceOpen = false) {
     load();
 }
 
+// Ranking Tool game lists: the team's completed D1 games in four columns, Q1–Q4, above the schedule.
+// Each column's head shows its W-L; games are wins then losses, date order within each. A game's
+// quad comes from the snapshot (quadOfGame()), else pickerRecentQuad() for games played since.
+// Each line: date (MM/DD), site, logo, short name (shortTeamName()), the opponent's current NET / BPI rank
+// (what sets the quad), then a value in win / loss colour that follows the Recent Games switch (pickerShowMode()):
+// the score (Score, and Quad, since the column already says the quad), the opponent's BPI rating, SOR rank
+// (#12) or W-L (records); ★ on Quad 1A wins (markOfGame()). Non-D1 games have no quad and are left out.
+// "" when the team has no quad data.
+function quadColumnsHtml(games, season, teamKey, records) {
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const qd = _quadsData[season];
+    if (!qd?.games?.[teamKey]) return "";
+    const cols = { 1: [], 2: [], 3: [], 4: [] };
+    for (const g of games) {
+        if (g.result !== "W" && g.result !== "L") continue;
+        const q = quadOfGame(season, teamKey, g) || pickerRecentQuad(season, teamKey, g);
+        if (cols[q]) cols[q].push(g);
+    }
+    const fmtDate = iso => new Date(iso).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit" });   // "11/18"
+    const mode = pickerShowMode();
+    const value = g => {
+        const t = g.opp.key ? qd.teams?.[g.opp.key] : null;
+        if (mode === "bpi") return t?.bpi == null ? "—" : (t.bpi > 0 ? "+" : t.bpi < 0 ? "−" : "") + Math.abs(t.bpi).toFixed(1);
+        if (mode === "sor") return t?.sor == null ? "—" : `#${t.sor}`;
+        if (mode === "record") { const r = records?.byId?.[g.opp.id]; return r ? `${r.wins}-${r.losses}` : "—"; }
+        return `${g.us}-${g.them}`;
+    };
+    const item = g => {
+        const name = g.opp.key ? shortTeamName(g.opp.key) : g.opp.name || "?";
+        const logo = g.opp.key
+            ? `<img class="records-opp-logo records-logo" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
+            : logoFillerHtml("records-opp-logo", name, "");
+        const rank = g.opp.key ? qd.teams?.[g.opp.key]?.rank : null;
+        const star = g.result === "W" && markOfGame(season, teamKey, g)?.star ? `<span class="rg-star">★</span>` : "";
+        return `<li class="rgq-game ${g.result === "W" ? "ws-win" : "ws-loss"}">`
+            + `<span class="rgq-date">${fmtDate(g.date)}</span><span class="ws-opp-site">${g.site === "H" ? "vs" : g.site === "A" ? "@" : "N"}</span>${logo}`
+            + `<span class="rgq-name">${esc(name)}</span>${rank ? `<span class="rgq-rank">${rank}</span>` : ""}`
+            + `<span class="rgq-score">${star}${value(g)}</span></li>`;
+    };
+    return `<div class="rg-quad-cols">${[1, 2, 3, 4].map(q => {
+        const list = cols[q];
+        const w = list.filter(g => g.result === "W"), l = list.filter(g => g.result === "L");
+        return `<div class="rgq-col"><div class="rgq-head"><b>Q${q}</b><span>${w.length}-${l.length}</span></div>`
+            + (list.length ? `<ul>${[...w, ...l].map(item).join("")}</ul>` : `<div class="rgq-none">No games</div>`) + `</div>`;
+    }).join("")}</div>`;
+}
+
+// Ranking Tool game lists show the next RG_TOOL_UPCOMING unplayed games; "Show N more" reveals the full
+// schedule (Results included).
+const RG_TOOL_UPCOMING = 5;
+
 // One team's games: split summary + one line per game (completed, live, then upcoming).
-function buildTeamGamesHtml(sched, teamId, records, season) {
+// opts.tool (Ranking Tool rows, toggleTeamGames()): key numbers (record splits, SOS, rank, off / def)
+// in place of the split summary, then the Q1–Q4 columns, then the next RG_TOOL_UPCOMING games under
+// "Upcoming"; "Show N more" reveals the full schedule: Results (played games) above, all of Upcoming.
+// With no upcoming games (season over) Results show from the start.
+function buildTeamGamesHtml(sched, teamId, records, season, opts = {}) {
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const games = sched.games;
     if (!games.length) return `<div class="records-games-msg">No games listed by ESPN.</div>`;
@@ -9630,11 +9694,16 @@ function buildTeamGamesHtml(sched, teamId, records, season) {
     const showQuads = !!(teamKey && qd?.games?.[teamKey]);
     const showMarks = !!(teamKey && qd?.marks?.[teamKey]);
     const quadTip = qd ? (qd.source === "net" ? "NET quadrant" : "BPI quadrant (unofficial)") : "";
-    const lines = games.map(g => {
+    // Ranking Tool: the opponent's current NET / BPI rank (what sets the quad) right of the quad tag: "Q4 – 230".
+    const oppQuadRank = (g, dash = "") => {
+        const r = opts.tool && g.opp.key ? qd?.teams?.[g.opp.key]?.rank : null;
+        return r ? `<span class="rgq-rank">${dash}${r}</span>` : "";
+    };
+    const line = g => {
         const site = g.site === "H" ? "vs" : g.site === "A" ? "@" : "N";
         const quad = showQuads ? quadOfGame(season, teamKey, g) : null;
         // Always emit the quad cell (empty when there's no data) so every team's list has the same columns.
-        const quadCell = `<td class="rg-quad">${quad ? `<span class="rg-quad-tag rg-q${quad}" title="${quadTip}">Q${quad}</span>` : ""}</td>`;
+        const quadCell = `<td class="rg-quad">${quad ? `<span class="rg-quad-tag rg-q${quad}" title="${quadTip}">Q${quad}</span>` : ""}${quad ? oppQuadRank(g, "– ") : oppQuadRank(g)}</td>`;
         // Wins: ★ on star wins + the win quality; losses: the severity (resumeMarks()); same always-present cell.
         const mark = showMarks && g.result ? markOfGame(season, teamKey, g) : null;
         const markCell = `<td class="rg-mark">${mark?.qual != null
@@ -9660,11 +9729,43 @@ function buildTeamGamesHtml(sched, teamId, records, season) {
             <td class="rg-res">${res}</td>
             <td class="rg-note">${esc(g.note)}${g.postseason && !g.note ? "Postseason" : ""}</td>
         </tr>`;
-    }).join("");
+    };
     const stale = sched.stale ? `<span class="records-note"> · couldn't refresh (${esc(sched.stale)})</span>` : "";
-    return `<div class="records-games">
+    const gamesTable = rows => `<table class="records-games-table"><colgroup><col class="rg-c-date"><col class="rg-c-site"><col class="rg-c-opp"><col class="rg-c-quad"><col class="rg-c-mark"><col class="rg-c-res"><col class="rg-c-note"></colgroup><tbody>${rows}</tbody></table>`;
+    if (!opts.tool) {
+        return `<div class="records-games">
         <div class="records-splits">${summary}${stale}</div>
-        <table class="records-games-table"><colgroup><col class="rg-c-date"><col class="rg-c-site"><col class="rg-c-opp"><col class="rg-c-quad"><col class="rg-c-mark"><col class="rg-c-res"><col class="rg-c-note"></colgroup><tbody>${lines}</tbody></table>
+        ${gamesTable(games.map(line).join(""))}
+    </div>`;
+    }
+
+    // Ranking Tool: key numbers, Q1–Q4 columns, then Results and Upcoming.
+    const kpi = (v, l) => `<div class="ws-x-kpi"><span class="ws-x-kpi-v">${v}</span><span class="ws-x-kpi-l">${l}</span></div>`;
+    const t = teamKey ? qd?.teams?.[teamKey] : null;
+    const signed = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
+    const kpis = kpi(wl(s.overall), "record")
+        + (s.conf.wins + s.conf.losses ? kpi(wl(s.conf), "conf") : "")
+        + kpi(wl(s.home), "home") + kpi(wl(s.away), "away") + kpi(wl(s.neutral), "neutral")
+        + (s.vsTop25.wins + s.vsTop25.losses ? kpi(wl(s.vsTop25), "vs AP top 25") : "")
+        + (s.nonD1.wins + s.nonD1.losses ? kpi(wl(s.nonD1), "non-D1") : "")
+        + (t?.sos != null ? kpi(`#${t.sos}`, "SOS") : "")
+        + (t?.rank != null ? kpi(`#${t.rank}`, `${qd.source === "net" ? "NET" : "BPI"} rank`) : "")
+        + (t?.off != null && t?.def != null ? kpi(`${signed(t.off)} / ${signed(t.def)}`, "BPI off / def") : "");
+    const played = games.filter(g => g.result || g.state === "in");
+    const upcoming = games.filter(g => !g.result && g.state !== "in");
+    const section = (label, n) => `<tr class="rg-section"><td colspan="7">${label}${n ? `<span class="rg-section-n">${n}</span>` : ""}</td></tr>`;
+    const hide = html => html.replace(/<tr class="/g, '<tr class="rg-more ');
+    const hideResults = upcoming.length > 0;
+    const results = played.length ? section("Results", played.length) + played.map(line).join("") : "";
+    const more = (hideResults ? played.length : 0) + Math.max(0, upcoming.length - RG_TOOL_UPCOMING);
+    const rows = (hideResults ? hide(results) : results)
+        + (upcoming.length ? section("Upcoming", upcoming.length)
+            + upcoming.map((g, i) => i < RG_TOOL_UPCOMING ? line(g) : hide(line(g))).join("") : "")
+        + (more > 0 ? `<tr class="rg-more-row"><td colspan="7"><button type="button" class="rg-more-btn" data-n="${more}">Show ${more} more</button></td></tr>` : "");
+    const quadCols = teamKey ? quadColumnsHtml(games, season, teamKey, records) : "";
+    return `<div class="records-games rg-tool">
+        <div class="ws-x-top"><div class="ws-x-kpis">${kpis}</div>${stale}</div>
+        ${quadCols}${gamesTable(rows)}
     </div>`;
 }
 
@@ -9929,10 +10030,11 @@ const PICKER_SUGGEST = 50;      // "Show Suggested": the most eligible teams not
 let _pickerSuggest = false;     // Suggested section shown (title note's Show / Hide Suggested)
 let _pickerSearchRefocus = false, _pickerSearchText = "";   // search focus + text to restore after a re-render
 const _pickerRecent = {};   // season → {espnId: [game]} finished since the quads snapshot
-// What the Recent Games chips show after the opponent logo (switch "Score BPI Record Quad" in the column header):
-// the game score, the opponent's current BPI rating, the opponent's current W-L, or the game's quadrant.
+// What the Recent Games chips show after the opponent logo (switch "Score BPI SOR Record Quad" in the column header):
+// the game score, the opponent's current BPI rating, SOR rank or W-L, or the game's quadrant. It also picks the
+// value at the right of each game in the expanded rows' Q1–Q4 columns (quadColumnsHtml()), in place of the score.
 // Saved per viewer in localStorage pickerShow.
-const PICKER_SHOW = [["score", "Score"], ["bpi", "BPI"], ["record", "Record"], ["quad", "Quad"]];
+const PICKER_SHOW = [["score", "Score"], ["bpi", "BPI"], ["sor", "SOR"], ["record", "Record"], ["quad", "Quad"]];
 function pickerShowMode() {
     try { const v = localStorage.getItem("pickerShow"); if (PICKER_SHOW.some(([k]) => k === v)) return v; } catch { }
     return "score";
@@ -10073,8 +10175,8 @@ function buildPickerTableHtml(season, data, error) {
         <th title="Strength of Record rank">SOR</th>
         <th title="Pts above avg D1 team per 70 poss.">BPI</th>
         ${[1, 2, 3, 4].map(q => `<th class="records-quad-col${q === 1 ? " records-q1-col" : ""}${q === 4 ? " records-q4-col" : ""}" title="${quadTip}">Q${q}</th>`).join("")}${resumeMarkHeads()}
-        <th class="records-opps-col tp-wins-col">Recent Games<span class="records-switch tp-show-switch">${PICKER_SHOW.map(([k, l]) =>
-            `<span class="records-view${pickerShowMode() === k ? " active" : ""}" data-show="${k}">${l}</span>`).join("")}</span></th><th></th>
+        <th class="records-opps-col tp-wins-col">Recent Games<span class="tp-show-switch" role="group" aria-label="Recent games show">${PICKER_SHOW.map(([k, l]) =>
+            `<button type="button" class="records-view${pickerShowMode() === k ? " active" : ""}" data-show="${k}" aria-pressed="${pickerShowMode() === k}">${l}</button>`).join("")}</span></th><th></th>
     </tr></thead>`;
     const msg = text => `${head}<tbody><tr><td colspan="${COLS}" class="records-msg">${text}</td></tr></tbody>`;
     if (!data) return msg(error ? `Couldn't load records from ESPN (${esc(error)}). <span class="records-retry">Retry</span>` : "Loading");
@@ -10097,6 +10199,7 @@ function buildPickerTableHtml(season, data, error) {
     // Chip value after the logo: score, the opponent's current BPI / W-L, or the game's quad ("—" for non-D1 or missing).
     const chipValue = g => {
         if (show === "bpi") { const b = g.opp.key ? qd.teams[g.opp.key]?.bpi : null; return b == null ? "—" : num(b); }
+        if (show === "sor") { const r = g.opp.key ? qd.teams[g.opp.key]?.sor : null; return r == null ? "—" : `#${r}`; }
         if (show === "record") { const r = g.opp.key ? data.byId[g.opp.id] : null; return r ? `${r.wins}-${r.losses}` : "—"; }
         if (show === "quad") return g.quad ? `Q${g.quad}` : "—";
         return `${g.us}-${g.them}`;
@@ -10114,7 +10217,9 @@ function buildPickerTableHtml(season, data, error) {
             ? `<img class="records-opp-logo records-logo" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
             : src ? `<img class="records-opp-logo" src="${esc(src)}" data-filler="${esc(name)}" alt="">`
             : logoFillerHtml("records-opp-logo", name, "");
-        return `<span class="ws-opp ${g.result === "W" ? "ws-win" : "ws-loss"}"${g.opp.key ? ` data-team="${esc(g.opp.key)}"` : ""} title="${tip}"><span class="ws-opp-site">${g.site === "H" ? "vs" : g.site === "A" ? "@" : "N"}</span>${logo}<span class="ws-opp-score">${chipValue(g)}</span></span>`;
+        // Three-digit scores ("110-100") get a tighter label so they stay inside the 69px chip.
+        const value = chipValue(g);
+        return `<span class="ws-opp ${g.result === "W" ? "ws-win" : "ws-loss"}"${g.opp.key ? ` data-team="${esc(g.opp.key)}"` : ""} title="${tip}"><span class="ws-opp-site">${g.site === "H" ? "vs" : g.site === "A" ? "@" : "N"}</span>${logo}<span class="ws-opp-score${value.length >= 7 ? " tp-long" : ""}">${value}</span></span>`;
     };
     // One team row: listed (tp-row: drag handle, #, ✕) or suggested (tp-suggest-row: no #, + to add).
     const row = (c, i, suggested) => {
@@ -10123,7 +10228,9 @@ function buildPickerTableHtml(season, data, error) {
         const tip = `Eligibility #${cands.indexOf(c) + 1}: SOR #${c.sorRank}, BPI #${c.bpiRank}, W-L #${c.wlRank}`;
         const games = pickerGames(season, c.key, c.id);
         const h = suggested ? "" : " tp-handle";
-        return `<tr class="${suggested ? "tp-suggest-row" : "tp-row"} records-team-row${!suggested && i === 24 ? " records-t25-end" : ""}" data-team="${esc(c.key)}" data-espn="${c.id}">
+        // A thin rule after every 5th team (tp-five), the #25 line after the list's 25th (positional; initPickerDrag() moves both).
+        const line = !suggested && i === 24 ? " records-t25-end" : i % 5 === 4 ? " tp-five" : "";
+        return `<tr class="${suggested ? "tp-suggest-row" : "tp-row"} records-team-row${line}" data-team="${esc(c.key)}" data-espn="${c.id}">
             <td class="tp-num${h}">${suggested ? "" : i + 1}</td>
             <td class="${h.trim()}"><img class="logo-sm records-logo" data-team="${esc(c.key)}" data-espn="${c.id}" alt=""></td>
             <td class="team-col${h}" title="${esc(`${fullName} · ${tip}`)}">${esc(name)}</td>
@@ -10139,12 +10246,13 @@ function buildPickerTableHtml(season, data, error) {
     };
     const body = order.length ? order.map((k, i) => row(byKey.get(k), i, false)).join("")
         : `<tr><td colspan="${COLS}" class="records-msg">No teams yet. Search above to add one.</td></tr>`;
-    // Suggested: the PICKER_SUGGEST most eligible teams not already on the list (so none of its top 25).
+    // Suggested: the PICKER_SUGGEST most eligible teams not already on the list (so none of its top 25),
+    // under a "Suggested" label with a Hide button; closed, a "Show suggested teams" button (.tp-suggest-btn).
     const listed = new Set(order);
     const suggest = _pickerSuggest
-        ? `<tbody class="tp-suggest-body"><tr class="tp-suggest-head"><td colspan="${COLS}">Suggested</td></tr>${cands
+        ? `<tbody class="tp-suggest-body"><tr class="tp-suggest-head"><td colspan="${COLS}">Suggested<button type="button" class="tp-suggest-btn tp-suggest-hide">Hide</button></td></tr>${cands
             .filter(c => !listed.has(c.key)).slice(0, PICKER_SUGGEST).map((c, i) => row(c, i, true)).join("")}</tbody>`
-        : "";
+        : `<tbody class="tp-suggest-toggle"><tr><td colspan="${COLS}"><button type="button" class="ws-rv-toggle tp-suggest-btn">Show suggested teams</button></td></tr></tbody>`;
     return `${caption}${head}<tbody class="tp-body">${body}</tbody>${suggest}`;
 }
 
@@ -10375,8 +10483,11 @@ function initPickerSearch(table, season, data, onAdd, onImport) {
 // (CSS transition on .tp-drag-active rows). That keeps dragging off the layout / nth-child
 // restyle path of a 100-row auto-layout table. A row takes a neighbour's slot once the pointer
 // is PICKER_SWAP_AT (a quarter) of the way into it; moving back needs a quarter into the other
-// row again, so rows don't flicker at the boundary. Positional bits (the # cells, zebra stripes
-// via .tp-alt, the line after #25 via .tp-line) follow the slots with paint-only changes.
+// row again, so rows don't flicker at the boundary. Positional bits (the # cells, the rule after
+// every 5th team via .tp-five, the line after #25 via .records-t25-end; both box-shadows, since the
+// table's collapsed borders don't follow transformed rows) follow the slots with paint-only changes.
+// The line under the dragged row's own slot goes on the top of the row after it (.tp-five-above /
+// .tp-t25-above), so it stays at the slot instead of following the pointer.
 // Drop = one DOM reorder, then the dragged row settles into its slot. Near the window's
 // top/bottom edge it autoscrolls. A row's open game list (records-games-row, from a click;
 // toggleTeamGames()) moves with it as one unit.
@@ -10391,6 +10502,14 @@ function initPickerDrag(tbody, season, onDrop) {
     const boxTop = () => box === document.scrollingElement ? 0 : box.getBoundingClientRect().top;
     // Pointer y in scroll-content coordinates, so autoscroll needs no re-measuring.
     const contentY = clientY => clientY - drag.boxTop + box.scrollTop;
+    // Positional lines for a visual order; `floating` (the dragged unit, or null) hands its line to the next unit.
+    const markLines = (order, floating) => order.forEach((u, i) => {
+        const prev = order[i - 1] === floating && floating ? i - 1 : -1;
+        u.tr.classList.toggle("tp-five", u !== floating && i % 5 === 4 && i !== 24);
+        u.tr.classList.toggle("records-t25-end", u !== floating && i === 24);
+        u.tr.classList.toggle("tp-five-above", prev >= 0 && prev % 5 === 4 && prev !== 24);
+        u.tr.classList.toggle("tp-t25-above", prev === 24);
+    });
     const setTransform = (u, dy) => {
         if (u.dy === dy) return;
         u.dy = dy;
@@ -10414,8 +10533,7 @@ function initPickerDrag(tbody, season, onDrop) {
         drag.tr.classList.add("tp-dragging");
         tbody.classList.add("tp-drag-active");
         if (reduceMotion) tbody.classList.add("tp-no-slide");
-        drag.order.forEach((u, i) => u.tr.classList.toggle("tp-alt", i % 2 === 1));
-        drag.units[24]?.tr.classList.add("tp-line");
+        markLines(drag.order, drag.unit);
     };
 
     // Re-lay the visual order from the pointer position; only the changed units get new styles.
@@ -10447,11 +10565,10 @@ function initPickerDrag(tbody, season, onDrop) {
                 if (u.slot !== i) {
                     u.slot = i;
                     u.tr.firstElementChild.textContent = i + 1;
-                    u.tr.classList.toggle("tp-alt", i % 2 === 1);
-                    u.tr.classList.toggle("tp-line", i === 24);
                 }
                 top += u.h;
             });
+            markLines(order, unit);
         }
         // The dragged unit sits under the pointer where it was grabbed, kept inside the table.
         const want = Math.max(drag.base, Math.min(acc - unit.h, y - drag.grabOff));
@@ -10507,14 +10624,9 @@ function initPickerDrag(tbody, season, onDrop) {
         for (const u of d.order) frag.append(...u.els);
         tbody.append(frag);
         tbody.classList.add("tp-no-slide");
-        for (const u of d.units) {
-            for (const el of u.els) el.style.transform = "";
-            u.tr.classList.remove("tp-alt", "tp-line");
-        }
-        d.order.forEach((u, i) => {
-            u.tr.firstElementChild.textContent = i + 1;
-            u.tr.classList.toggle("records-t25-end", i === 24);
-        });
+        for (const u of d.units) for (const el of u.els) el.style.transform = "";
+        d.order.forEach((u, i) => { u.tr.firstElementChild.textContent = i + 1; });
+        markLines(d.order, null);
         d.tr.classList.remove("tp-dragging");
         tbody.classList.remove("tp-drag-active");
         tbody.getBoundingClientRect();     // commit the un-transformed layout before re-enabling slides

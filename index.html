@@ -949,6 +949,52 @@ kbd {
 #season-stats-table.season-teampicker { table-layout: fixed; width: 860px; }
 #season-stats-table.season-teampicker > thead > tr > th,
 #season-stats-table.season-teampicker > tbody > tr > td { padding-left: 4px; padding-right: 4px; }
+/* Ranking Tool table, matched to the Week Stats / Year tables (2026-12-05): no zebra stripes, no
+   vertical group lines, a thin rule after every 5th team (.tp-five, positional) and a darker one after
+   #25; # in ink 600, team names and W-L in ink, the other numbers in the table's gray. */
+#season-stats-table.season-teampicker { --tp-cut: var(--color-muted); }
+#season-stats-table.season-records.season-teampicker.season-teampicker > tbody > tr:nth-child(n) { background-color: transparent; }
+#season-stats-table.season-records.season-teampicker.season-teampicker > thead > tr > th:nth-child(n),
+#season-stats-table.season-records.season-teampicker.season-teampicker > tbody > tr > td:nth-child(n) { border-right: none; border-left: none; }
+#season-stats-table.season-teampicker > tbody > tr > td { font-size: var(--text-sm); color: var(--color-table-team-col); }
+#season-stats-table.season-teampicker > tbody > tr > td.tp-num { color: var(--color-ink); font-weight: 600; }
+/* One line per team (rows keep one height for dragging); the full name is in the cell's tooltip */
+#season-stats-table.season-teampicker > tbody > tr > td.team-col { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#season-stats-table.season-teampicker > tbody > tr > td.team-col,
+#season-stats-table.season-teampicker > tbody > tr > td.records-wl { color: var(--color-ink); font-weight: normal; }
+/* The list's row lines are inset shadows, not borders: the table collapses borders, and Chrome paints a
+   collapsed border where its row is laid out, so it stays put while rows move by `transform` during a drag
+   (initPickerDrag) and the 5th-team / #25 lines ended up under the wrong rows. A cell's shadow moves with it.
+   The borders stay (transparent) so rows keep their height. A team with its game list open gets its line
+   under the game list. tp-five-above / tp-t25-above: the line under the dragged row's slot, drawn on the
+   top of the row after it (the dragged row floats under the pointer). */
+#season-stats-table.season-teampicker > tbody.tp-body > tr > td { border-bottom-color: transparent; box-shadow: inset 0 -1px 0 var(--color-border-subtle); }
+#season-stats-table.season-teampicker > tbody.tp-body > tr.tp-five > td,
+#season-stats-table.season-teampicker > tbody.tp-body > tr.tp-five + tr.records-games-row > td { box-shadow: inset 0 -1px 0 var(--color-border-spread); }
+#season-stats-table.season-teampicker > tbody.tp-body > tr.records-t25-end > td,
+#season-stats-table.season-teampicker > tbody.tp-body > tr.records-t25-end + tr.records-games-row > td { box-shadow: inset 0 -1px 0 var(--tp-cut); }
+#season-stats-table.season-teampicker > tbody.tp-body > tr.tp-five:has(+ tr.records-games-row) > td,
+#season-stats-table.season-teampicker > tbody.tp-body > tr.records-t25-end:has(+ tr.records-games-row) > td { box-shadow: inset 0 -1px 0 var(--color-border-subtle); }
+#season-stats-table.season-teampicker > tbody.tp-body > tr.tp-five-above > td { box-shadow: 0 -1px 0 var(--color-border-spread), inset 0 -1px 0 var(--color-border-subtle); }
+#season-stats-table.season-teampicker > tbody.tp-body > tr.tp-t25-above > td { box-shadow: 0 -1px 0 var(--tp-cut), inset 0 -1px 0 var(--color-border-subtle); }
+#season-stats-table.season-teampicker > tbody > tr.tp-suggest-row.tp-five > td { border-bottom-color: var(--color-border-spread); }
+#season-stats-table.season-teampicker > tbody > tr.tp-suggest-row > td.team-col { color: var(--color-table-team-col); }
+/* Recent Games header: Score / BPI / Record / Quad as small buttons (pressed = filled) */
+.tp-show-switch { display: inline-flex; gap: 1px; margin-left: 10px; vertical-align: baseline; }
+.tp-show-switch .records-view {
+    font: inherit; font-size: var(--text-xs); line-height: 1.4; margin: 0; padding: 0 6px; border: 0; border-radius: var(--radius-sm);
+    background: none; color: var(--color-muted); opacity: 1; cursor: pointer;
+}
+.tp-show-switch .records-view:hover:not(.active) { background: var(--color-hover); opacity: 1; }
+.tp-show-switch .records-view.active { background: var(--color-hover); color: var(--color-ink); cursor: default; }
+/* Title: Share / Clear buttons before the ESPN time */
+.records-title-note:has(.tp-title-btns) { opacity: 1; color: var(--color-muted); }
+.tp-title-btns { display: inline-flex; gap: 6px; margin-right: 12px; }
+.tp-title-btn, .tp-suggest-hide, .rg-more-btn {
+    font: inherit; font-size: var(--text-xs); line-height: 1.4; padding: 3px 10px; border-radius: var(--radius-item);
+    border: 1px solid var(--color-edge); background: var(--color-bg-modal); color: var(--color-ink); cursor: pointer; white-space: nowrap;
+}
+.tp-title-btn:hover, .tp-suggest-hide:hover, .rg-more-btn:hover { background: var(--color-hover); }
 #season-stats-box h2 {
     margin: 0 0 12px;
 }
@@ -1084,8 +1130,6 @@ kbd {
 .records-view:first-child { margin-left: 0; }
 .records-view.active { opacity: 1; cursor: default; }
 .records-view:not(.active):hover { opacity: 0.65; }
-/* Picker: "Score BPI Record Quad" in the Recent Games header (what its chips show) */
-.tp-show-switch { margin-left: 1.2em; }
 .records-note { font-size: var(--text-xs); opacity: 0.6; }
 #season-stats-title:has(.records-title-note) { display: flex; align-items: baseline; gap: 16px; }
 .records-title-note { margin-left: auto; font-weight: normal; white-space: nowrap; }
@@ -1148,6 +1192,53 @@ kbd {
 .records-games-logo { display: inline-block; height: 16px; width: 16px; object-fit: contain; vertical-align: middle; margin-right: 4px; }
 .rg-rank { font-size: 10px; opacity: 0.65; margin-right: 3px; }
 .rg-opp-rec { font-size: 10px; opacity: 0.55; margin-left: 3px; }
+/* Ranking Tool game lists (buildTeamGamesHtml() with opts.tool): key numbers (.ws-x-kpis), Q1–Q4
+   columns (quadColumnsHtml()), then the schedule as Results / Upcoming, styled like the Week and
+   Year detail rows: no stripes, hairline rules, small uppercase section labels. */
+#season-stats-table.season-teampicker > tbody > tr.records-games-row > td { padding: 12px 12px 16px; cursor: default; }
+.rg-tool .ws-x-top { margin-bottom: 14px; align-items: baseline; }
+.rg-quad-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 14px; margin-bottom: 14px; }
+.rgq-head { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--text-xs); color: var(--color-muted); padding-bottom: 3px; margin-bottom: 3px; border-bottom: 1px solid var(--color-border-spread); font-variant-numeric: tabular-nums; }
+.rgq-head b { color: var(--color-ink); font-weight: 600; }
+.rg-quad-cols ul { list-style: none; margin: 0; padding: 0; }
+.rgq-game { display: flex; align-items: center; gap: 3px; font-size: var(--text-sm); line-height: 1.35; padding: 1px 0; white-space: nowrap; color: var(--color-ink); }
+.rgq-game .ws-opp-site { color: var(--color-muted); font-size: var(--text-xs); min-width: 13px; text-align: right; }
+.rgq-game .records-opp-logo { flex: none; margin-right: 1px; }
+.rgq-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rgq-date { flex: none; width: 25px; font-size: 9px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.rgq-rank { flex: none; font-size: 10px; color: var(--color-muted); margin-left: 2px; font-variant-numeric: tabular-nums; }
+.rg-quad .rgq-rank { margin-left: 4px; }
+.rgq-score { flex: none; margin-left: auto; padding-left: 6px; font-variant-numeric: tabular-nums; }
+.rgq-score .rg-star { margin-right: 2px; font-size: 10px; }
+.rgq-game.ws-win .rgq-score { color: var(--color-win); }
+.rgq-game.ws-loss .rgq-score { color: var(--color-loss); }
+.rgq-none { font-size: var(--text-xs); color: var(--color-muted); padding: 1px 0; }
+#season-stats-table .rg-tool .records-games-table { width: 100%; }
+#season-stats-table .rg-tool .records-games-table col.rg-c-note { width: auto; }
+#season-stats-table .rg-tool .records-games-table col.rg-c-quad { width: 62px; }
+#season-stats-table .rg-tool .records-games-table col.rg-c-mark { width: 44px; }
+#season-stats-table .rg-tool .records-games-table td.rg-mark { text-align: right; padding-right: 8px; }
+#season-stats-table .rg-tool .records-games-table tr:nth-child(n) { background: none; }
+#season-stats-table .rg-tool .records-games-table td { padding-top: 3px; padding-bottom: 3px; border-bottom: 1px solid var(--color-border-subtle); color: var(--color-ink); }
+#season-stats-table .rg-tool .records-games-table td.rg-date,
+#season-stats-table .rg-tool .records-games-table td.rg-site,
+#season-stats-table .rg-tool .records-games-table td.rg-note { opacity: 1; color: var(--color-muted); }
+#season-stats-table .rg-tool .records-games-table td.rg-res { font-weight: normal; }
+#season-stats-table .rg-tool .records-games-table td.rg-res > span:first-child { font-weight: 600; }
+#season-stats-table .rg-tool .records-games-table tr.records-game-pending td { opacity: 1; }
+#season-stats-table .rg-tool .records-games-table tr.records-game-pending td.rg-res { color: var(--color-muted); }
+/* Quad as plain text in the schedule (Q1 in ink, the rest muted) instead of a boxed tag */
+.rg-tool .rg-quad-tag { border: none; padding: 0; font-size: var(--text-xs); letter-spacing: 0; color: var(--color-muted); }
+.rg-tool .rg-quad-tag.rg-q1 { color: var(--color-ink); font-weight: 600; }
+#season-stats-table .rg-tool .records-games-table tr.rg-section > td {
+    padding: 14px 0 3px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600;
+    color: var(--color-muted); border-bottom: 1px solid var(--color-border-spread);
+}
+#season-stats-table .rg-tool .records-games-table tr.rg-section:first-child > td { padding-top: 0; }
+#season-stats-table .rg-tool:not(.rg-more-open) .records-games-table tr.rg-more + tr.rg-section > td { padding-top: 0; }   /* Upcoming first while Results are hidden */
+.rg-section-n { margin-left: 6px; font-weight: normal; letter-spacing: 0; }
+.rg-tool:not(.rg-more-open) tr.rg-more { display: none; }
+#season-stats-table .rg-tool .records-games-table tr.rg-more-row > td { border-bottom: none; padding: 8px 0 0; }
 .records-tag { font-size: 9px; text-transform: uppercase; letter-spacing: 0.03em; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 6px; opacity: 0.6; }
 .records-live { color: var(--color-modal-h2); }
 #season-stats-table.season-records td.records-wl { font-weight: bold; }
@@ -1245,22 +1336,18 @@ kbd {
 #season-stats-table.season-teampicker tbody.tp-drag-active,
 #season-stats-table.season-teampicker tbody.tp-drag-active tr.tp-row { cursor: grabbing; }
 /* While dragging (initPickerDrag) rows move only by transform; the rows the dragged one passes slide.
-   Stripes, the #25 line and the dragged row's lift are paint-only (no layout) until the drop. */
+   The every-5th rule and the #25 line (shadows, see above) and the dragged row's lift are paint-only (no layout) until the drop. */
 #season-stats-table.season-teampicker > tbody.tp-drag-active > tr { transition: transform 140ms ease-out; }
 #season-stats-table.season-teampicker > tbody.tp-drag-active.tp-no-slide > tr,
 #season-stats-table.season-teampicker > tbody.tp-drag-active > tr.tp-dragging,
 #season-stats-table.season-teampicker > tbody.tp-drag-active > tr.tp-dragging + tr.records-games-row { transition: none; }
-#season-stats-table.season-teampicker > tbody.tp-drag-active > tr.tp-row.tp-row:nth-child(n) { background-color: transparent; }
-#season-stats-table.season-teampicker > tbody.tp-drag-active > tr.tp-row.tp-alt:nth-child(n) { background-color: var(--color-bg-row-alt); }
-#season-stats-table.season-teampicker > tbody.tp-drag-active > tr.records-t25-end > td { border-bottom-color: transparent; }
-#season-stats-table.season-teampicker > tbody.tp-drag-active > tr.tp-line > td { box-shadow: inset 0 -1px 0 var(--color-border-nth); }
 /* The dragged row is one composited layer above every other row, also while it settles after the drop */
 #season-stats-table.season-teampicker > tbody > tr.tp-dragging,
 #season-stats-table.season-teampicker > tbody > tr.tp-dragging + tr.records-games-row { position: relative; z-index: 2; will-change: transform; }
 #season-stats-table.season-teampicker > tbody > tr.tp-settling,
 #season-stats-table.season-teampicker > tbody > tr.tp-settling + tr.records-games-row { position: relative; z-index: 2; }
 /* The dragged row's only styling: a flat light-yellow highlight, the same on striped and plain rows */
-#season-stats-table.season-teampicker > tbody > tr.tp-row.tp-dragging.tp-dragging > td { background: var(--color-bg-drag); box-shadow: none; }
+#season-stats-table.season-teampicker > tbody.tp-body > tr.tp-row.tp-dragging.tp-dragging > td { background: var(--color-bg-drag); box-shadow: none; }
 /* Recent Games: Week Stats Games chips, one line per row so rows keep the same height while dragging */
 #season-stats-table.season-teampicker > thead > tr > th.tp-wins-col { text-align: left; padding-left: 8px; }
 #season-stats-table.season-teampicker > tbody > tr > td.tp-wins { text-align: left; white-space: nowrap; font-size: var(--text-xs); line-height: 1.3; padding: 2px 4px 2px 8px; }
@@ -1269,6 +1356,7 @@ kbd {
 #season-stats-table.season-teampicker .ws-opp.ws-win .ws-opp-score { color: var(--color-win); }
 #season-stats-table.season-teampicker .ws-opp.ws-loss .ws-opp-score { color: var(--color-loss); }
 #season-stats-table.season-teampicker .ws-opp-score { margin-left: 1px; font-variant-numeric: tabular-nums; }
+#season-stats-table.season-teampicker .ws-opp-score.tp-long { font-size: 10px; letter-spacing: -0.03em; }
 #season-stats-table.season-teampicker .ws-opp-site { opacity: 0.55; min-width: 12px; text-align: right; }
 #season-stats-table.season-teampicker img.records-opp-logo[data-team] { cursor: pointer; }
 /* Tool: remove button at the end of each row */
@@ -1279,22 +1367,28 @@ kbd {
 }
 .tp-remove:hover, .tp-remove:focus-visible { opacity: 1; background: var(--color-bg-tab-hover); outline: none; }
 /* Tool: "Show Suggested" section under the list (most eligible teams not on it; + adds one) */
+/* Like the Week Stats "Receiving votes" divider: a small uppercase label over a rule, Hide at the right */
 #season-stats-table.season-teampicker > tbody.tp-suggest-body > tr.tp-suggest-head > td {
-    padding: 18px 8px 6px; text-align: left; font-size: var(--text-sm); font-weight: 600;
-    color: var(--color-heading); background: var(--color-bg); border-bottom: 1px solid var(--color-border-nth);
+    padding: 18px 4px 4px 6px; text-align: left; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+    font-weight: 600; color: var(--color-muted); background: none; border-bottom: 1px solid var(--color-border-spread);
 }
+.tp-suggest-hide { float: right; text-transform: none; letter-spacing: 0; font-weight: normal; margin-top: -4px; }
+/* "Show suggested teams" under the list (the Week / Year "Show N more" button) */
+#season-stats-table.season-teampicker > tbody.tp-suggest-toggle > tr > td { border-bottom: none; text-align: left; padding: 12px 4px 2px 0; background: none; }
 .tp-add { font-size: var(--text-sm); opacity: 0.5; }
 /* Wrapper <form> around each text input so Safari's AutoFill doesn't scan the whole page (INPUT_FORM in script.js) */
 .input-form { display: contents; }
 /* Tool: team search above the table (initPickerSearch); results reuse the conference list's box */
 .tp-search { position: relative; display: inline-block; }
 .tp-search-input {
-    width: 220px; box-sizing: border-box; font: inherit; font-size: var(--text-sm); padding: 5px 8px;
-    border: 1px solid var(--color-border-tab); border-radius: 4px;
-    background: var(--color-bg-modal); color: var(--color-heading);
+    width: 240px; height: 28px; box-sizing: border-box; font: inherit; font-size: 13px; padding: 0 10px;
+    border: 1px solid var(--color-edge); border-radius: var(--radius-md);
+    background: var(--color-bg-modal); color: var(--color-ink);
 }
-.tp-search-input:focus { outline: none; border-color: var(--color-modal-h2); }
-.tp-search-list { min-width: 260px; max-height: none; }
+.tp-search-input::placeholder { color: var(--color-muted); }
+.tp-search-input:focus { outline: none; }
+.tp-search-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 0; }
+.tp-search-list { min-width: 280px; max-height: none; border-color: var(--color-edge); border-radius: var(--radius-md); }
 /* After a pasted-list import: the lines that matched no team (setPickerImportNote) */
 .tp-import-note { margin-top: 4px; font-size: var(--text-sm); font-weight: normal; text-align: left; opacity: 0.8; }
 .tp-import-close { margin-left: 6px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; opacity: 0.6; }
@@ -11573,20 +11667,13 @@ _pickerSearchRefocus=false;
 }else table.innerHTML=html;
 const noteEl=title.querySelector(".records-title-note");
 if(noteEl){
-noteEl.innerHTML=(isPicker&&table.querySelector("tbody.tp-body")
-?`<span class="records-retry tp-suggest">${_pickerSuggest?"Hide":"Show"} Suggested</span> · `:"")
-+(isPicker&&data&&!isApMode&&Number(currentYear)>=SHARE_FIRST_YEAR
-?`<span class="records-retry tp-share">Share</span> · `:"")
-+(isPicker&&table.querySelector("tr.tp-row")
-?`<span class="records-retry tp-reset">Clear</span> · `:"")
-+ recordsNoteHtml(currentYear,data);
+const btns=(isPicker&&data&&!isApMode&&Number(currentYear)>=SHARE_FIRST_YEAR&&table.querySelector("tr.tp-row")
+?`<button type="button" class="tp-title-btn tp-share">Share</button>`:"")
++(isPicker&&table.querySelector("tr.tp-row")?`<button type="button" class="tp-title-btn tp-reset">Clear</button>`:"");
+noteEl.innerHTML=(btns?`<span class="tp-title-btns">${btns}</span>`:"")+ recordsNoteHtml(currentYear,data);
 noteEl.querySelector(".tp-share")?.addEventListener("click",()=>{
 document.getElementById("season-stats-modal").classList.remove("open");
 showShareImage({src:"tool",season:currentYear});
-});
-noteEl.querySelector(".tp-suggest")?.addEventListener("click",()=>{
-_pickerSuggest=!_pickerSuggest;
-render(...last);
 });
 noteEl.querySelector(".tp-reset")?.addEventListener("click",()=>{
 if(!confirm("Remove every team from your list?"))return;
@@ -11596,6 +11683,12 @@ render(...last);
 });
 }
 initRecordsConfDropdown(table,name=>{_recordsConf=name;render(...last);});
+table.querySelector(".tp-suggest-btn")?.addEventListener("click",e=>{
+e.stopPropagation();
+_pickerSuggest=!_pickerSuggest;
+render(...last);
+table.querySelector(".tp-suggest-btn")?.focus({preventScroll:true});
+});
 table.querySelector(".records-retry")?.addEventListener("click",()=>
 showSeasonRecords(currentYear,isApMode,activeTab));
 initRecordsLogos(table);
@@ -11750,8 +11843,15 @@ tr.after(row);
 const cell=row.firstElementChild;
 const load=()=>fetchTeamSchedule(id,season).then(sched=>{
 if(!row.isConnected)return;
-cell.innerHTML=buildTeamGamesHtml(sched,id,records,season);
+const tool=!!tr.closest("table.season-teampicker");
+cell.innerHTML=buildTeamGamesHtml(sched,id,records,season,{tool});
 initRecordsLogos(cell);
+cell.querySelector(".rg-more-btn")?.addEventListener("click",e=>{
+e.stopPropagation();
+const wrap=cell.querySelector(".rg-tool");
+const open=wrap.classList.toggle("rg-more-open");
+e.currentTarget.textContent=open?"Show fewer":`Show ${e.currentTarget.dataset.n} more`;
+});
 },err=>{
 if(!row.isConnected)return;
 cell.innerHTML=`<div class="records-games-msg">Couldn't load games from ESPN (${err.message.replace(/[<>&]/g,"")}).
@@ -11760,7 +11860,46 @@ cell.querySelector(".records-retry").addEventListener("click",ev=>{ev.stopPropag
 });
 load();
 }
-function buildTeamGamesHtml(sched,teamId,records,season){
+function quadColumnsHtml(games,season,teamKey,records){
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const qd=_quadsData[season];
+if(!qd?.games?.[teamKey])return "";
+const cols={1:[],2:[],3:[],4:[]};
+for(const g of games){
+if(g.result!=="W"&&g.result!=="L")continue;
+const q=quadOfGame(season,teamKey,g)||pickerRecentQuad(season,teamKey,g);
+if(cols[q])cols[q].push(g);
+}
+const fmtDate=iso=>new Date(iso).toLocaleDateString("en-US",{month:"2-digit",day:"2-digit"});
+const mode=pickerShowMode();
+const value=g=>{
+const t=g.opp.key?qd.teams?.[g.opp.key]:null;
+if(mode==="bpi")return t?.bpi==null?"—":(t.bpi>0?"+":t.bpi<0?"−":"")+ Math.abs(t.bpi).toFixed(1);
+if(mode==="sor")return t?.sor==null?"—":`#${t.sor}`;
+if(mode==="record"){const r=records?.byId?.[g.opp.id];return r?`${r.wins}-${r.losses}`:"—";}
+return `${g.us}-${g.them}`;
+};
+const item=g=>{
+const name=g.opp.key?shortTeamName(g.opp.key):g.opp.name||"?";
+const logo=g.opp.key
+?`<img class="records-opp-logo records-logo" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
+:logoFillerHtml("records-opp-logo",name,"");
+const rank=g.opp.key?qd.teams?.[g.opp.key]?.rank:null;
+const star=g.result==="W"&&markOfGame(season,teamKey,g)?.star?`<span class="rg-star">★</span>`:"";
+return `<li class="rgq-game ${g.result==="W"?"ws-win":"ws-loss"}">`
++ `<span class="rgq-date">${fmtDate(g.date)}</span><span class="ws-opp-site">${g.site==="H"?"vs":g.site==="A"?"@":"N"}</span>${logo}`
++ `<span class="rgq-name">${esc(name)}</span>${rank?`<span class="rgq-rank">${rank}</span>`:""}`
++ `<span class="rgq-score">${star}${value(g)}</span></li>`;
+};
+return `<div class="rg-quad-cols">${[1,2,3,4].map(q=>{
+const list=cols[q];
+const w=list.filter(g=>g.result==="W"),l=list.filter(g=>g.result==="L");
+return `<div class="rgq-col"><div class="rgq-head"><b>Q${q}</b><span>${w.length}-${l.length}</span></div>`
++(list.length?`<ul>${[...w,...l].map(item).join("")}</ul>`:`<div class="rgq-none">No games</div>`)+ `</div>`;
+}).join("")}</div>`;
+}
+const RG_TOOL_UPCOMING=5;
+function buildTeamGamesHtml(sched,teamId,records,season,opts={}){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const games=sched.games;
 if(!games.length)return `<div class="records-games-msg">No games listed by ESPN.</div>`;
@@ -11777,10 +11916,14 @@ const qd=_quadsData[season];
 const showQuads=!!(teamKey&&qd?.games?.[teamKey]);
 const showMarks=!!(teamKey&&qd?.marks?.[teamKey]);
 const quadTip=qd?(qd.source==="net"?"NET quadrant":"BPI quadrant (unofficial)"):"";
-const lines=games.map(g=>{
+const oppQuadRank=(g,dash="")=>{
+const r=opts.tool&&g.opp.key?qd?.teams?.[g.opp.key]?.rank:null;
+return r?`<span class="rgq-rank">${dash}${r}</span>`:"";
+};
+const line=g=>{
 const site=g.site==="H"?"vs":g.site==="A"?"@":"N";
 const quad=showQuads?quadOfGame(season,teamKey,g):null;
-const quadCell=`<td class="rg-quad">${quad?`<span class="rg-quad-tag rg-q${quad}" title="${quadTip}">Q${quad}</span>`:""}</td>`;
+const quadCell=`<td class="rg-quad">${quad?`<span class="rg-quad-tag rg-q${quad}" title="${quadTip}">Q${quad}</span>`:""}${quad?oppQuadRank(g,"– "):oppQuadRank(g)}</td>`;
 const mark=showMarks&&g.result?markOfGame(season,teamKey,g):null;
 const markCell=`<td class="rg-mark">${mark?.qual!=null
 ?`${mark.star?`<span class="rg-star" title="${esc(STAR_TIP)}">★</span>`:""}<span class="rg-win${winClass(mark.qual)}" title="Win quality">${sevText(mark.qual)}</span>`
@@ -11805,11 +11948,41 @@ return `<tr class="${g.result?"":"records-game-pending"}">
             <td class="rg-res">${res}</td>
             <td class="rg-note">${esc(g.note)}${g.postseason&&!g.note?"Postseason":""}</td>
         </tr>`;
-}).join("");
+};
 const stale=sched.stale?`<span class="records-note"> · couldn't refresh (${esc(sched.stale)})</span>`:"";
+const gamesTable=rows=>`<table class="records-games-table"><colgroup><col class="rg-c-date"><col class="rg-c-site"><col class="rg-c-opp"><col class="rg-c-quad"><col class="rg-c-mark"><col class="rg-c-res"><col class="rg-c-note"></colgroup><tbody>${rows}</tbody></table>`;
+if(!opts.tool){
 return `<div class="records-games">
         <div class="records-splits">${summary}${stale}</div>
-        <table class="records-games-table"><colgroup><col class="rg-c-date"><col class="rg-c-site"><col class="rg-c-opp"><col class="rg-c-quad"><col class="rg-c-mark"><col class="rg-c-res"><col class="rg-c-note"></colgroup><tbody>${lines}</tbody></table>
+        ${gamesTable(games.map(line).join(""))}
+    </div>`;
+}
+const kpi=(v,l)=>`<div class="ws-x-kpi"><span class="ws-x-kpi-v">${v}</span><span class="ws-x-kpi-l">${l}</span></div>`;
+const t=teamKey?qd?.teams?.[teamKey]:null;
+const signed=v=>(v>0?"+":v<0?"−":"")+ Math.abs(v).toFixed(1);
+const kpis=kpi(wl(s.overall),"record")
++(s.conf.wins + s.conf.losses?kpi(wl(s.conf),"conf"):"")
++ kpi(wl(s.home),"home")+ kpi(wl(s.away),"away")+ kpi(wl(s.neutral),"neutral")
++(s.vsTop25.wins + s.vsTop25.losses?kpi(wl(s.vsTop25),"vs AP top 25"):"")
++(s.nonD1.wins + s.nonD1.losses?kpi(wl(s.nonD1),"non-D1"):"")
++(t?.sos!=null?kpi(`#${t.sos}`,"SOS"):"")
++(t?.rank!=null?kpi(`#${t.rank}`,`${qd.source==="net"?"NET":"BPI"} rank`):"")
++(t?.off!=null&&t?.def!=null?kpi(`${signed(t.off)} / ${signed(t.def)}`,"BPI off / def"):"");
+const played=games.filter(g=>g.result||g.state==="in");
+const upcoming=games.filter(g=>!g.result&&g.state!=="in");
+const section=(label,n)=>`<tr class="rg-section"><td colspan="7">${label}${n?`<span class="rg-section-n">${n}</span>`:""}</td></tr>`;
+const hide=html=>html.replace(/<tr class="/g,'<tr class="rg-more ');
+const hideResults=upcoming.length>0;
+const results=played.length?section("Results",played.length)+ played.map(line).join(""):"";
+const more=(hideResults?played.length:0)+ Math.max(0,upcoming.length - RG_TOOL_UPCOMING);
+const rows=(hideResults?hide(results):results)
++(upcoming.length?section("Upcoming",upcoming.length)
++ upcoming.map((g,i)=>i<RG_TOOL_UPCOMING?line(g):hide(line(g))).join(""):"")
++(more>0?`<tr class="rg-more-row"><td colspan="7"><button type="button" class="rg-more-btn" data-n="${more}">Show ${more} more</button></td></tr>`:"");
+const quadCols=teamKey?quadColumnsHtml(games,season,teamKey,records):"";
+return `<div class="records-games rg-tool">
+        <div class="ws-x-top"><div class="ws-x-kpis">${kpis}</div>${stale}</div>
+        ${quadCols}${gamesTable(rows)}
     </div>`;
 }
 function recordsNoteHtml(currentYear,data){
@@ -12029,7 +12202,7 @@ const PICKER_SUGGEST=50;
 let _pickerSuggest=false;
 let _pickerSearchRefocus=false,_pickerSearchText="";
 const _pickerRecent={};
-const PICKER_SHOW=[["score","Score"],["bpi","BPI"],["record","Record"],["quad","Quad"]];
+const PICKER_SHOW=[["score","Score"],["bpi","BPI"],["sor","SOR"],["record","Record"],["quad","Quad"]];
 function pickerShowMode(){
 try{const v=localStorage.getItem("pickerShow");if(PICKER_SHOW.some(([k])=>k===v))return v;}catch{}
 return "score";
@@ -12144,8 +12317,8 @@ const head=`<colgroup>
         <th title="Strength of Record rank">SOR</th>
         <th title="Pts above avg D1 team per 70 poss.">BPI</th>
         ${[1,2,3,4].map(q=>`<th class="records-quad-col${q===1?" records-q1-col":""}${q===4?" records-q4-col":""}" title="${quadTip}">Q${q}</th>`).join("")}${resumeMarkHeads()}
-        <th class="records-opps-col tp-wins-col">Recent Games<span class="records-switch tp-show-switch">${PICKER_SHOW.map(([k,l])=>
-`<span class="records-view${pickerShowMode()===k?" active":""}" data-show="${k}">${l}</span>`).join("")}</span></th><th></th>
+        <th class="records-opps-col tp-wins-col">Recent Games<span class="tp-show-switch" role="group" aria-label="Recent games show">${PICKER_SHOW.map(([k,l])=>
+`<button type="button" class="records-view${pickerShowMode()===k?" active":""}" data-show="${k}" aria-pressed="${pickerShowMode()===k}">${l}</button>`).join("")}</span></th><th></th>
     </tr></thead>`;
 const msg=text=>`${head}<tbody><tr><td colspan="${COLS}" class="records-msg">${text}</td></tr></tbody>`;
 if(!data)return msg(error?`Couldn't load records from ESPN (${esc(error)}). <span class="records-retry">Retry</span>`:"Loading");
@@ -12164,6 +12337,7 @@ const num=v=>(v>0?"+":v<0?"−":"")+ Math.abs(v).toFixed(1);
 const show=pickerShowMode();
 const chipValue=g=>{
 if(show==="bpi"){const b=g.opp.key?qd.teams[g.opp.key]?.bpi:null;return b==null?"—":num(b);}
+if(show==="sor"){const r=g.opp.key?qd.teams[g.opp.key]?.sor:null;return r==null?"—":`#${r}`;}
 if(show==="record"){const r=g.opp.key?data.byId[g.opp.id]:null;return r?`${r.wins}-${r.losses}`:"—";}
 if(show==="quad")return g.quad?`Q${g.quad}`:"—";
 return `${g.us}-${g.them}`;
@@ -12181,7 +12355,8 @@ const logo=g.opp.key
 ?`<img class="records-opp-logo records-logo" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
 :src?`<img class="records-opp-logo" src="${esc(src)}" data-filler="${esc(name)}" alt="">`
 :logoFillerHtml("records-opp-logo",name,"");
-return `<span class="ws-opp ${g.result==="W"?"ws-win":"ws-loss"}"${g.opp.key?` data-team="${esc(g.opp.key)}"`:""} title="${tip}"><span class="ws-opp-site">${g.site==="H"?"vs":g.site==="A"?"@":"N"}</span>${logo}<span class="ws-opp-score">${chipValue(g)}</span></span>`;
+const value=chipValue(g);
+return `<span class="ws-opp ${g.result==="W"?"ws-win":"ws-loss"}"${g.opp.key?` data-team="${esc(g.opp.key)}"`:""} title="${tip}"><span class="ws-opp-site">${g.site==="H"?"vs":g.site==="A"?"@":"N"}</span>${logo}<span class="ws-opp-score${value.length>=7?" tp-long":""}">${value}</span></span>`;
 };
 const row=(c,i,suggested)=>{
 const fullName=conferenceDisplayName(c.key);
@@ -12189,7 +12364,8 @@ const name=fullName.length>RECORDS_NAME_MAX&&c.r.name&&c.r.name.length<fullName.
 const tip=`Eligibility #${cands.indexOf(c)+ 1}: SOR #${c.sorRank}, BPI #${c.bpiRank}, W-L #${c.wlRank}`;
 const games=pickerGames(season,c.key,c.id);
 const h=suggested?"":" tp-handle";
-return `<tr class="${suggested?"tp-suggest-row":"tp-row"} records-team-row${!suggested&&i===24?" records-t25-end":""}" data-team="${esc(c.key)}" data-espn="${c.id}">
+const line=!suggested&&i===24?" records-t25-end":i%5===4?" tp-five":"";
+return `<tr class="${suggested?"tp-suggest-row":"tp-row"} records-team-row${line}" data-team="${esc(c.key)}" data-espn="${c.id}">
             <td class="tp-num${h}">${suggested?"":i + 1}</td>
             <td class="${h.trim()}"><img class="logo-sm records-logo" data-team="${esc(c.key)}" data-espn="${c.id}" alt=""></td>
             <td class="team-col${h}" title="${esc(`${fullName} · ${tip}`)}">${esc(name)}</td>
@@ -12207,9 +12383,9 @@ const body=order.length?order.map((k,i)=>row(byKey.get(k),i,false)).join("")
 :`<tr><td colspan="${COLS}" class="records-msg">No teams yet. Search above to add one.</td></tr>`;
 const listed=new Set(order);
 const suggest=_pickerSuggest
-?`<tbody class="tp-suggest-body"><tr class="tp-suggest-head"><td colspan="${COLS}">Suggested</td></tr>${cands
+?`<tbody class="tp-suggest-body"><tr class="tp-suggest-head"><td colspan="${COLS}">Suggested<button type="button" class="tp-suggest-btn tp-suggest-hide">Hide</button></td></tr>${cands
 .filter(c=>!listed.has(c.key)).slice(0,PICKER_SUGGEST).map((c,i)=>row(c,i,true)).join("")}</tbody>`
-:"";
+:`<tbody class="tp-suggest-toggle"><tr><td colspan="${COLS}"><button type="button" class="ws-rv-toggle tp-suggest-btn">Show suggested teams</button></td></tr></tbody>`;
 return `${caption}${head}<tbody class="tp-body">${body}</tbody>${suggest}`;
 }
 const pickerNorm=s=>String(s??"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase()
@@ -12411,6 +12587,13 @@ const rows=()=>[...tbody.querySelectorAll("tr.tp-row")];
 const gamesOf=tr=>tr.nextElementSibling?.classList.contains("records-games-row")?tr.nextElementSibling:null;
 const boxTop=()=>box===document.scrollingElement?0:box.getBoundingClientRect().top;
 const contentY=clientY=>clientY - drag.boxTop + box.scrollTop;
+const markLines=(order,floating)=>order.forEach((u,i)=>{
+const prev=order[i - 1]===floating&&floating?i - 1:-1;
+u.tr.classList.toggle("tp-five",u!==floating&&i%5===4&&i!==24);
+u.tr.classList.toggle("records-t25-end",u!==floating&&i===24);
+u.tr.classList.toggle("tp-five-above",prev>=0&&prev%5===4&&prev!==24);
+u.tr.classList.toggle("tp-t25-above",prev===24);
+});
 const setTransform=(u,dy)=>{
 if(u.dy===dy)return;
 u.dy=dy;
@@ -12432,8 +12615,7 @@ drag.grabOff=contentY(drag.y)- drag.unit.top;
 drag.tr.classList.add("tp-dragging");
 tbody.classList.add("tp-drag-active");
 if(reduceMotion)tbody.classList.add("tp-no-slide");
-drag.order.forEach((u,i)=>u.tr.classList.toggle("tp-alt",i%2===1));
-drag.units[24]?.tr.classList.add("tp-line");
+markLines(drag.order,drag.unit);
 };
 const update=()=>{
 drag.raf=0;
@@ -12462,11 +12644,10 @@ if(u!==unit)setTransform(u,top - u.top);
 if(u.slot!==i){
 u.slot=i;
 u.tr.firstElementChild.textContent=i + 1;
-u.tr.classList.toggle("tp-alt",i%2===1);
-u.tr.classList.toggle("tp-line",i===24);
 }
 top +=u.h;
 });
+markLines(order,unit);
 }
 const want=Math.max(drag.base,Math.min(acc - unit.h,y - drag.grabOff));
 setTransform(unit,want - unit.top);
@@ -12517,14 +12698,9 @@ const frag=document.createDocumentFragment();
 for(const u of d.order)frag.append(...u.els);
 tbody.append(frag);
 tbody.classList.add("tp-no-slide");
-for(const u of d.units){
-for(const el of u.els)el.style.transform="";
-u.tr.classList.remove("tp-alt","tp-line");
-}
-d.order.forEach((u,i)=>{
-u.tr.firstElementChild.textContent=i + 1;
-u.tr.classList.toggle("records-t25-end",i===24);
-});
+for(const u of d.units)for(const el of u.els)el.style.transform="";
+d.order.forEach((u,i)=>{u.tr.firstElementChild.textContent=i + 1;});
+markLines(d.order,null);
 d.tr.classList.remove("tp-dragging");
 tbody.classList.remove("tp-drag-active");
 tbody.getBoundingClientRect();
