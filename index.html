@@ -2906,7 +2906,6 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
 .cmp-team-logo { flex: none; width: 34px; height: 34px; object-fit: contain; }
 .cmp-team-text { min-width: 0; }
 .cmp-team-name { font-size: var(--text-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cmp-team-rank { font-weight: normal; color: var(--color-muted); }
 .cmp-team-meta { font-size: var(--text-xs); color: var(--color-muted); }
 .cmp-quad { border-bottom: 1px solid var(--color-hairline); }
 .cmp-q { padding: 8px 0; }
@@ -15108,7 +15107,6 @@ return _rPhi((a - b +(site==="H"?SEV_HOME:site==="A"?-SEV_HOME:0))/ REPORT_SIGMA
 }
 function buildCompareHtml(season,keys,ids,qd,records,scheds,apPoll,list){
 const esc=_pfEsc;
-const rankLabel=qd.source==="net"?"NET":"BPI";
 const site=s=>s==="H"?"vs":s==="A"?"@":"N";
 const day=iso=>new Date(iso).toLocaleDateString([],{month:"short",day:"numeric"});
 const md=iso=>new Date(iso).toLocaleDateString("en-US",{month:"numeric",day:"2-digit"});
@@ -15124,7 +15122,7 @@ const games=(scheds[i]?.games||[]).map(g=>({
 done:g.result==="W"||g.result==="L",
 }));
 const r=records.byId[ids[i]];
-return{key,id:String(ids[i]),games,r,t:qd.teams[key]||{},rank:apPoll?.rankK[key]??null,stale:scheds[i]?.stale};
+return{key,id:String(ids[i]),games,r,t:qd.teams[key]||{},stale:scheds[i]?.stale};
 });
 const buckets=[1,2,3,4,...(teams.some(T=>T.games.some(g=>g.quad==="nd"))?["nd"]:[])];
 const cols=`style="--cmp-n:${teams.length}"`;
@@ -15143,12 +15141,11 @@ return `<div class="cmp-move">`
 };
 const head=`<div class="cmp-row cmp-head" ${cols}><div></div>` + teams.map((T,i)=>{
 const rec=T.r?`${T.r.wins}-${T.r.losses}`:"";
-const bits=[rec,T.t.rank?`${rankLabel} #${T.t.rank}`:"",T.t.sor?`SOR #${T.t.sor}`:"",T.t.sos?`SOS #${T.t.sos}`:""].filter(Boolean);
+const bits=[rec,qd.source==="net"&&T.t.rank?`NET #${T.t.rank}`:"",T.t.bpi!=null?`BPI ${T.t.bpi.toFixed(1)}`:"",T.t.sor?`SOR #${T.t.sor}`:"",T.t.sos?`SOS #${T.t.sos}`:""].filter(Boolean);
 return `<div class="cmp-team${list?" cmp-team-listed":""}${list?.flash===T.key?" cmp-flash":""}">`
 +(list?`<span class="cmp-pos">${list.start + i + 1}</span>`:"")
 + `<img class="records-logo cmp-team-logo" data-team="${esc(T.key)}" data-espn="${T.id}" alt="">`
-+ `<div class="cmp-team-text"><div class="cmp-team-name">${esc(conferenceDisplayName(T.key))}`
-+ `${T.rank&&T.rank<=25?` <span class="cmp-team-rank">#${T.rank}</span>`:""}</div>`
++ `<div class="cmp-team-text"><div class="cmp-team-name">${esc(conferenceDisplayName(T.key))}</div>`
 + `<div class="cmp-team-meta">${bits.join(" · ")}${T.stale?" · couldn't refresh":""}</div>${moveBtns(T,i)}</div></div>`;
 }).join("")+ `</div>`;
 const cut=q=>{

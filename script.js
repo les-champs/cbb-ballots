@@ -13135,7 +13135,8 @@ const _bodyHas = c => document.body.classList.contains(c);
 // first, by the opponent's rank; the rest behind "Show N more").
 // Data: fetchTeamSchedule() per team (live ESPN results + times), quads from fetchQuads() (quadOfGame(),
 // else pickerRecentQuad() for games newer than the snapshot), ESPN standings (fetchSeasonRecords()) for
-// W-L and the search pool, and the viewed week's AP ranks (teamApPoll()). Seasons with a
+// W-L and the search pool, and the viewed week's AP ranks (teamApPoll(); the empty list's quick adds).
+// Team heads: record · NET rank (once NET is out) · BPI score · SOR / SOS ranks; no AP rank after the name. Seasons with a
 // quads-YEAR.json from RESUME_FROM_SEASON on (compareAvailable()). The team list is saved per season in
 // localStorage `compareTeams:SEASON`. The title's search box (`#compare-search`) is kept for the window's
 // life (CLAUDE.md rule 7); renders replace only #compare-chips and #compare-body.
@@ -13270,7 +13271,7 @@ function renderCompare() {
     const ids = keys.map(k => espnIdFor(k));
     if (body.childElementCount) body.classList.add("cmp-pending");
     else body.innerHTML = `<div class="cmp-msg">Loading…</div>`;
-    // The viewed week's AP poll (ranks after the names, the empty list's quick adds), when it's this season.
+    // The viewed week's AP poll (the empty list's quick adds), when it's this season.
     const ctx = reportCtx();
     const apWeek = ctx && String(ctx.season) === String(season) ? ctx.weekId : null;
     Promise.all([fetchQuads(season), fetchSeasonRecords(season), apWeek ? loadTeamApPoll(apWeek) : null,
@@ -13344,7 +13345,6 @@ function compareWinChance(qd, key, oppKey, site) {
 // team's head gets its list spot and the move buttons (see showCompareList()).
 function buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll, list) {
     const esc = _pfEsc;
-    const rankLabel = qd.source === "net" ? "NET" : "BPI";
     const site = s => s === "H" ? "vs" : s === "A" ? "@" : "N";
     const day = iso => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });          // "Dec 6"
     const md = iso => new Date(iso).toLocaleDateString("en-US", { month: "numeric", day: "2-digit" });    // "12/06"
@@ -13362,7 +13362,7 @@ function buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll, list) 
             done: g.result === "W" || g.result === "L",
         }));
         const r = records.byId[ids[i]];
-        return { key, id: String(ids[i]), games, r, t: qd.teams[key] || {}, rank: apPoll?.rankK[key] ?? null, stale: scheds[i]?.stale };
+        return { key, id: String(ids[i]), games, r, t: qd.teams[key] || {}, stale: scheds[i]?.stale };
     });
     const buckets = [1, 2, 3, 4, ...(teams.some(T => T.games.some(g => g.quad === "nd")) ? ["nd"] : [])];
     const cols = `style="--cmp-n:${teams.length}"`;
@@ -13382,12 +13382,11 @@ function buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll, list) 
     };
     const head = `<div class="cmp-row cmp-head" ${cols}><div></div>` + teams.map((T, i) => {
         const rec = T.r ? `${T.r.wins}-${T.r.losses}` : "";
-        const bits = [rec, T.t.rank ? `${rankLabel} #${T.t.rank}` : "", T.t.sor ? `SOR #${T.t.sor}` : "", T.t.sos ? `SOS #${T.t.sos}` : ""].filter(Boolean);
+        const bits = [rec, qd.source === "net" && T.t.rank ? `NET #${T.t.rank}` : "", T.t.bpi != null ? `BPI ${T.t.bpi.toFixed(1)}` : "", T.t.sor ? `SOR #${T.t.sor}` : "", T.t.sos ? `SOS #${T.t.sos}` : ""].filter(Boolean);
         return `<div class="cmp-team${list ? " cmp-team-listed" : ""}${list?.flash === T.key ? " cmp-flash" : ""}">`
             + (list ? `<span class="cmp-pos">${list.start + i + 1}</span>` : "")
             + `<img class="records-logo cmp-team-logo" data-team="${esc(T.key)}" data-espn="${T.id}" alt="">`
-            + `<div class="cmp-team-text"><div class="cmp-team-name">${esc(conferenceDisplayName(T.key))}`
-            + `${T.rank && T.rank <= 25 ? ` <span class="cmp-team-rank">#${T.rank}</span>` : ""}</div>`
+            + `<div class="cmp-team-text"><div class="cmp-team-name">${esc(conferenceDisplayName(T.key))}</div>`
             + `<div class="cmp-team-meta">${bits.join(" · ")}${T.stale ? " · couldn't refresh" : ""}</div>${moveBtns(T, i)}</div></div>`;
     }).join("") + `</div>`;
 
