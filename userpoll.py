@@ -1447,6 +1447,7 @@ APP_MENU_HTML = (
     + _menu_item("year", "Year", hint="⇧Y")
     + _menu_item("yearlyStats", "Team Stats", hint="⇧T")
     + _menu_item("userRank", "Ranking Tool", hint="⇧R")
+    + _menu_item("compare", "Compare")
     + _menu_item("reports", "Reports", hint="⇧M")
     + _menu_item("voters", "Voters", hint="⇧V")
     + _menu_item("voterMaps", "Voter Maps")
@@ -1988,6 +1989,18 @@ def build_full_html(week_tabs_html, week_data_html, fragment_years=None, tenure_
   <div id="season-stats-box" class="window">
     <h2 id="season-stats-title" class="window-title"></h2>
     <table id="season-stats-table"></table>
+  </div>
+</div>
+
+<div id="compare-modal" class="window-modal">
+  <div id="compare-box" class="window">
+    <div id="compare-header">
+      <h2 id="compare-title" class="window-title">Compare</h2>
+      <div id="compare-chips"></div>
+      <form class="input-form"><span class="tp-search cmp-search"><input type="text" id="compare-search-input" class="tp-search-input" placeholder="Add a team" aria-label="Add a team" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="compare-search-list"><span id="compare-search-list" class="records-conf-list tp-search-list" role="listbox" aria-label="Teams" hidden></span></span></form>
+      <span id="compare-note"></span>
+    </div>
+    <div id="compare-body"></div>
   </div>
 </div>
 

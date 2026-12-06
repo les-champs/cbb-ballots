@@ -1261,6 +1261,8 @@ function syncAppMenu() {
     menu.querySelector("[data-action='toggleOutliers']")?.setAttribute("aria-checked", _outliersMode ? "true" : "false");
     const ur = menu.querySelector("[data-action='userRank']");
     if (ur) ur.hidden = !pickerAvailable(_apCurrentYear !== null ? _apCurrentYear : document.querySelector(".week-tab.active")?.dataset.year);
+    const cmp = menu.querySelector("[data-action='compare']");
+    if (cmp) cmp.hidden = !compareSeason();
     menu.querySelectorAll("[aria-haspopup='menu']").forEach(el => {
         el.setAttribute("aria-expanded", _openPopover?.id === APP_MENU_FLYOUTS[el.dataset.action] ? "true" : "false");
     });
@@ -1387,6 +1389,9 @@ function handlePickerAction(action) {
             break;
         case "userRank":
             showSeasonStatsModal("userrank");
+            break;
+        case "compare":
+            showCompare();
             break;
         case "dotPlot":
             if (weekId) showWeekHighLowChart(weekId, "dots");
@@ -5774,7 +5779,12 @@ function fetchEspnApPoll(season, type, week) {
             rank: e.current, prev: e.previous || 0,
             pts: Math.round(e.points || 0), fpv: e.firstPlaceVotes || 0,
         })).filter(e => e.id && e.rank).sort((a, b) => a.rank - b.rank);
-        return { date: json.date, ranks };
+        // Others receiving votes, by points.
+        const others = (json.others || []).map(e => ({
+            id: (/teams\/(\d+)/.exec(e.team?.$ref || "") || [])[1] || null,
+            pts: Math.round(e.points || 0),
+        })).filter(e => e.id && e.pts > 0).sort((a, b) => b.pts - a.pts);
+        return { date: json.date, ranks, others };
     });
 }
 
@@ -5795,6 +5805,39 @@ async function espnApPollForWeek(weekId) {
         if (ok(p)) return p;   // no early exit on 404: 2026 has only type-3 week 3
     }
     return null;
+}
+
+// The AP poll behind team views (Team Stats, Compare): Userpoll ranks stay on ballot stats (Week /
+// Year stats, reports), team views show the AP rank. AP weeks (AP mode, the AP page) use their own
+// ballots (reportPoll()); Userpoll weeks the ESPN AP poll matched to the week (espnApPollForWeek()).
+// → {rows: [{key, id}] in poll order (top 25, then others receiving votes), rankK: key → rank (1–25)}
+//   | null when there is no matching AP poll. Cached per week in _teamApPolls once loaded.
+const _teamApPolls = {};
+const teamApIsAp = weekId => _apCurrentYear !== null || ON_AP_PAGE || String(weekId).startsWith("week-ap-");
+// Sync: the poll, null (none), or undefined while it still has to load (then use loadTeamApPoll()).
+function teamApPoll(weekId) {
+    if (!weekId) return null;
+    if (teamApIsAp(weekId)) {
+        const p = reportPoll(weekId);
+        const rankK = {};
+        Object.entries(p.rankK).forEach(([k, r]) => { if (r <= 25) rankK[k] = r; });
+        return { rows: p.order.map(t => ({ key: t, id: espnIdFor(t) || null })), rankK };
+    }
+    return _teamApPolls[weekId];
+}
+async function loadTeamApPoll(weekId) {
+    const have = teamApPoll(weekId);
+    if (have !== undefined) return have;
+    let poll;
+    try { poll = await espnApPollForWeek(weekId); } catch { return null; }   // not cached: retried next time
+    if (!poll) return (_teamApPolls[weekId] = null);
+    const rankK = {};
+    const rows = [...poll.ranks.slice(0, 25), ...(poll.others || [])].map(e => {
+        const key = espnTeamKey(e.id) || null;
+        if (key && e.rank && e.rank <= 25) rankK[key] = e.rank;
+        return { key, id: e.id };
+    });
+    return (_teamApPolls[weekId] = { rows, rankK });
 }
 
 async function injectEspnApRow(block, weekId) {
@@ -9324,13 +9367,13 @@ const resumeMarkHeads = () => `<th class="records-bestw-col" title="${WIN_TIP}">
 
 // ── Records tab (Year window) ───────────────────────────────────────────────
 // Uses the ESPN data layer above. Sub-views: "all" (tab "Team Stats") = a dropdown picks either
-// "Week WW Userpoll Votes" (default: teams receiving votes in the active week, in points order)
+// "Week WW AP Votes" (default: the active week's AP poll, top 25 then others receiving votes; see teamApPoll())
 // or one conference (ours for 2025+, ESPN's before); "picker" (tab "Ranking Tool"). Clicking a team
 // row expands its game list (fetchTeamSchedule); expanded teams are remembered in
 // _recordsExpanded across re-renders.
 let _recordsView = "all";  // "all" (Team Stats) | "picker" (Ranking Tool); set by showSeasonStatsModal()
 // Team Stats dropdown: the conference picked; null / "" (or a name the season doesn't have)
-// means the default "Week WW Userpoll Votes" list.
+// means the default "Week WW AP Votes" list.
 let _recordsConf = null;
 let _recordsRenderToken = 0;
 const _recordsExpanded = new Set();   // `${season}:${espnId}`
@@ -9369,7 +9412,8 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         ? getSortedApTabs().find(t => t.dataset.week === weekId) || activeTab
         : activeTab;
     const weekLabel = `Week ${String(displayWeekNum(weekTab)).padStart(2, "0")}`;
-    const votesLabel = `${weekLabel} ${isApMode ? "AP" : "Userpoll"} Votes`;
+    // Team Stats lists the AP poll (Userpoll ranks are for ballot stats only).
+    const votesLabel = `${weekLabel} AP Votes`;
 
     const token = ++_recordsRenderToken;
     let last = [null, null];   // latest ESPN result, so the quad data can re-render with it
@@ -9383,7 +9427,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         if (isPicker && search && document.activeElement === search) { _pickerSearchRefocus = true; _pickerSearchText = search.value; }
         const html = isPicker
             ? buildPickerTableHtml(currentYear, data, error)
-            : buildRecordsTableHtml(currentYear, weekId, weekLabel, votesLabel, data, error);
+            : buildRecordsTableHtml(currentYear, weekId, weekLabel, votesLabel, data, error, teamApPoll(weekId));
         // Ranking Tool: keep the existing search caption (its box keeps focus and listeners) and swap
         // the rest. Replacing the box and refocusing the new one made every add slow in Safari,
         // which analyses each newly focused text box (see buildPickerTableHtml()'s <form>).
@@ -9516,6 +9560,8 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
     if (!cached || Date.now() - cached.at >= ESPN_TTL_MS) {
         fetchSeasonRecords(currentYear).then(d => render(d, null), err => render(null, err.message));
     }
+    // Team Stats' default list: the week's AP poll (ESPN for Userpoll weeks).
+    if (teamApPoll(weekId) === undefined) loadTeamApPoll(weekId).then(() => render(...last));
     // Picker: games finished since the quads snapshot (scoreboard), so recent wins are current.
     if (_recordsView === "picker") {
         const again = () => render(...last);
@@ -9603,6 +9649,7 @@ function toggleTeamGames(tr, season, records, forceOpen = false) {
         if (!row.isConnected) return;
         const tool = !!tr.closest("table.season-teampicker");
         cell.innerHTML = buildTeamGamesHtml(sched, id, records, season, { tool });
+        compareButtonInto(cell, season, id);
         initRecordsLogos(cell);
         // Ranking Tool: "Show N more" / "Show fewer" upcoming games (not kept across re-renders).
         cell.querySelector(".rg-more-btn")?.addEventListener("click", e => {
@@ -9618,6 +9665,22 @@ function toggleTeamGames(tr, season, records, forceOpen = false) {
         cell.querySelector(".records-retry").addEventListener("click", ev => { ev.stopPropagation(); load(); });
     });
     load();
+}
+
+// "Compare" button in a Team Stats / Ranking Tool game list (seasons with Compare): adds the team to
+// Compare and opens it. Sits at the right of the split line (Team Stats) or of the first visible
+// section header (Ranking Tool).
+function compareButtonInto(cell, season, id) {
+    const key = espnTeamKey(id);
+    if (!key || String(season) !== compareSeason()) return;
+    const host = cell.querySelector(".records-splits") || cell.querySelector("tr.rg-section:not(.rg-more) > td");
+    if (!host) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rg-compare-btn";
+    btn.textContent = "Compare";
+    btn.addEventListener("click", e => { e.stopPropagation(); showCompare(key); });
+    host.prepend(btn);
 }
 
 // Ranking Tool game lists: the team's completed D1 games in four columns, Q1–Q4, above the schedule.
@@ -9785,7 +9848,8 @@ function recordsNoteHtml(currentYear, data) {
 }
 
 const RECORDS_NAME_MAX = 17;   // longest display name kept as is ("Mississippi State")
-function buildRecordsTableHtml(currentYear, weekId, weekLabel, votesLabel, data, error) {
+// apPoll = teamApPoll(weekId): the default list's AP poll (undefined while loading, null if none).
+function buildRecordsTableHtml(currentYear, weekId, weekLabel, votesLabel, data, error, apPoll) {
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     // Quad columns after Conf when the season has NET / quad data (fetchQuads()): NET rank
     // ESPN SOR + SOS ranks (from quads-YEAR.json, RESUME_FROM_SEASON onwards; left of the
@@ -9870,7 +9934,7 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, votesLabel, data,
             <td class="team-col"${name !== fullName ? ` title="${esc(fullName)}"` : ""}>${esc(name)}</td>${cells}</tr>`;
     };
 
-    // Dropdown above the table: "Week WW Userpoll Votes" (default, value "") then the conferences.
+    // Dropdown above the table: "Week WW AP Votes" (default, value "") then the conferences.
     // Our conferences for 2025+ (same as Shift+K); ESPN's grouping for earlier seasons.
     const ours = conferenceTable(currentYear);
     const groups = ours
@@ -9889,19 +9953,12 @@ function buildRecordsTableHtml(currentYear, weekId, weekLabel, votesLabel, data,
 
     let body = "";
     if (!pick) {
-        // Poll points in the active week (official ballots); same order as Official Overall /
-        // the Stats tab (points desc, ties in ballot order).
-        const ballots = Object.entries(buildDeltaData(true)[weekId] || {})
-            .filter(([u]) => u !== "Official Overall" && u !== "AP Overall")
-            .map(([, ts]) => ts.slice(0, 25));
-        const pts = {};
-        ballots.forEach(b => b.forEach((t, i) => { if (t) pts[t] = (pts[t] || 0) + (25 - i); }));
-        const order = Object.entries(pts).sort((a, b) => b[1] - a[1]).map(([t]) => t);
-        if (!order.length) {
-            body = `<tr><td colspan="${COLS}" class="records-msg">No ballots for ${esc(weekLabel)}.</td></tr>`;
-        }
-        order.forEach((team, i) => {
-            body += row(i + 1, team, espnIdFor(team), i === 24 && order.length > 25 ? "records-t25-end" : "");
+        // The week's AP poll (teamApPoll()): top 25, then others receiving votes by points.
+        const rows = apPoll?.rows || [];
+        if (apPoll === undefined) body = `<tr><td colspan="${COLS}" class="records-msg">Loading</td></tr>`;
+        else if (!rows.length) body = `<tr><td colspan="${COLS}" class="records-msg">No AP poll for ${esc(weekLabel)}.</td></tr>`;
+        rows.forEach(({ key, id }, i) => {
+            body += row(i + 1, key, id, i === 24 && rows.length > 25 ? "records-t25-end" : "");
         });
     } else {
         const confPct = r => {
@@ -12476,6 +12533,8 @@ function refreshWeekWindows(weekId) {
         else if (table.classList.contains("season-mmp12")) showMmP12Report();
         else if (table.classList.contains("season-records")) showSeasonStatsModal(_recordsView === "picker" ? "userrank" : "records");
     }
+    // Compare: AP ranks follow the viewed week; a season change switches its list.
+    renderCompare();
 }
 
 function navigateWeek(dir) {
@@ -12701,6 +12760,7 @@ document.addEventListener("keydown", e => {
         document.getElementById("season-stats-modal").classList.remove("open");
         document.getElementById("tenure-modal").classList.remove("open");
         document.getElementById("conference-modal").classList.remove("open");
+        document.getElementById("compare-modal").classList.remove("open");
         document.getElementById("heatmap-modal").classList.remove("open");
         document.getElementById("reports-modal").classList.remove("open");
         document.getElementById("settings-modal").classList.remove("open");
@@ -13059,6 +13119,356 @@ const LEGEND_ORDER = ["nextWeek", "nextYear", "week", "year", "records", "userra
 const _pressShift = key => document.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey: true, bubbles: true, cancelable: true }));
 const _bodyHas = c => document.body.classList.contains(c);
 
+// ── Compare teams (Menu › Stats › Compare; ⌘K "Compare teams" / "compare <team>"; Compare buttons in the
+// Team Stats / Ranking Tool game lists) ──────────────────────────────────────────────────────────────
+// Layout "C · Team sheets by quad" from the claude.ai canvas "Userpoll Team Compare — mockups" (2026-12-05):
+// up to COMPARE_MAX teams side by side, one row per quadrant (Q1–Q4, plus Non-D1 when any team has such
+// a game). Each cell: the team's W-L in that quad and how many games are left, its completed games
+// (date, site, logo, short name, the opponent's current NET / BPI rank, ★ on Quad 1A wins, score in
+// win / loss colour). Games still to play are only counted ("N to play"). Under the grid, "Common ground": games
+// between the compared teams, then opponents two or more of them share (rows any of them has played
+// first, by the opponent's rank; the rest behind "Show N more").
+// Data: fetchTeamSchedule() per team (live ESPN results + times), quads from fetchQuads() (quadOfGame(),
+// else pickerRecentQuad() for games newer than the snapshot), ESPN standings (fetchSeasonRecords()) for
+// W-L and the search pool, and the viewed week's AP ranks (teamApPoll()). Seasons with a
+// quads-YEAR.json from RESUME_FROM_SEASON on (compareAvailable()). The team list is saved per season in
+// localStorage `compareTeams:SEASON`. The title's search box (`#compare-search`) is kept for the window's
+// life (CLAUDE.md rule 7); renders replace only #compare-chips and #compare-body.
+const COMPARE_MAX = 4;
+const COMPARE_TOP = 10;   // AP poll teams offered as one-click adds while the list is empty
+const _compare = { season: null, keys: [], token: 0, moreShared: false, pool: [], poolFor: null };
+
+function compareAvailable(season) {
+    return !!season && typeof QUAD_FILES !== "undefined" && !!QUAD_FILES[season]?.quads && Number(season) >= RESUME_FROM_SEASON;
+}
+function compareSeason() {
+    const s = _paletteSeason();
+    return compareAvailable(s) ? String(s) : null;
+}
+function compareLoad(season) {
+    try {
+        const v = JSON.parse(localStorage.getItem(`compareTeams:${season}`) || "[]");
+        return Array.isArray(v) ? v.filter(k => typeof k === "string" && espnIdFor(k)).slice(0, COMPARE_MAX) : [];
+    } catch { return []; }
+}
+function compareSave() {
+    try { localStorage.setItem(`compareTeams:${_compare.season}`, JSON.stringify(_compare.keys)); } catch { }
+}
+// Switch to the viewed season's list (week / year navigation can change it). false = nothing to compare.
+function compareSyncSeason() {
+    const season = compareSeason();
+    if (!season) return false;
+    if (_compare.season !== season) {
+        _compare.season = season;
+        _compare.keys = compareLoad(season);
+        _compare.moreShared = false;
+    }
+    return true;
+}
+// Add a team (canonical key). The search box can't add past COMPARE_MAX; the other ways in drop the
+// oldest team to make room.
+function compareAdd(key) {
+    key = _rAlias(key);
+    if (!espnIdFor(key) || _compare.keys.includes(key)) return;
+    _compare.keys.push(key);
+    while (_compare.keys.length > COMPARE_MAX) _compare.keys.shift();
+    compareSave();
+}
+function compareRemove(key) {
+    _compare.keys = _compare.keys.filter(k => k !== key);
+    compareSave();
+}
+
+// Open the window (optionally adding a team first).
+function showCompare(addKey) {
+    if (!compareSyncSeason()) return;
+    if (addKey) compareAdd(addKey);
+    closeAppMenu();
+    document.getElementById("compare-modal").classList.add("open");
+    renderCompare();
+}
+
+function renderCompare() {
+    const modal = document.getElementById("compare-modal");
+    if (!modal.classList.contains("open")) return;
+    if (!compareSyncSeason()) { modal.classList.remove("open"); return; }
+    const season = _compare.season, keys = _compare.keys.slice();
+    const esc = _pfEsc;
+    document.getElementById("compare-title").textContent = `${season} Compare`;
+    // Chips: logo, short name, ✕.
+    const chips = document.getElementById("compare-chips");
+    chips.innerHTML = keys.map(k => `<span class="cmp-chip"><img class="records-logo cmp-chip-logo" data-team="${esc(k)}" data-espn="${espnIdFor(k)}" alt="">`
+        + `<span>${esc(shortTeamName(k))}</span><button type="button" class="cmp-chip-x" data-cmp-remove="${esc(k)}" aria-label="Remove ${esc(conferenceDisplayName(k))}">`
+        + `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></span>`).join("");
+    initRecordsLogos(chips);
+    const input = document.getElementById("compare-search-input");
+    const full = keys.length >= COMPARE_MAX;
+    input.disabled = full;
+    input.placeholder = full ? `${COMPARE_MAX} teams: remove one to add` : keys.length ? "Add a team" : "Add a team to compare";
+    if (full) compareSearchClose();
+
+    const body = document.getElementById("compare-body");
+    const token = ++_compare.token;
+    const ids = keys.map(k => espnIdFor(k));
+    if (body.childElementCount) body.classList.add("cmp-pending");
+    else body.innerHTML = `<div class="cmp-msg">Loading…</div>`;
+    // The viewed week's AP poll (ranks after the names, the empty list's quick adds), when it's this season.
+    const ctx = reportCtx();
+    const apWeek = ctx && String(ctx.season) === String(season) ? ctx.weekId : null;
+    Promise.all([fetchQuads(season), fetchSeasonRecords(season), apWeek ? loadTeamApPoll(apWeek) : null,
+        ...ids.map(id => fetchTeamSchedule(id, season))])
+        .then(([qd, records, apPoll, ...scheds]) => {
+            if (token !== _compare.token || !modal.classList.contains("open")) return;
+            if (_compare.poolFor !== records || _compare.poolQuads !== qd) {
+                _compare.poolFor = records; _compare.poolQuads = qd;
+                _compare.pool = pickerNamePool(pickerCandidates(season, records));
+            }
+            document.getElementById("compare-note").innerHTML = recordsNoteHtml(season, records)
+                + (qd.official ? "" : ` · Quads: ${qd.source === "net" ? "NET" : "BPI"}-based, unofficial`);
+            body.classList.remove("cmp-pending");
+            body.innerHTML = keys.length ? buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll)
+                : buildCompareEmptyHtml(apPoll, ctx?.weekLabel);
+            initRecordsLogos(body);
+        }, err => {
+            if (token !== _compare.token) return;
+            body.classList.remove("cmp-pending");
+            body.innerHTML = `<div class="cmp-msg">Couldn't load the data (${esc(err?.message || err)}). <button type="button" class="cmp-link" data-cmp-retry>Retry</button></div>`;
+        });
+}
+
+// Empty list: a line on what this does, plus the viewed week's AP top COMPARE_TOP as one-click adds.
+function buildCompareEmptyHtml(apPoll, weekLabel) {
+    const esc = _pfEsc;
+    let quick = "";
+    if (apPoll) {
+        const top = apPoll.rows.map(r => r.key && _rAlias(r.key)).filter(k => k && espnIdFor(k)).slice(0, COMPARE_TOP);
+        if (top.length) quick = `<div class="cmp-quick"><span class="cmp-quick-label">${esc(weekLabel)} AP</span>`
+            + top.map((k, i) => `<button type="button" class="cmp-quick-btn" data-cmp-add="${esc(k)}" title="${esc(conferenceDisplayName(k))}">`
+                + `<span class="cmp-quick-rank">${apPoll.rankK[k] ?? i + 1}</span><img class="records-logo cmp-quick-logo" data-team="${esc(k)}" data-espn="${espnIdFor(k)}" alt=""></button>`).join("")
+            + `</div>`;
+    }
+    return `<div class="cmp-empty"><p>Pick up to ${COMPARE_MAX} teams to see their résumés side by side, one row per quadrant, `
+        + `with the games each has left and the opponents they share.</p>${quick}</div>`;
+}
+
+// BPI win chance of `key` against an opponent (key or null for non-D1) at `site` (from key's side).
+function compareWinChance(qd, key, oppKey, site) {
+    const a = qd.teams[key]?.bpi;
+    const b = oppKey ? qd.teams[oppKey]?.bpi : NON_D1_BPI;
+    if (a == null || b == null) return null;
+    return _rPhi((a - b + (site === "H" ? SEV_HOME : site === "A" ? -SEV_HOME : 0)) / REPORT_SIGMA);
+}
+
+function buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll) {
+    const esc = _pfEsc;
+    const rankLabel = qd.source === "net" ? "NET" : "BPI";
+    const site = s => s === "H" ? "vs" : s === "A" ? "@" : "N";
+    const day = iso => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });          // "Dec 6"
+    const md = iso => new Date(iso).toLocaleDateString("en-US", { month: "numeric", day: "2-digit" });    // "12/06"
+    const pct = p => p == null ? "" : `${Math.round(p * 100)}%`;
+    const logo = (g, cls) => g.opp.key
+        ? `<img class="records-logo ${cls}" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
+        : oppLogoSrc(g.opp) ? `<img class="${cls}" src="${esc(oppLogoSrc(g.opp))}" data-filler="${esc(g.opp.name || "?")}" alt="">`
+        : logoFillerHtml(cls, g.opp.name || "?", "");
+    const oppName = g => g.opp.key ? shortTeamName(g.opp.key) : g.opp.name || "non-D1";
+
+    // Per team: games bucketed by quad (1–4, "nd" = non-D1 / no quad), completed vs still to play.
+    const teams = keys.map((key, i) => {
+        const games = (scheds[i]?.games || []).map(g => ({
+            ...g, quad: g.opp.key ? (quadOfGame(season, key, g) || pickerRecentQuad(season, key, g) || "nd") : "nd",
+            done: g.result === "W" || g.result === "L",
+        }));
+        const r = records.byId[ids[i]];
+        return { key, id: String(ids[i]), games, r, t: qd.teams[key] || {}, rank: apPoll?.rankK[key] ?? null, stale: scheds[i]?.stale };
+    });
+    const buckets = [1, 2, 3, 4, ...(teams.some(T => T.games.some(g => g.quad === "nd")) ? ["nd"] : [])];
+    const cols = `style="--cmp-n:${teams.length}"`;
+
+    const head = `<div class="cmp-row cmp-head" ${cols}><div></div>` + teams.map(T => {
+        const rec = T.r ? `${T.r.wins}-${T.r.losses}` : "";
+        const bits = [rec, T.t.rank ? `${rankLabel} #${T.t.rank}` : "", T.t.sor ? `SOR #${T.t.sor}` : "", T.t.sos ? `SOS #${T.t.sos}` : ""].filter(Boolean);
+        return `<div class="cmp-team"><img class="records-logo cmp-team-logo" data-team="${esc(T.key)}" data-espn="${T.id}" alt="">`
+            + `<div class="cmp-team-text"><div class="cmp-team-name">${esc(conferenceDisplayName(T.key))}`
+            + `${T.rank && T.rank <= 25 ? ` <span class="cmp-team-rank">#${T.rank}</span>` : ""}</div>`
+            + `<div class="cmp-team-meta">${bits.join(" · ")}${T.stale ? " · couldn't refresh" : ""}</div></div></div>`;
+    }).join("") + `</div>`;
+
+    // "H 1–30 · N 1–50 · A 1–75" per quad from the snapshot's cutoffs, one site per line.
+    const cut = q => {
+        const c = qd.cutoffs;
+        if (!c || q === "nd") return "";
+        return ["H", "N", "A"].map(s => {
+            const lo = q === 1 ? 1 : c[s][q - 2] + 1;
+            return q === 4 ? `${s} ${lo}+` : `${s} ${lo}–${c[s][q - 1]}`;
+        }).join("<br>");
+    };
+    const gameLine = (T, g) => {
+        const star = g.result === "W" && markOfGame(season, T.key, g)?.star ? ` <span class="rg-star" title="${STAR_TIP}">★</span>` : "";
+        const orank = g.opp.key ? qd.teams[g.opp.key]?.rank : null;
+        return `<li class="cmp-game"><span class="cmp-date">${md(g.date)}</span><span class="cmp-site">${site(g.site)}</span>${logo(g, "cmp-opp-logo")}`
+            + `<span class="cmp-opp" title="${esc(g.opp.key ? conferenceDisplayName(g.opp.key) : g.opp.name || "")}">${esc(oppName(g))}`
+            + `${orank ? ` <span class="cmp-orank">${orank}</span>` : ""}${star}</span>`
+            + `<span class="cmp-score ${g.result === "W" ? "cmp-w" : "cmp-l"}">${g.us}–${g.them}</span></li>`;
+    };
+    const rows = buckets.map(q => `<div class="cmp-row cmp-quad" ${cols}>`
+        + `<div class="cmp-q"><div class="cmp-q-name">${q === "nd" ? "Non-D1" : `Q${q}`}</div><div class="cmp-q-cut">${cut(q)}</div></div>`
+        + teams.map(T => {
+            const gs = T.games.filter(g => g.quad === q);
+            const done = gs.filter(g => g.done), left = gs.filter(g => !g.done);
+            const w = done.filter(g => g.result === "W").length;
+            return `<div class="cmp-cell"><div class="cmp-cell-head"><b>${w}-${done.length - w}</b>`
+                + `${left.length ? ` <span>· ${left.length} to play</span>` : ""}</div>`
+                + (done.length ? `<ul class="cmp-games">${done.map(g => gameLine(T, g)).join("")}</ul>` : "")
+                + `</div>`;
+        }).join("") + `</div>`).join("");
+
+    return `<div class="cmp-scroll"><div class="cmp-sheet">${head}${rows}</div></div>${buildCompareCommonHtml(teams, qd, { esc, site, day, pct, logo, oppName })}`;
+}
+
+// Common ground: games between the compared teams, then shared opponents.
+function buildCompareCommonHtml(teams, qd, h) {
+    const { esc, site, day, pct, logo } = h;
+    if (teams.length < 2) return "";
+    const tLogo = T => `<img class="records-logo cmp-mini-logo" data-team="${esc(T.key)}" data-espn="${T.id}" alt="">`;
+    // Head to head: each game once (seen by date + both ids).
+    const seen = new Set(), h2h = [];
+    teams.forEach((A, i) => teams.forEach((B, j) => {
+        if (j <= i) return;
+        A.games.filter(g => String(g.opp.id) === B.id).forEach(g => {
+            const tag = `${g.date.slice(0, 10)}:${[A.id, B.id].sort().join("|")}`;
+            if (seen.has(tag)) return;
+            seen.add(tag);
+            // Home team second ("B @ A"); neutral: "A vs B".
+            const [first, second, sep] = g.site === "H" ? [B, A, "@"] : g.site === "A" ? [A, B, "@"] : [A, B, "vs"];
+            let detail;
+            if (g.done) {
+                const winner = g.result === "W" ? A : B, hi = Math.max(g.us, g.them), lo = Math.min(g.us, g.them);
+                detail = `<span class="cmp-w">${esc(shortTeamName(winner.key))} ${hi}–${lo}</span>`;
+            } else {
+                const p = compareWinChance(qd, A.key, B.key, g.site);
+                const fav = p == null ? null : p >= 0.5 ? [A, p] : [B, 1 - p];
+                const qa = g.quad, gb = B.games.find(x => x.date.slice(0, 10) === g.date.slice(0, 10) && String(x.opp.id) === A.id);
+                const qb = gb?.quad;
+                const qs = qa === qb ? (qa === "nd" ? "" : `Q${qa} for both`) : `Q${qa} for ${shortTeamName(A.key)} · Q${qb} for ${shortTeamName(B.key)}`;
+                detail = [qs, fav ? `${rankLabelOf(qd)}: ${shortTeamName(fav[0].key)} ${pct(fav[1])}` : ""].filter(Boolean).join(" · ");
+            }
+            h2h.push(`<div class="cmp-h2h-line"><span class="cmp-h2h-date">${day(g.date)}</span>${tLogo(first)} ${esc(conferenceDisplayName(first.key))} ${sep} ${tLogo(second)} ${esc(conferenceDisplayName(second.key))}`
+                + `<span class="cmp-muted">${detail}</span></div>`);
+        });
+    }));
+    // Shared opponents (by ESPN id, so non-D1 ones count too), not the compared teams themselves.
+    const byOpp = new Map();
+    teams.forEach((T, i) => T.games.forEach(g => {
+        const id = String(g.opp.id);
+        if (teams.some(x => x.id === id)) return;
+        if (!byOpp.has(id)) byOpp.set(id, { opp: g.opp, games: teams.map(() => []) });
+        byOpp.get(id).games[i].push(g);
+    }));
+    const shared = [...byOpp.values()].filter(o => o.games.filter(a => a.length).length >= 2);
+    const oRank = o => (o.opp.key && qd.teams[o.opp.key]?.rank) || 999;
+    shared.sort((a, b) => oRank(a) - oRank(b));
+    const played = shared.filter(o => o.games.some(a => a.some(g => g.done)));
+    const rest = shared.filter(o => !played.includes(o));
+    const cell = (T, list) => list.length ? list.map(g => g.done
+        ? `<span class="cmp-muted">${site(g.site)}</span> <span class="${g.result === "W" ? "cmp-w" : "cmp-l"}">${g.result} ${g.us}–${g.them}</span>`
+        : `<span class="cmp-muted">${site(g.site)} ${g.state === "in" ? "Live" : day(g.date)}${(p => p == null ? "" : ` · ${pct(p)}`)(compareWinChance(qd, T.key, g.opp.key, g.site))}</span>`).join("<br>")
+        : `<span class="cmp-none">—</span>`;
+    const row = o => `<tr><td class="cmp-so-name">${logo({ opp: o.opp }, "cmp-mini-logo")} ${esc(o.opp.key ? conferenceDisplayName(o.opp.key) : o.opp.name || "non-D1")}`
+        + `${o.opp.key && qd.teams[o.opp.key]?.rank ? ` <span class="cmp-orank">${rankLabelOf(qd)} #${qd.teams[o.opp.key].rank}</span>` : ""}</td>`
+        + teams.map((T, i) => `<td>${cell(T, o.games[i])}</td>`).join("") + `</tr>`;
+    const shownRest = _compare.moreShared ? rest : [];
+    const table = shared.length
+        ? `<table class="cmp-shared" style="--cmp-n:${teams.length}"><thead><tr><th>Shared opponent</th>`
+            + teams.map(T => `<th>${tLogo(T)} ${esc(shortTeamName(T.key))}</th>`).join("") + `</tr></thead>`
+            + `<tbody>${played.map(row).join("")}${shownRest.map(row).join("")}</tbody></table>`
+            + (rest.length ? `<button type="button" class="ws-rv-toggle cmp-more" data-cmp-more>${_compare.moreShared
+                ? "Show fewer"
+                : `Show ${rest.length} more shared opponent${rest.length === 1 ? "" : "s"} (none played yet)`}</button>` : "")
+        : `<div class="cmp-muted cmp-none-line">No shared opponents.</div>`;
+    return `<div class="cmp-common"><div class="cmp-section">Common ground</div>`
+        + (h2h.length ? `<div class="cmp-h2h"><span class="cmp-label">Head to head</span>${h2h.join("")}</div>` : "")
+        + table + `</div>`;
+}
+const rankLabelOf = qd => qd.source === "net" ? "NET" : "BPI";
+
+// Search box: matches the season's D1 teams like the Ranking Tool search (pickerNamePool() /
+// pickerMatchRank(), eligibility order within a match rank). Built once; renders don't replace it.
+function compareSearchClose() {
+    const list = document.getElementById("compare-search-list");
+    if (!list) return;
+    list.hidden = true;
+    document.getElementById("compare-search-input")?.setAttribute("aria-expanded", "false");
+}
+(() => {
+    const modal = document.getElementById("compare-modal");
+    const input = document.getElementById("compare-search-input");
+    const list = document.getElementById("compare-search-list");
+    if (!modal || !input || !list) return;
+    const esc = _pfEsc;
+    const opts = () => [...list.querySelectorAll(".tp-search-opt:not([disabled])")];
+    const mark = o => {
+        list.querySelectorAll(".tp-search-opt").forEach(x => x.classList.toggle("kb", x === o));
+        if (!o) return;
+        if (o.offsetTop < list.scrollTop) list.scrollTop = o.offsetTop;
+        else if (o.offsetTop + o.offsetHeight > list.scrollTop + list.clientHeight)
+            list.scrollTop = o.offsetTop + o.offsetHeight - list.clientHeight;
+    };
+    const update = () => {
+        const q = pickerNorm(input.value);
+        if (!q || input.disabled) { compareSearchClose(); return; }
+        const hits = _compare.pool.map(p => ({ p, r: pickerMatchRank(p, q) })).filter(x => x.r >= 0)
+            .sort((a, b) => a.r - b.r || a.p.i - b.p.i).slice(0, PICKER_SEARCH_MAX).map(x => x.p.c);
+        list.innerHTML = hits.length ? hits.map(c => {
+            const on = _compare.keys.includes(c.key);
+            return `<button type="button" role="option" class="records-conf-opt tp-search-opt" data-team="${esc(c.key)}"${on ? " disabled" : ""}>`
+                + `<img class="logo-sm records-logo" data-team="${esc(c.key)}" data-espn="${c.id}" alt="">`
+                + `<span class="tp-search-name">${esc(conferenceDisplayName(c.key))}</span>`
+                + `<span class="tp-search-meta">${on ? "Added" : `${c.r.wins}-${c.r.losses}`}</span></button>`;
+        }).join("") : `<span class="tp-search-none">${_compare.pool.length ? "No D1 team matches" : "Loading teams…"}</span>`;
+        initRecordsLogos(list);
+        list.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+        mark(opts()[0]);
+    };
+    const add = o => {
+        if (!o || o.disabled) return;
+        input.value = "";
+        compareSearchClose();
+        compareAdd(o.dataset.team);
+        renderCompare();
+    };
+    input.addEventListener("input", update);
+    input.addEventListener("focus", () => { if (input.value) update(); });
+    input.addEventListener("blur", compareSearchClose);
+    input.addEventListener("keydown", e => {
+        if (e.key === "Escape") {
+            if (!input.value && list.hidden) return;     // let Escape close the window
+            input.value = "";
+            compareSearchClose();
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            if (list.hidden) { update(); if (list.hidden) return; }
+            const os = opts();
+            const i = os.indexOf(list.querySelector(".tp-search-opt.kb"));
+            mark(os[Math.max(0, Math.min(os.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]);
+        } else if (e.key === "Enter") {
+            add(list.hidden ? null : list.querySelector(".tp-search-opt.kb"));
+        } else return;
+        e.preventDefault();
+        e.stopPropagation();
+    });
+    list.addEventListener("pointerdown", e => e.preventDefault());
+    list.addEventListener("click", e => add(e.target.closest(".tp-search-opt")));
+    modal.addEventListener("click", e => {
+        if (e.target === modal) { modal.classList.remove("open"); return; }
+        const rm = e.target.closest("[data-cmp-remove]");
+        if (rm) { compareRemove(rm.dataset.cmpRemove); renderCompare(); return; }
+        const ad = e.target.closest("[data-cmp-add]");
+        if (ad) { compareAdd(ad.dataset.cmpAdd); renderCompare(); return; }
+        if (e.target.closest("[data-cmp-more]")) { _compare.moreShared = !_compare.moreShared; renderCompare(); return; }
+        if (e.target.closest("[data-cmp-retry]")) renderCompare();
+    });
+})();
+
 const COMMANDS = [
     // Views
     { id: "week", label: "Week stats", group: "Views", keys: "Shift+W", aliases: "chart dots range spread outlook table",
@@ -13068,6 +13478,8 @@ const COMMANDS = [
     { id: "userrank", label: "Ranking Tool", group: "Views", keys: "Shift+R", aliases: "userrank picker draft ballot builder",
       legend: { section: "Views" }, when: () => pickerAvailable(_apCurrentYear !== null ? _apCurrentYear : document.querySelector(".week-tab.active")?.dataset.year),
       run: () => handlePickerAction("userRank") },
+    { id: "compare", label: "Compare teams", group: "Views", aliases: "versus vs head to head side by side team sheets quads",
+      when: () => !!compareSeason(), run: () => showCompare() },
     { id: "year", label: "Year", group: "Views", keys: "Shift+Y", aliases: "results season history overall poll team stats supporter hater",
       legend: { section: "Views" }, run: () => handlePickerAction("year") },
     { id: "voters", label: "Voters", group: "Views", keys: "Shift+V", aliases: "leaderboard",
@@ -13226,7 +13638,10 @@ function paletteCommands(query) {
 const PALETTE_TEAMS_MAX = 8;
 let _paletteTeamPool = null;   // { season, pool } (pickerNamePool() entries, alphabetical)
 function paletteTeams(query) {
-    const q = pickerNorm(query);
+    // "compare <team>" / "vs <team>": the teams as Compare rows (showCompare()).
+    const cm = /^\s*(compare|versus|vs\.?)\s+(.*)$/i.exec(query);
+    if (cm && !compareSeason()) return [];
+    const q = pickerNorm(cm ? cm[2] : query);
     if (q.length < 2 || typeof CONFERENCE_DATA === "undefined") return [];
     const season = _apCurrentYear !== null ? _apCurrentYear : document.querySelector(".week-tab.active")?.dataset.year;
     if (_paletteTeamPool?.season !== season) {
@@ -13242,8 +13657,11 @@ function paletteTeams(query) {
         .slice(0, PALETTE_TEAMS_MAX)
         .map(({ p: { c }, rank }) => ({
             rank,
-            cmd: { id: `team-${c.key}`, label: c.name, group: "Teams", team: c.key, conf: c.conf,
-                run: () => showTeamInRecords(season, c.key, c.conf) },
+            cmd: cm
+                ? { id: `compare-${c.key}`, label: `Compare ${c.name}`, group: "Teams", team: c.key, conf: c.conf,
+                    run: () => showCompare(c.key) }
+                : { id: `team-${c.key}`, label: c.name, group: "Teams", team: c.key, conf: c.conf,
+                    run: () => showTeamInRecords(season, c.key, c.conf) },
         }));
 }
 

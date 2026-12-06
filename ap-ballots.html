@@ -1393,7 +1393,7 @@ kbd {
 .tp-import-close { margin-left: 6px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; opacity: 0.6; }
 .tp-import-close:hover { opacity: 1; }
 .tp-search-opt { display: flex; align-items: center; gap: 6px; height: 28px; }
-.tp-search-opt .logo-sm { flex: 0 0 auto; }
+.tp-search-opt .logo-sm { flex: 0 0 auto; width: 20px; height: 20px; object-fit: contain; }   /* sized here, not only by #season-stats-table: the Compare search sits outside it */
 .tp-search-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .tp-search-meta { flex: 0 0 auto; font-size: var(--text-xs); opacity: 0.6; font-variant-numeric: tabular-nums; }
 .tp-search-opt[disabled] { opacity: 0.45; cursor: default; background: none; }
@@ -2839,6 +2839,107 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
 #voter-history-table .week-stats-table tr.team-hl td { background: color-mix(in srgb, var(--hl) 22%, transparent); }
 #voter-history-table .week-stats-table tr.team-hl td:first-child { box-shadow: inset 3px 0 0 var(--hl); }
 
+/* ─── Compare window (Menu › Stats › Compare; showCompare() in script.js) ───────────────────
+   Layout "C · Team sheets by quad" (canvas "Userpoll Team Compare — mockups", 2026-12-05).
+   Title row: chips + the kept search box; body: one grid row per quad, then Common ground. */
+#compare-box {
+    width: var(--stats-w);
+    max-width: 95vw;
+    max-height: 88vh;
+    overflow: auto;
+    padding: 14px 24px 18px;
+}
+#compare-header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 12px; }
+.window:has(> .window-close) #compare-header { padding-right: 34px; }
+#compare-box #compare-title { margin: 0 6px 0 0; padding-right: 0; }
+#compare-chips { display: contents; }
+.cmp-chip {
+    display: inline-flex; align-items: center; gap: 5px; height: 28px; box-sizing: border-box; padding: 0 2px 0 6px;
+    border: 1px solid var(--color-edge); border-radius: 14px; font-size: var(--text-sm); color: var(--color-ink);
+}
+.cmp-chip-logo { width: 18px; height: 18px; object-fit: contain; }
+.cmp-chip-x {
+    display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
+    border: 0; border-radius: 50%; background: none; color: var(--color-muted); cursor: pointer;
+}
+.cmp-chip-x:hover { background: var(--color-hover); color: var(--color-ink); }
+.cmp-search .tp-search-input { width: 190px; border-radius: 14px; }
+.cmp-search .tp-search-input:disabled { opacity: 0.6; }
+#compare-note { margin-left: auto; font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
+#compare-body.cmp-pending { opacity: 0.5; pointer-events: none; }
+/* No teams yet: tall enough that the title's search list (PICKER_SEARCH_MAX results) isn't cut off by the box. */
+#compare-body:has(> .cmp-empty, > .cmp-msg) { min-height: 250px; }
+.cmp-msg { padding: 24px 0; font-size: var(--text-sm); color: var(--color-muted); }
+.cmp-link { font: inherit; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; }
+.cmp-empty p { margin: 4px 0 14px; max-width: 560px; font-size: var(--text-md); line-height: 1.45; color: var(--color-muted); }
+.cmp-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.cmp-quick-label { margin-right: 4px; font-size: var(--text-xs); color: var(--color-muted); }
+.cmp-quick-btn {
+    display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px 0 6px; cursor: pointer;
+    border: 1px solid var(--color-edge); border-radius: var(--radius-md); background: none;
+    font: inherit; font-size: var(--text-xs); color: var(--color-ink);
+}
+.cmp-quick-btn:hover { background: var(--color-hover); }
+.cmp-quick-rank { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.cmp-quick-logo { width: 22px; height: 22px; object-fit: contain; }
+/* The sheet: 64px quad label column + one column per team; scrolls sideways when narrow */
+.cmp-scroll { overflow-x: auto; }
+.cmp-sheet { min-width: 640px; font-size: var(--text-sm); color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.cmp-row { display: grid; grid-template-columns: 64px repeat(var(--cmp-n), minmax(0, 1fr)); }
+.cmp-head { align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--color-border-spread); }
+.cmp-team { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 10px; }
+.cmp-team-logo { flex: none; width: 34px; height: 34px; object-fit: contain; }
+.cmp-team-text { min-width: 0; }
+.cmp-team-name { font-size: var(--text-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp-team-rank { font-weight: normal; color: var(--color-muted); }
+.cmp-team-meta { font-size: var(--text-xs); color: var(--color-muted); }
+.cmp-quad { border-bottom: 1px solid var(--color-hairline); }
+.cmp-q { padding: 8px 0; }
+.cmp-q-name { font-size: var(--text-lg); font-weight: 600; }
+.cmp-q-cut { font-size: 10px; line-height: 1.3; color: var(--color-muted); }
+.cmp-cell { min-width: 0; padding: 8px 10px; border-left: 1px solid var(--color-hairline); }
+.cmp-cell-head { margin-bottom: 2px; font-size: var(--text-md); }
+.cmp-cell-head b { font-weight: 600; }
+.cmp-cell-head span { font-size: var(--text-xs); color: var(--color-muted); }
+.cmp-games { margin: 0; padding: 0; list-style: none; }
+.cmp-game { display: flex; align-items: center; gap: 5px; height: 20px; }
+.cmp-date { flex: none; width: 32px; font-size: 10px; color: var(--color-muted); }
+.cmp-site { flex: none; width: 14px; font-size: var(--text-xs); color: var(--color-muted); }
+.cmp-opp-logo { flex: none; width: 16px; height: 16px; object-fit: contain; }
+.cmp-opp { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp-orank { font-size: var(--text-xs); color: var(--color-muted); }
+.cmp-score { flex: none; font-weight: 600; }
+.cmp-w { color: var(--color-win); }
+.cmp-l { color: var(--color-loss); }
+/* Common ground: head to head, shared opponents */
+.cmp-common { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; font-size: var(--text-sm); color: var(--color-ink); }
+.cmp-section, .cmp-label { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted); }
+.cmp-section { padding-bottom: 3px; border-bottom: 1px solid var(--color-border-spread); }
+.cmp-h2h { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--color-edge); border-radius: var(--radius-md); }
+.cmp-h2h-line { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.cmp-h2h-date { width: 48px; color: var(--color-muted); }
+.cmp-h2h-line > .cmp-muted { margin-left: 8px; }
+.cmp-mini-logo { width: 16px; height: 16px; object-fit: contain; vertical-align: middle; }
+.cmp-muted { color: var(--color-muted); }
+.cmp-none { color: var(--color-muted); opacity: 0.6; }
+.cmp-none-line { font-size: var(--text-sm); }
+.cmp-shared { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.cmp-shared th, .cmp-shared td { border: none; text-align: left; padding: 5px 10px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.cmp-shared th { font-weight: normal; font-size: var(--text-xs); color: var(--color-muted); padding-top: 2px; padding-bottom: 4px; }
+.cmp-shared td { border-top: 1px solid var(--color-hairline); }
+.cmp-shared th:first-child, .cmp-shared td:first-child { width: 214px; padding-left: 0; }
+.cmp-shared tbody tr:nth-child(even) { background: none; }
+.cmp-shared thead th { position: static; background: transparent; }
+.cmp-more { align-self: flex-start; }
+/* "Compare" in a Team Stats / Ranking Tool game list (compareButtonInto()) */
+.rg-compare-btn {
+    float: right; padding: 1px 8px; cursor: pointer; border: 1px solid var(--color-border-spread); border-radius: var(--radius-sm);
+    background: none; color: var(--color-ink); font: inherit; font-size: var(--text-xs); font-weight: normal;
+    letter-spacing: normal; text-transform: none;
+}
+.rg-compare-btn:hover { background: var(--color-hover); }
+.records-splits > .rg-compare-btn { float: none; order: 99; margin-left: auto; }
+
 </style>
 </head>
 <body>
@@ -2989,7 +3090,7 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
   </div>
 </div>
 
-<div id='app-menu' role='menu' aria-label='Menu' tabindex='-1'><div class='app-menu-section'>Table</div><button type='button' class='app-menu-item' role='menuitem' data-action='sortMenu' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Sort</span><span class='ami-value' data-value='sortMenu'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='filter' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Filter</span><span class='ami-value' data-value='filter'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='rankings' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Rankings</span><span class='ami-value' data-value='rankings'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='expandDeltas' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Values</span><span class='ami-value' data-value='expandDeltas'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitemcheckbox' data-action='toggleOutliers' aria-checked='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Outliers</span><span class='ami-hint'>⇧O</span></button><div class='app-menu-section'>Stats</div><button type='button' class='app-menu-item' role='menuitem' data-action='dotPlot'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Week</span><span class='ami-hint'>⇧W</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='year'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Year</span><span class='ami-hint'>⇧Y</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='yearlyStats'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Team Stats</span><span class='ami-hint'>⇧T</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='userRank'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Ranking Tool</span><span class='ami-hint'>⇧R</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='reports'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Reports</span><span class='ami-hint'>⇧M</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='voters'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Voters</span><span class='ami-hint'>⇧V</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='voterMaps'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Voter Maps</span></button><div class='app-menu-sep'></div><button type='button' class='app-menu-item' role='menuitem' data-action='palette'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Search…</span><span class='ami-hint'>⌘K</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='settings'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Settings…</span></button><div class='app-menu-sep'></div><p class='app-menu-credits'>Poll results from <a href='https://www.cbbpoll.net' target='_blank' rel='noopener'>cbbpoll.net</a>. Thank you to the mods and voters of the r/CollegeBasketball Userpoll.</p></div>
+<div id='app-menu' role='menu' aria-label='Menu' tabindex='-1'><div class='app-menu-section'>Table</div><button type='button' class='app-menu-item' role='menuitem' data-action='sortMenu' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Sort</span><span class='ami-value' data-value='sortMenu'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='filter' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Filter</span><span class='ami-value' data-value='filter'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='rankings' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Rankings</span><span class='ami-value' data-value='rankings'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitem' data-action='expandDeltas' aria-haspopup='menu' aria-expanded='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Values</span><span class='ami-value' data-value='expandDeltas'></span><svg class='ami-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4.5 3l3 3-3 3'/></svg></button><button type='button' class='app-menu-item' role='menuitemcheckbox' data-action='toggleOutliers' aria-checked='false'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Outliers</span><span class='ami-hint'>⇧O</span></button><div class='app-menu-section'>Stats</div><button type='button' class='app-menu-item' role='menuitem' data-action='dotPlot'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Week</span><span class='ami-hint'>⇧W</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='year'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Year</span><span class='ami-hint'>⇧Y</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='yearlyStats'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Team Stats</span><span class='ami-hint'>⇧T</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='userRank'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Ranking Tool</span><span class='ami-hint'>⇧R</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='compare'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Compare</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='reports'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Reports</span><span class='ami-hint'>⇧M</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='voters'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Voters</span><span class='ami-hint'>⇧V</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='voterMaps'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Voter Maps</span></button><div class='app-menu-sep'></div><button type='button' class='app-menu-item' role='menuitem' data-action='palette'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Search…</span><span class='ami-hint'>⌘K</span></button><button type='button' class='app-menu-item' role='menuitem' data-action='settings'><span class='ami-check'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3.5 8.5l3 3 6-7'/></svg></span><span class='ami-label'>Settings…</span></button><div class='app-menu-sep'></div><p class='app-menu-credits'>Poll results from <a href='https://www.cbbpoll.net' target='_blank' rel='noopener'>cbbpoll.net</a>. Thank you to the mods and voters of the r/CollegeBasketball Userpoll.</p></div>
 
 <div id="pin-modal" class="window-modal">
   <div id="pin-box" class="window">
@@ -3002,6 +3103,18 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
   <div id="season-stats-box" class="window">
     <h2 id="season-stats-title" class="window-title"></h2>
     <table id="season-stats-table"></table>
+  </div>
+</div>
+
+<div id="compare-modal" class="window-modal">
+  <div id="compare-box" class="window">
+    <div id="compare-header">
+      <h2 id="compare-title" class="window-title">Compare</h2>
+      <div id="compare-chips"></div>
+      <form class="input-form"><span class="tp-search cmp-search"><input type="text" id="compare-search-input" class="tp-search-input" placeholder="Add a team" aria-label="Add a team" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="compare-search-list"><span id="compare-search-list" class="records-conf-list tp-search-list" role="listbox" aria-label="Teams" hidden></span></span></form>
+      <span id="compare-note"></span>
+    </div>
+    <div id="compare-body"></div>
   </div>
 </div>
 
@@ -4455,6 +4568,8 @@ val("expandDeltas",{move:"Movement",cons:"vs Consensus"}[deltaMode]||"Off");
 menu.querySelector("[data-action='toggleOutliers']")?.setAttribute("aria-checked",_outliersMode?"true":"false");
 const ur=menu.querySelector("[data-action='userRank']");
 if(ur)ur.hidden=!pickerAvailable(_apCurrentYear!==null?_apCurrentYear:document.querySelector(".week-tab.active")?.dataset.year);
+const cmp=menu.querySelector("[data-action='compare']");
+if(cmp)cmp.hidden=!compareSeason();
 menu.querySelectorAll("[aria-haspopup='menu']").forEach(el=>{
 el.setAttribute("aria-expanded",_openPopover?.id===APP_MENU_FLYOUTS[el.dataset.action]?"true":"false");
 });
@@ -4571,6 +4686,9 @@ showSeasonStatsModal();
 break;
 case "userRank":
 showSeasonStatsModal("userrank");
+break;
+case "compare":
+showCompare();
 break;
 case "dotPlot":
 if(weekId)showWeekHighLowChart(weekId,"dots");
@@ -8263,7 +8381,11 @@ id:(/teams\/(\d+)/.exec(e.team?.$ref||"")||[])[1]||null,
 rank:e.current,prev:e.previous||0,
 pts:Math.round(e.points||0),fpv:e.firstPlaceVotes||0,
 })).filter(e=>e.id&&e.rank).sort((a,b)=>a.rank - b.rank);
-return{date:json.date,ranks};
+const others=(json.others||[]).map(e=>({
+id:(/teams\/(\d+)/.exec(e.team?.$ref||"")||[])[1]||null,
+pts:Math.round(e.points||0),
+})).filter(e=>e.id&&e.pts>0).sort((a,b)=>b.pts - a.pts);
+return{date:json.date,ranks,others};
 });
 }
 async function espnApPollForWeek(weekId){
@@ -8282,6 +8404,32 @@ const p=await fetchEspnApPoll(season,3,w);
 if(ok(p))return p;
 }
 return null;
+}
+const _teamApPolls={};
+const teamApIsAp=weekId=>_apCurrentYear!==null||ON_AP_PAGE||String(weekId).startsWith("week-ap-");
+function teamApPoll(weekId){
+if(!weekId)return null;
+if(teamApIsAp(weekId)){
+const p=reportPoll(weekId);
+const rankK={};
+Object.entries(p.rankK).forEach(([k,r])=>{if(r<=25)rankK[k]=r;});
+return{rows:p.order.map(t=>({key:t,id:espnIdFor(t)||null})),rankK};
+}
+return _teamApPolls[weekId];
+}
+async function loadTeamApPoll(weekId){
+const have=teamApPoll(weekId);
+if(have!==undefined)return have;
+let poll;
+try{poll=await espnApPollForWeek(weekId);}catch{return null;}
+if(!poll)return(_teamApPolls[weekId]=null);
+const rankK={};
+const rows=[...poll.ranks.slice(0,25),...(poll.others||[])].map(e=>{
+const key=espnTeamKey(e.id)||null;
+if(key&&e.rank&&e.rank<=25)rankK[key]=e.rank;
+return{key,id:e.id};
+});
+return(_teamApPolls[weekId]={rows,rankK});
 }
 async function injectEspnApRow(block,weekId){
 if(ON_AP_PAGE||!block||weekId.startsWith("week-ap-"))return;
@@ -11249,7 +11397,7 @@ const weekTab=isApMode
 ?getSortedApTabs().find(t=>t.dataset.week===weekId)||activeTab
 :activeTab;
 const weekLabel=`Week ${String(displayWeekNum(weekTab)).padStart(2,"0")}`;
-const votesLabel=`${weekLabel} ${isApMode?"AP":"Userpoll"} Votes`;
+const votesLabel=`${weekLabel} AP Votes`;
 const token=++_recordsRenderToken;
 let last=[null,null];
 const render=(data,error)=>{
@@ -11261,7 +11409,7 @@ const search=table.querySelector(".tp-search-input");
 if(isPicker&&search&&document.activeElement===search){_pickerSearchRefocus=true;_pickerSearchText=search.value;}
 const html=isPicker
 ?buildPickerTableHtml(currentYear,data,error)
-:buildRecordsTableHtml(currentYear,weekId,weekLabel,votesLabel,data,error);
+:buildRecordsTableHtml(currentYear,weekId,weekLabel,votesLabel,data,error,teamApPoll(weekId));
 const oldCaption=isPicker?[...table.children].find(n=>n.matches("caption.tp-search-caption")):null;
 const tpl=oldCaption&&document.createElement("template");
 if(tpl)tpl.innerHTML=html;
@@ -11381,6 +11529,7 @@ fetchQuads(currentYear).then(again,again);
 if(!cached||Date.now()- cached.at>=ESPN_TTL_MS){
 fetchSeasonRecords(currentYear).then(d=>render(d,null),err=>render(null,err.message));
 }
+if(teamApPoll(weekId)===undefined)loadTeamApPoll(weekId).then(()=>render(...last));
 if(_recordsView==="picker"){
 const again=()=>render(...last);
 fetchQuads(currentYear).then(()=>pickerFetchRecent(currentYear)).then(again,()=>{});
@@ -11452,6 +11601,7 @@ const load=()=>fetchTeamSchedule(id,season).then(sched=>{
 if(!row.isConnected)return;
 const tool=!!tr.closest("table.season-teampicker");
 cell.innerHTML=buildTeamGamesHtml(sched,id,records,season,{tool});
+compareButtonInto(cell,season,id);
 initRecordsLogos(cell);
 cell.querySelector(".rg-more-btn")?.addEventListener("click",e=>{
 e.stopPropagation();
@@ -11466,6 +11616,18 @@ cell.innerHTML=`<div class="records-games-msg">Couldn't load games from ESPN (${
 cell.querySelector(".records-retry").addEventListener("click",ev=>{ev.stopPropagation();load();});
 });
 load();
+}
+function compareButtonInto(cell,season,id){
+const key=espnTeamKey(id);
+if(!key||String(season)!==compareSeason())return;
+const host=cell.querySelector(".records-splits")||cell.querySelector("tr.rg-section:not(.rg-more) > td");
+if(!host)return;
+const btn=document.createElement("button");
+btn.type="button";
+btn.className="rg-compare-btn";
+btn.textContent="Compare";
+btn.addEventListener("click",e=>{e.stopPropagation();showCompare(key);});
+host.prepend(btn);
 }
 function quadColumnsHtml(games,season,teamKey,records){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -11605,7 +11767,7 @@ note +=qd.official
 return note;
 }
 const RECORDS_NAME_MAX=17;
-function buildRecordsTableHtml(currentYear,weekId,weekLabel,votesLabel,data,error){
+function buildRecordsTableHtml(currentYear,weekId,weekLabel,votesLabel,data,error,apPoll){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const quadSrc=quadsAvailable(currentYear);
 const qd=_quadsData[currentYear];
@@ -11693,17 +11855,11 @@ const caption=`<caption class="records-conf-caption"><span class="records-conf-d
 + ` aria-selected="${o.g===pick}">${esc(o.label)}</button>`).join("")}</span></span></caption>`;
 let body="";
 if(!pick){
-const ballots=Object.entries(buildDeltaData(true)[weekId]||{})
-.filter(([u])=>u!=="Official Overall"&&u!=="AP Overall")
-.map(([,ts])=>ts.slice(0,25));
-const pts={};
-ballots.forEach(b=>b.forEach((t,i)=>{if(t)pts[t]=(pts[t]||0)+(25 - i);}));
-const order=Object.entries(pts).sort((a,b)=>b[1]- a[1]).map(([t])=>t);
-if(!order.length){
-body=`<tr><td colspan="${COLS}" class="records-msg">No ballots for ${esc(weekLabel)}.</td></tr>`;
-}
-order.forEach((team,i)=>{
-body +=row(i + 1,team,espnIdFor(team),i===24&&order.length>25?"records-t25-end":"");
+const rows=apPoll?.rows||[];
+if(apPoll===undefined)body=`<tr><td colspan="${COLS}" class="records-msg">Loading</td></tr>`;
+else if(!rows.length)body=`<tr><td colspan="${COLS}" class="records-msg">No AP poll for ${esc(weekLabel)}.</td></tr>`;
+rows.forEach(({key,id},i)=>{
+body +=row(i + 1,key,id,i===24&&rows.length>25?"records-t25-end":"");
 });
 }else{
 const confPct=r=>{
@@ -13897,6 +14053,7 @@ if(table.classList.contains("season-report"))showReport(table.dataset.report);
 else if(table.classList.contains("season-mmp12"))showMmP12Report();
 else if(table.classList.contains("season-records"))showSeasonStatsModal(_recordsView==="picker"?"userrank":"records");
 }
+renderCompare();
 }
 function navigateWeek(dir){
 const activeTab=document.querySelector(".week-tab.active");
@@ -14071,6 +14228,7 @@ document.getElementById("keybind-legend-modal").classList.remove("open");
 document.getElementById("season-stats-modal").classList.remove("open");
 document.getElementById("tenure-modal").classList.remove("open");
 document.getElementById("conference-modal").classList.remove("open");
+document.getElementById("compare-modal").classList.remove("open");
 document.getElementById("heatmap-modal").classList.remove("open");
 document.getElementById("reports-modal").classList.remove("open");
 document.getElementById("settings-modal").classList.remove("open");
@@ -14364,6 +14522,311 @@ const LEGEND_ORDER=["nextWeek","nextYear","week","year","records","userrank","vo
 "conferences","times","png","legend"];
 const _pressShift=key=>document.dispatchEvent(new KeyboardEvent("keydown",{key,shiftKey:true,bubbles:true,cancelable:true}));
 const _bodyHas=c=>document.body.classList.contains(c);
+const COMPARE_MAX=4;
+const COMPARE_TOP=10;
+const _compare={season:null,keys:[],token:0,moreShared:false,pool:[],poolFor:null};
+function compareAvailable(season){
+return!!season&&typeof QUAD_FILES!=="undefined"&&!!QUAD_FILES[season]?.quads&&Number(season)>=RESUME_FROM_SEASON;
+}
+function compareSeason(){
+const s=_paletteSeason();
+return compareAvailable(s)?String(s):null;
+}
+function compareLoad(season){
+try{
+const v=JSON.parse(localStorage.getItem(`compareTeams:${season}`)||"[]");
+return Array.isArray(v)?v.filter(k=>typeof k==="string"&&espnIdFor(k)).slice(0,COMPARE_MAX):[];
+}catch{return[];}
+}
+function compareSave(){
+try{localStorage.setItem(`compareTeams:${_compare.season}`,JSON.stringify(_compare.keys));}catch{}
+}
+function compareSyncSeason(){
+const season=compareSeason();
+if(!season)return false;
+if(_compare.season!==season){
+_compare.season=season;
+_compare.keys=compareLoad(season);
+_compare.moreShared=false;
+}
+return true;
+}
+function compareAdd(key){
+key=_rAlias(key);
+if(!espnIdFor(key)||_compare.keys.includes(key))return;
+_compare.keys.push(key);
+while(_compare.keys.length>COMPARE_MAX)_compare.keys.shift();
+compareSave();
+}
+function compareRemove(key){
+_compare.keys=_compare.keys.filter(k=>k!==key);
+compareSave();
+}
+function showCompare(addKey){
+if(!compareSyncSeason())return;
+if(addKey)compareAdd(addKey);
+closeAppMenu();
+document.getElementById("compare-modal").classList.add("open");
+renderCompare();
+}
+function renderCompare(){
+const modal=document.getElementById("compare-modal");
+if(!modal.classList.contains("open"))return;
+if(!compareSyncSeason()){modal.classList.remove("open");return;}
+const season=_compare.season,keys=_compare.keys.slice();
+const esc=_pfEsc;
+document.getElementById("compare-title").textContent=`${season} Compare`;
+const chips=document.getElementById("compare-chips");
+chips.innerHTML=keys.map(k=>`<span class="cmp-chip"><img class="records-logo cmp-chip-logo" data-team="${esc(k)}" data-espn="${espnIdFor(k)}" alt="">`
++ `<span>${esc(shortTeamName(k))}</span><button type="button" class="cmp-chip-x" data-cmp-remove="${esc(k)}" aria-label="Remove ${esc(conferenceDisplayName(k))}">`
++ `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></span>`).join("");
+initRecordsLogos(chips);
+const input=document.getElementById("compare-search-input");
+const full=keys.length>=COMPARE_MAX;
+input.disabled=full;
+input.placeholder=full?`${COMPARE_MAX} teams: remove one to add`:keys.length?"Add a team":"Add a team to compare";
+if(full)compareSearchClose();
+const body=document.getElementById("compare-body");
+const token=++_compare.token;
+const ids=keys.map(k=>espnIdFor(k));
+if(body.childElementCount)body.classList.add("cmp-pending");
+else body.innerHTML=`<div class="cmp-msg">Loading…</div>`;
+const ctx=reportCtx();
+const apWeek=ctx&&String(ctx.season)===String(season)?ctx.weekId:null;
+Promise.all([fetchQuads(season),fetchSeasonRecords(season),apWeek?loadTeamApPoll(apWeek):null,
+...ids.map(id=>fetchTeamSchedule(id,season))])
+.then(([qd,records,apPoll,...scheds])=>{
+if(token!==_compare.token||!modal.classList.contains("open"))return;
+if(_compare.poolFor!==records||_compare.poolQuads!==qd){
+_compare.poolFor=records;_compare.poolQuads=qd;
+_compare.pool=pickerNamePool(pickerCandidates(season,records));
+}
+document.getElementById("compare-note").innerHTML=recordsNoteHtml(season,records)
++(qd.official?"":` · Quads: ${qd.source==="net"?"NET":"BPI"}-based, unofficial`);
+body.classList.remove("cmp-pending");
+body.innerHTML=keys.length?buildCompareHtml(season,keys,ids,qd,records,scheds,apPoll)
+:buildCompareEmptyHtml(apPoll,ctx?.weekLabel);
+initRecordsLogos(body);
+},err=>{
+if(token!==_compare.token)return;
+body.classList.remove("cmp-pending");
+body.innerHTML=`<div class="cmp-msg">Couldn't load the data (${esc(err?.message||err)}). <button type="button" class="cmp-link" data-cmp-retry>Retry</button></div>`;
+});
+}
+function buildCompareEmptyHtml(apPoll,weekLabel){
+const esc=_pfEsc;
+let quick="";
+if(apPoll){
+const top=apPoll.rows.map(r=>r.key&&_rAlias(r.key)).filter(k=>k&&espnIdFor(k)).slice(0,COMPARE_TOP);
+if(top.length)quick=`<div class="cmp-quick"><span class="cmp-quick-label">${esc(weekLabel)} AP</span>`
++ top.map((k,i)=>`<button type="button" class="cmp-quick-btn" data-cmp-add="${esc(k)}" title="${esc(conferenceDisplayName(k))}">`
++ `<span class="cmp-quick-rank">${apPoll.rankK[k]??i + 1}</span><img class="records-logo cmp-quick-logo" data-team="${esc(k)}" data-espn="${espnIdFor(k)}" alt=""></button>`).join("")
++ `</div>`;
+}
+return `<div class="cmp-empty"><p>Pick up to ${COMPARE_MAX} teams to see their résumés side by side, one row per quadrant, `
++ `with the games each has left and the opponents they share.</p>${quick}</div>`;
+}
+function compareWinChance(qd,key,oppKey,site){
+const a=qd.teams[key]?.bpi;
+const b=oppKey?qd.teams[oppKey]?.bpi:NON_D1_BPI;
+if(a==null||b==null)return null;
+return _rPhi((a - b +(site==="H"?SEV_HOME:site==="A"?-SEV_HOME:0))/ REPORT_SIGMA);
+}
+function buildCompareHtml(season,keys,ids,qd,records,scheds,apPoll){
+const esc=_pfEsc;
+const rankLabel=qd.source==="net"?"NET":"BPI";
+const site=s=>s==="H"?"vs":s==="A"?"@":"N";
+const day=iso=>new Date(iso).toLocaleDateString([],{month:"short",day:"numeric"});
+const md=iso=>new Date(iso).toLocaleDateString("en-US",{month:"numeric",day:"2-digit"});
+const pct=p=>p==null?"":`${Math.round(p*100)}%`;
+const logo=(g,cls)=>g.opp.key
+?`<img class="records-logo ${cls}" data-team="${esc(g.opp.key)}" data-espn="${g.opp.id}" alt="">`
+:oppLogoSrc(g.opp)?`<img class="${cls}" src="${esc(oppLogoSrc(g.opp))}" data-filler="${esc(g.opp.name||"?")}" alt="">`
+:logoFillerHtml(cls,g.opp.name||"?","");
+const oppName=g=>g.opp.key?shortTeamName(g.opp.key):g.opp.name||"non-D1";
+const teams=keys.map((key,i)=>{
+const games=(scheds[i]?.games||[]).map(g=>({
+...g,quad:g.opp.key?(quadOfGame(season,key,g)||pickerRecentQuad(season,key,g)||"nd"):"nd",
+done:g.result==="W"||g.result==="L",
+}));
+const r=records.byId[ids[i]];
+return{key,id:String(ids[i]),games,r,t:qd.teams[key]||{},rank:apPoll?.rankK[key]??null,stale:scheds[i]?.stale};
+});
+const buckets=[1,2,3,4,...(teams.some(T=>T.games.some(g=>g.quad==="nd"))?["nd"]:[])];
+const cols=`style="--cmp-n:${teams.length}"`;
+const head=`<div class="cmp-row cmp-head" ${cols}><div></div>` + teams.map(T=>{
+const rec=T.r?`${T.r.wins}-${T.r.losses}`:"";
+const bits=[rec,T.t.rank?`${rankLabel} #${T.t.rank}`:"",T.t.sor?`SOR #${T.t.sor}`:"",T.t.sos?`SOS #${T.t.sos}`:""].filter(Boolean);
+return `<div class="cmp-team"><img class="records-logo cmp-team-logo" data-team="${esc(T.key)}" data-espn="${T.id}" alt="">`
++ `<div class="cmp-team-text"><div class="cmp-team-name">${esc(conferenceDisplayName(T.key))}`
++ `${T.rank&&T.rank<=25?` <span class="cmp-team-rank">#${T.rank}</span>`:""}</div>`
++ `<div class="cmp-team-meta">${bits.join(" · ")}${T.stale?" · couldn't refresh":""}</div></div></div>`;
+}).join("")+ `</div>`;
+const cut=q=>{
+const c=qd.cutoffs;
+if(!c||q==="nd")return "";
+return["H","N","A"].map(s=>{
+const lo=q===1?1:c[s][q - 2]+ 1;
+return q===4?`${s} ${lo}+`:`${s} ${lo}–${c[s][q - 1]}`;
+}).join("<br>");
+};
+const gameLine=(T,g)=>{
+const star=g.result==="W"&&markOfGame(season,T.key,g)?.star?` <span class="rg-star" title="${STAR_TIP}">★</span>`:"";
+const orank=g.opp.key?qd.teams[g.opp.key]?.rank:null;
+return `<li class="cmp-game"><span class="cmp-date">${md(g.date)}</span><span class="cmp-site">${site(g.site)}</span>${logo(g,"cmp-opp-logo")}`
++ `<span class="cmp-opp" title="${esc(g.opp.key?conferenceDisplayName(g.opp.key):g.opp.name||"")}">${esc(oppName(g))}`
++ `${orank?` <span class="cmp-orank">${orank}</span>`:""}${star}</span>`
++ `<span class="cmp-score ${g.result==="W"?"cmp-w":"cmp-l"}">${g.us}–${g.them}</span></li>`;
+};
+const rows=buckets.map(q=>`<div class="cmp-row cmp-quad" ${cols}>`
++ `<div class="cmp-q"><div class="cmp-q-name">${q==="nd"?"Non-D1":`Q${q}`}</div><div class="cmp-q-cut">${cut(q)}</div></div>`
++ teams.map(T=>{
+const gs=T.games.filter(g=>g.quad===q);
+const done=gs.filter(g=>g.done),left=gs.filter(g=>!g.done);
+const w=done.filter(g=>g.result==="W").length;
+return `<div class="cmp-cell"><div class="cmp-cell-head"><b>${w}-${done.length - w}</b>`
++ `${left.length?` <span>· ${left.length} to play</span>`:""}</div>`
++(done.length?`<ul class="cmp-games">${done.map(g=>gameLine(T,g)).join("")}</ul>`:"")
++ `</div>`;
+}).join("")+ `</div>`).join("");
+return `<div class="cmp-scroll"><div class="cmp-sheet">${head}${rows}</div></div>${buildCompareCommonHtml(teams,qd,{esc,site,day,pct,logo,oppName})}`;
+}
+function buildCompareCommonHtml(teams,qd,h){
+const{esc,site,day,pct,logo}=h;
+if(teams.length<2)return "";
+const tLogo=T=>`<img class="records-logo cmp-mini-logo" data-team="${esc(T.key)}" data-espn="${T.id}" alt="">`;
+const seen=new Set(),h2h=[];
+teams.forEach((A,i)=>teams.forEach((B,j)=>{
+if(j<=i)return;
+A.games.filter(g=>String(g.opp.id)===B.id).forEach(g=>{
+const tag=`${g.date.slice(0,10)}:${[A.id,B.id].sort().join("|")}`;
+if(seen.has(tag))return;
+seen.add(tag);
+const[first,second,sep]=g.site==="H"?[B,A,"@"]:g.site==="A"?[A,B,"@"]:[A,B,"vs"];
+let detail;
+if(g.done){
+const winner=g.result==="W"?A:B,hi=Math.max(g.us,g.them),lo=Math.min(g.us,g.them);
+detail=`<span class="cmp-w">${esc(shortTeamName(winner.key))} ${hi}–${lo}</span>`;
+}else{
+const p=compareWinChance(qd,A.key,B.key,g.site);
+const fav=p==null?null:p>=0.5?[A,p]:[B,1 - p];
+const qa=g.quad,gb=B.games.find(x=>x.date.slice(0,10)===g.date.slice(0,10)&&String(x.opp.id)===A.id);
+const qb=gb?.quad;
+const qs=qa===qb?(qa==="nd"?"":`Q${qa} for both`):`Q${qa} for ${shortTeamName(A.key)} · Q${qb} for ${shortTeamName(B.key)}`;
+detail=[qs,fav?`${rankLabelOf(qd)}: ${shortTeamName(fav[0].key)} ${pct(fav[1])}`:""].filter(Boolean).join(" · ");
+}
+h2h.push(`<div class="cmp-h2h-line"><span class="cmp-h2h-date">${day(g.date)}</span>${tLogo(first)} ${esc(conferenceDisplayName(first.key))} ${sep} ${tLogo(second)} ${esc(conferenceDisplayName(second.key))}`
++ `<span class="cmp-muted">${detail}</span></div>`);
+});
+}));
+const byOpp=new Map();
+teams.forEach((T,i)=>T.games.forEach(g=>{
+const id=String(g.opp.id);
+if(teams.some(x=>x.id===id))return;
+if(!byOpp.has(id))byOpp.set(id,{opp:g.opp,games:teams.map(()=>[])});
+byOpp.get(id).games[i].push(g);
+}));
+const shared=[...byOpp.values()].filter(o=>o.games.filter(a=>a.length).length>=2);
+const oRank=o=>(o.opp.key&&qd.teams[o.opp.key]?.rank)||999;
+shared.sort((a,b)=>oRank(a)- oRank(b));
+const played=shared.filter(o=>o.games.some(a=>a.some(g=>g.done)));
+const rest=shared.filter(o=>!played.includes(o));
+const cell=(T,list)=>list.length?list.map(g=>g.done
+?`<span class="cmp-muted">${site(g.site)}</span> <span class="${g.result==="W"?"cmp-w":"cmp-l"}">${g.result} ${g.us}–${g.them}</span>`
+:`<span class="cmp-muted">${site(g.site)} ${g.state==="in"?"Live":day(g.date)}${(p=>p==null?"":` · ${pct(p)}`)(compareWinChance(qd,T.key,g.opp.key,g.site))}</span>`).join("<br>")
+:`<span class="cmp-none">—</span>`;
+const row=o=>`<tr><td class="cmp-so-name">${logo({opp:o.opp},"cmp-mini-logo")} ${esc(o.opp.key?conferenceDisplayName(o.opp.key):o.opp.name||"non-D1")}`
++ `${o.opp.key&&qd.teams[o.opp.key]?.rank?` <span class="cmp-orank">${rankLabelOf(qd)} #${qd.teams[o.opp.key].rank}</span>`:""}</td>`
++ teams.map((T,i)=>`<td>${cell(T,o.games[i])}</td>`).join("")+ `</tr>`;
+const shownRest=_compare.moreShared?rest:[];
+const table=shared.length
+?`<table class="cmp-shared" style="--cmp-n:${teams.length}"><thead><tr><th>Shared opponent</th>`
++ teams.map(T=>`<th>${tLogo(T)} ${esc(shortTeamName(T.key))}</th>`).join("")+ `</tr></thead>`
++ `<tbody>${played.map(row).join("")}${shownRest.map(row).join("")}</tbody></table>`
++(rest.length?`<button type="button" class="ws-rv-toggle cmp-more" data-cmp-more>${_compare.moreShared
+?"Show fewer"
+:`Show ${rest.length} more shared opponent${rest.length===1?"":"s"} (none played yet)`}</button>`:"")
+:`<div class="cmp-muted cmp-none-line">No shared opponents.</div>`;
+return `<div class="cmp-common"><div class="cmp-section">Common ground</div>`
++(h2h.length?`<div class="cmp-h2h"><span class="cmp-label">Head to head</span>${h2h.join("")}</div>`:"")
++ table + `</div>`;
+}
+const rankLabelOf=qd=>qd.source==="net"?"NET":"BPI";
+function compareSearchClose(){
+const list=document.getElementById("compare-search-list");
+if(!list)return;
+list.hidden=true;
+document.getElementById("compare-search-input")?.setAttribute("aria-expanded","false");
+}
+(()=>{
+const modal=document.getElementById("compare-modal");
+const input=document.getElementById("compare-search-input");
+const list=document.getElementById("compare-search-list");
+if(!modal||!input||!list)return;
+const esc=_pfEsc;
+const opts=()=>[...list.querySelectorAll(".tp-search-opt:not([disabled])")];
+const mark=o=>{
+list.querySelectorAll(".tp-search-opt").forEach(x=>x.classList.toggle("kb",x===o));
+if(!o)return;
+if(o.offsetTop<list.scrollTop)list.scrollTop=o.offsetTop;
+else if(o.offsetTop + o.offsetHeight>list.scrollTop + list.clientHeight)
+list.scrollTop=o.offsetTop + o.offsetHeight - list.clientHeight;
+};
+const update=()=>{
+const q=pickerNorm(input.value);
+if(!q||input.disabled){compareSearchClose();return;}
+const hits=_compare.pool.map(p=>({p,r:pickerMatchRank(p,q)})).filter(x=>x.r>=0)
+.sort((a,b)=>a.r - b.r||a.p.i - b.p.i).slice(0,PICKER_SEARCH_MAX).map(x=>x.p.c);
+list.innerHTML=hits.length?hits.map(c=>{
+const on=_compare.keys.includes(c.key);
+return `<button type="button" role="option" class="records-conf-opt tp-search-opt" data-team="${esc(c.key)}"${on?" disabled":""}>`
++ `<img class="logo-sm records-logo" data-team="${esc(c.key)}" data-espn="${c.id}" alt="">`
++ `<span class="tp-search-name">${esc(conferenceDisplayName(c.key))}</span>`
++ `<span class="tp-search-meta">${on?"Added":`${c.r.wins}-${c.r.losses}`}</span></button>`;
+}).join(""):`<span class="tp-search-none">${_compare.pool.length?"No D1 team matches":"Loading teams…"}</span>`;
+initRecordsLogos(list);
+list.hidden=false;
+input.setAttribute("aria-expanded","true");
+mark(opts()[0]);
+};
+const add=o=>{
+if(!o||o.disabled)return;
+input.value="";
+compareSearchClose();
+compareAdd(o.dataset.team);
+renderCompare();
+};
+input.addEventListener("input",update);
+input.addEventListener("focus",()=>{if(input.value)update();});
+input.addEventListener("blur",compareSearchClose);
+input.addEventListener("keydown",e=>{
+if(e.key==="Escape"){
+if(!input.value&&list.hidden)return;
+input.value="";
+compareSearchClose();
+}else if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+if(list.hidden){update();if(list.hidden)return;}
+const os=opts();
+const i=os.indexOf(list.querySelector(".tp-search-opt.kb"));
+mark(os[Math.max(0,Math.min(os.length - 1,i +(e.key==="ArrowDown"?1:-1)))]);
+}else if(e.key==="Enter"){
+add(list.hidden?null:list.querySelector(".tp-search-opt.kb"));
+}else return;
+e.preventDefault();
+e.stopPropagation();
+});
+list.addEventListener("pointerdown",e=>e.preventDefault());
+list.addEventListener("click",e=>add(e.target.closest(".tp-search-opt")));
+modal.addEventListener("click",e=>{
+if(e.target===modal){modal.classList.remove("open");return;}
+const rm=e.target.closest("[data-cmp-remove]");
+if(rm){compareRemove(rm.dataset.cmpRemove);renderCompare();return;}
+const ad=e.target.closest("[data-cmp-add]");
+if(ad){compareAdd(ad.dataset.cmpAdd);renderCompare();return;}
+if(e.target.closest("[data-cmp-more]")){_compare.moreShared=!_compare.moreShared;renderCompare();return;}
+if(e.target.closest("[data-cmp-retry]"))renderCompare();
+});
+})();
 const COMMANDS=[
 {id:"week",label:"Week stats",group:"Views",keys:"Shift+W",aliases:"chart dots range spread outlook table",
 legend:{section:"Views",label:"Week"},run:()=>handlePickerAction("dotPlot")},
@@ -14372,6 +14835,8 @@ legend:{section:"Views"},run:()=>handlePickerAction("yearlyStats")},
 {id:"userrank",label:"Ranking Tool",group:"Views",keys:"Shift+R",aliases:"userrank picker draft ballot builder",
 legend:{section:"Views"},when:()=>pickerAvailable(_apCurrentYear!==null?_apCurrentYear:document.querySelector(".week-tab.active")?.dataset.year),
 run:()=>handlePickerAction("userRank")},
+{id:"compare",label:"Compare teams",group:"Views",aliases:"versus vs head to head side by side team sheets quads",
+when:()=>!!compareSeason(),run:()=>showCompare()},
 {id:"year",label:"Year",group:"Views",keys:"Shift+Y",aliases:"results season history overall poll team stats supporter hater",
 legend:{section:"Views"},run:()=>handlePickerAction("year")},
 {id:"voters",label:"Voters",group:"Views",keys:"Shift+V",aliases:"leaderboard",
@@ -14507,7 +14972,9 @@ return[...cmds,...teams]
 const PALETTE_TEAMS_MAX=8;
 let _paletteTeamPool=null;
 function paletteTeams(query){
-const q=pickerNorm(query);
+const cm=/^\s*(compare|versus|vs\.?)\s+(.*)$/i.exec(query);
+if(cm&&!compareSeason())return[];
+const q=pickerNorm(cm?cm[2]:query);
 if(q.length<2||typeof CONFERENCE_DATA==="undefined")return[];
 const season=_apCurrentYear!==null?_apCurrentYear:document.querySelector(".week-tab.active")?.dataset.year;
 if(_paletteTeamPool?.season!==season){
@@ -14523,7 +14990,10 @@ return _paletteTeamPool.pool.map(p=>({p,rank:pickerMatchRank(p,q)}))
 .slice(0,PALETTE_TEAMS_MAX)
 .map(({p:{c},rank})=>({
 rank,
-cmd:{id:`team-${c.key}`,label:c.name,group:"Teams",team:c.key,conf:c.conf,
+cmd:cm
+?{id:`compare-${c.key}`,label:`Compare ${c.name}`,group:"Teams",team:c.key,conf:c.conf,
+run:()=>showCompare(c.key)}
+:{id:`team-${c.key}`,label:c.name,group:"Teams",team:c.key,conf:c.conf,
 run:()=>showTeamInRecords(season,c.key,c.conf)},
 }));
 }
