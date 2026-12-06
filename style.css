@@ -1,5 +1,8 @@
 /* ─── Design tokens ──────────────────────────────────────── */
 :root {
+    /* Window content width: the Week / Year stats width. Content windows use it (as their width, or
+       as a minimum where the content is wider by design: Ranking Tool, Voter history). */
+    --stats-w:               min(860px, 90vw);
     --color-bg:              #f8f8f8;
     --color-bg-modal:        #fff;
     --color-bg-row-alt:      #e8e8e8;
@@ -726,6 +729,7 @@ kbd {
     line-height: 1.5;
 }
 #voter-history-box {
+    min-width: var(--stats-w);
     max-width: 95vw;
     max-height: 88vh;
     overflow: auto;
@@ -848,7 +852,7 @@ kbd {
 /* Centered under the storylines and as wide as them: every column but Games shrinks to its
    content (width: 1px + nowrap), so Games takes up the remaining width; without Games
    (.ws-no-results) the Team column does. */
-#voter-history-table .week-stats-table { margin: 0 auto; width: min(860px, 90vw); }
+#voter-history-table .week-stats-table { margin: 0 auto; width: var(--stats-w); }
 #voter-history-table .week-stats-table:not(.ws-no-results) th:not(.ws-res),
 #voter-history-table .week-stats-table:not(.ws-no-results) td:not(.ws-res),
 #voter-history-table .week-stats-table.ws-no-results th:not(.team-col),
@@ -874,7 +878,7 @@ kbd {
 
 /* Stats › Week › Conference tab (buildConferenceView() in script.js). Layout "A · Matched to Stats"
    (2026-12-04): the Stats tab's width, header style, no zebra and Share · ± cell. */
-.conf-view { position: relative; width: min(860px, 90vw); margin: 0 auto; font-size: var(--text-sm); }
+.conf-view { position: relative; width: var(--stats-w); margin: 0 auto; font-size: var(--text-sm); }
 /* Window ~10% shorter than its content (839px → 755px); the rest scrolls inside the box */
 #voter-history-box:has(.conf-view) { max-height: min(755px, 79vh); }
 .conf-empty { padding: 40px 0; text-align: center; color: var(--color-section-title); }
@@ -904,18 +908,19 @@ kbd {
 
 #season-stats-box {
     width: max-content;
+    min-width: var(--stats-w);
     max-width: 95vw;
     max-height: 88vh;
     overflow: auto;
-    padding: 20px 16px 16px;
+    padding: 20px 24px 16px;
 }
-/* Records › Tool: shorter window, so there's backdrop above and below to click out on. One width
-   (fixed column widths, buildPickerTableHtml(); the scrollbar's space is always kept), and tall enough
-   for all PICKER_SEARCH_MAX search results below the box; it grows taller as teams are added. */
+/* Records › Tool: the stats width (fixed column widths summing to 860px, buildPickerTableHtml(); the
+   scrollbar's space is always kept) and the other windows' 88vh; it opens at least 600px tall so the
+   PICKER_SEARCH_MAX search results fit below the box, and grows as teams are added. */
 #season-stats-box:has(#season-stats-table.season-teampicker) {
-    max-height: 75vh; min-height: min(380px, 75vh); scrollbar-gutter: stable; box-sizing: border-box;
+    max-height: 88vh; min-height: min(600px, 88vh); scrollbar-gutter: stable; box-sizing: border-box;
 }
-#season-stats-table.season-teampicker { table-layout: fixed; width: 948px; }
+#season-stats-table.season-teampicker { table-layout: fixed; width: 860px; }
 #season-stats-table.season-teampicker > thead > tr > th,
 #season-stats-table.season-teampicker > tbody > tr > td { padding-left: 4px; padding-right: 4px; }
 #season-stats-box h2 {
@@ -960,7 +965,7 @@ kbd {
 /* Year page (Menu › Year, showYearPage()): the table alone, styled like the Week Stats table
    (buildYearTeamTableHtml()): group header row, no zebra stripes, a thin rule after every 5th team */
 #voter-history-modal[data-chart-type="year"] #voter-history-table { display: none; }
-#voter-history-modal[data-chart-type="year"] #year-team-stats { width: min(860px, 90vw); margin-top: 0; }
+#voter-history-modal[data-chart-type="year"] #year-team-stats { width: var(--stats-w); margin-top: 0; }
 #year-team-stats tbody tr:nth-child(even) { background-color: transparent; }
 #year-team-stats th, #year-team-stats td { border-right: none; }  /* cancels the global every-4th-column ballot line */
 #year-team-stats th { vertical-align: bottom; padding: 4px 6px; }
@@ -1234,7 +1239,7 @@ kbd {
 #season-stats-table.season-teampicker > thead > tr > th.tp-wins-col { text-align: left; padding-left: 8px; }
 #season-stats-table.season-teampicker > tbody > tr > td.tp-wins { text-align: left; white-space: nowrap; font-size: var(--text-xs); line-height: 1.3; padding: 2px 4px 2px 8px; }
 #season-stats-table.season-teampicker .ws-res-list { display: flex; flex-wrap: nowrap; gap: 3px 4px; }
-#season-stats-table.season-teampicker .ws-opp { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; flex: 0 0 72px; width: 72px; min-width: 0; }
+#season-stats-table.season-teampicker .ws-opp { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; flex: 0 0 69px; width: 69px; min-width: 0; }
 #season-stats-table.season-teampicker .ws-opp.ws-win .ws-opp-score { color: var(--color-win); }
 #season-stats-table.season-teampicker .ws-opp.ws-loss .ws-opp-score { color: var(--color-loss); }
 #season-stats-table.season-teampicker .ws-opp-score { margin-left: 1px; font-variant-numeric: tabular-nums; }
@@ -1247,6 +1252,12 @@ kbd {
     border: none; border-radius: 50%; background: none; color: var(--color-heading); opacity: 0.35; cursor: pointer;
 }
 .tp-remove:hover, .tp-remove:focus-visible { opacity: 1; background: var(--color-bg-tab-hover); outline: none; }
+/* Tool: "Show Suggested" section under the list (most eligible teams not on it; + adds one) */
+#season-stats-table.season-teampicker > tbody.tp-suggest-body > tr.tp-suggest-head > td {
+    padding: 18px 8px 6px; text-align: left; font-size: var(--text-sm); font-weight: 600;
+    color: var(--color-heading); background: var(--color-bg); border-bottom: 1px solid var(--color-border-nth);
+}
+.tp-add { font-size: var(--text-sm); opacity: 0.5; }
 /* Wrapper <form> around each text input so Safari's AutoFill doesn't scan the whole page (INPUT_FORM in script.js) */
 .input-form { display: contents; }
 /* Tool: team search above the table (initPickerSearch); results reuse the conference list's box */
@@ -1676,7 +1687,7 @@ body.dark {
 
 /* Storylines strip above the table (buildWeekStorylines()): poll bar, then headline cards
    on the left and the ranked list (.ws-wire) on the right */
-.ws-stories { width: min(860px, 90vw); margin: 0 auto 14px; display: flex; flex-direction: column; gap: 8px; white-space: normal; }
+.ws-stories { width: var(--stats-w); margin: 0 auto 14px; display: flex; flex-direction: column; gap: 8px; white-space: normal; }
 .ws-stories button { font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
 .ws-stories b { font-weight: 600; }
 .ws-stories .ws-up { color: var(--color-win); white-space: nowrap; font-size: 0.92em; }
@@ -1972,11 +1983,11 @@ body.dark .settings-switch[aria-checked="true"] .switch::after { background: #1d
 
 /* Conference table (Shift+K) */
 #conference-box {
-    width: 95vw;
-    max-width: 770px;
+    width: var(--stats-w);
+    max-width: 95vw;
     max-height: 80vh;
     overflow: auto;
-    padding: 14px 17px 11px;
+    padding: 14px 24px 11px;
 }
 #conference-header {
     display: flex;
@@ -2214,7 +2225,7 @@ body.dark {
     --color-bt-grid-day:     rgba(255,255,255,0.22);
     --color-bt-season:       rgba(90,166,240,0.3);
 }
-.ballot-times-svg { width: min(860px, 90vw); display: block; margin: 0 auto; font-family: inherit; }
+.ballot-times-svg { width: var(--stats-w); display: block; margin: 0 auto; font-family: inherit; }
 .ballot-times-svg .bt-grid { stroke: var(--color-bt-grid); stroke-width: 1; }
 .ballot-times-svg .bt-grid-day { stroke: var(--color-bt-grid-day); }
 .ballot-times-svg .bt-axis-line { stroke: var(--color-heading); stroke-width: 1; }
@@ -2279,7 +2290,7 @@ body.dark {
     --color-pf-grid:         rgba(255,255,255,0.08);
     --color-pf-band:         #2b2b2b;
 }
-.pf-view { width: min(920px, 88vw); display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: var(--color-heading); }
+.pf-view { width: var(--stats-w); display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: var(--color-heading); }
 .pf-empty { padding: 40px 0; text-align: center; color: var(--color-section-title); font-size: 14px; }
 .pf-note { padding: 8px 10px; border-radius: 6px; background: var(--color-pf-band); color: var(--color-avg-label); }
 .pf-cap { font-size: var(--text-sm); color: var(--color-avg-label); line-height: 1.45; }
@@ -2362,7 +2373,7 @@ body.dark {
 .pf-bd-head .pf-legend span { display: inline-flex; align-items: center; }
 .pf-bd-head .pf-legend i { vertical-align: 0; }
 /* Profile, one poll: changes bar (.ws-pollbar look), ballot list (renderVoterProfile()) */
-.pf-week { gap: 14px; width: min(828px, 79vw); }   /* ~10% narrower than .pf-view */
+.pf-week { gap: 14px; }
 .pf-changes button.ws-pb-team { font: inherit; color: inherit; background: none; border: 0; margin: 0; cursor: pointer; }
 .pf-ls { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
 .pf-lr { display: grid; grid-template-columns: 28px 124px 34px minmax(0, 1fr) 46px; gap: 8px; align-items: center; min-height: 27px; width: 100%; padding: 0 4px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--color-pf-grid); cursor: pointer; }
@@ -2428,7 +2439,7 @@ body.dark {
 #season-stats-table.season-vp { display: block; white-space: normal; width: 100%; }
 /* Voters / Voter Maps: about 10% shorter than the Year window's 88vh */
 #season-stats-box:has(#season-stats-table.season-vp) { max-height: 79vh; }
-.vp-view { width: min(920px, 77vw); }
+.vp-view { width: var(--stats-w); }
 /* A profile opened from the Voters page sits above the Year window */
 #voter-history-modal[data-chart-type="profile"],
 #voter-history-modal[data-chart-type="history"] { z-index: 1002; }

@@ -3881,7 +3881,7 @@ function showTeamRankChart(team, username) {
 
     const svg = document.createElementNS(svgNS, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    svg.style.cssText = "width:min(860px,90vw);display:block;margin:0 auto;";
+    svg.style.cssText = "width:var(--stats-w);display:block;margin:0 auto;";
 
     const weeks = dataPoints.map(d => d.weekNum);
     const minW = Math.min(...weeks), maxW = Math.max(...weeks);
@@ -4081,7 +4081,7 @@ function showTeamSeasonDotPlot(team, mode = "dots") {
 
     const svg = document.createElementNS(svgNS, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    svg.style.cssText = "width:min(860px,90vw);display:block;margin:0 auto;";
+    svg.style.cssText = "width:var(--stats-w);display:block;margin:0 auto;";
 
     const n = weekData.length;
     const slotW = cW / n;
@@ -9399,7 +9399,9 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         } else table.innerHTML = html;
         const noteEl = title.querySelector(".records-title-note");
         if (noteEl) {
-            noteEl.innerHTML = (isPicker && data && !isApMode && Number(currentYear) >= SHARE_FIRST_YEAR
+            noteEl.innerHTML = (isPicker && table.querySelector("tbody.tp-body")
+                ? `<span class="records-retry tp-suggest">${_pickerSuggest ? "Hide" : "Show"} Suggested</span> · ` : "")
+                + (isPicker && data && !isApMode && Number(currentYear) >= SHARE_FIRST_YEAR
                 ? `<span class="records-retry tp-share">Share</span> · ` : "")
                 + (isPicker && table.querySelector("tr.tp-row")
                 ? `<span class="records-retry tp-reset">Clear</span> · ` : "")
@@ -9407,6 +9409,10 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
             noteEl.querySelector(".tp-share")?.addEventListener("click", () => {
                 document.getElementById("season-stats-modal").classList.remove("open");
                 showShareImage({ src: "tool", season: currentYear });
+            });
+            noteEl.querySelector(".tp-suggest")?.addEventListener("click", () => {
+                _pickerSuggest = !_pickerSuggest;
+                render(...last);
             });
             noteEl.querySelector(".tp-reset")?.addEventListener("click", () => {
                 if (!confirm("Remove every team from your list?")) return;
@@ -9453,6 +9459,25 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
                 _recordsExpanded.delete(`${currentYear}:${tr.dataset.espn}`);
                 pickerSaveOrder(currentYear, listed().filter(k => k !== tr.dataset.team));
                 render(...last);
+            });
+            // Suggested rows: + adds the team at the bottom of the list; a click elsewhere opens its games.
+            const sBody = table.querySelector("tbody.tp-suggest-body");
+            sBody?.addEventListener("click", e => {
+                const add = e.target.closest(".tp-add")?.closest("tr.tp-suggest-row");
+                if (add) {
+                    setPickerImportNote(table, null);
+                    _recordsExpanded.delete(`${currentYear}:${add.dataset.espn}`);
+                    pickerSaveOrder(currentYear, [...listed().filter(k => k !== add.dataset.team), add.dataset.team]);
+                    render(...last);
+                    return;
+                }
+                const opp = e.target.closest("img.records-opp-logo[data-team]");
+                if (opp) { toggleTeamHighlight(opp.dataset.team); return; }
+                const tr = e.target.closest("tr.records-team-row");
+                if (tr) toggleTeamGames(tr, currentYear, data);
+            });
+            sBody?.querySelectorAll("tr.records-team-row").forEach(tr => {
+                if (_recordsExpanded.has(`${currentYear}:${tr.dataset.espn}`)) toggleTeamGames(tr, currentYear, data, true);
             });
         }
         tbody.addEventListener("click", e => {
@@ -9898,8 +9923,10 @@ function initRecordsConfDropdown(table, onPick) {
 // Last PICKER_GAMES games (wins and losses): quads-YEAR.json's completed games plus the ESPN scoreboard since that
 // snapshot (pickerFetchRecent()), as Week Stats Games chips. With more games than fit, trimPickerGames() drops
 // non-D1 wins, then Q4 wins, then Q3 wins (oldest first in each), then the oldest games left.
-const PICKER_GAMES = 5;
+const PICKER_GAMES = 4;
 const PICKER_SEARCH_MAX = 8;    // search results shown at once
+const PICKER_SUGGEST = 50;      // "Show Suggested": the most eligible teams not on the list
+let _pickerSuggest = false;     // Suggested section shown (title note's Show / Hide Suggested)
 let _pickerSearchRefocus = false, _pickerSearchText = "";   // search focus + text to restore after a re-render
 const _pickerRecent = {};   // season → {espnId: [game]} finished since the quads snapshot
 // What the Recent Games chips show after the opponent logo (switch "Score BPI Record Quad" in the column header):
@@ -10029,9 +10056,9 @@ function trimPickerGames(games) {
     return games.filter(g => !drop.has(g));
 }
 
-// Fixed column widths (CSS table-layout: fixed, total = the table's 948px width in style.css), sized
+// Fixed column widths (CSS table-layout: fixed, total = the table's 860px width in style.css), sized
 // for the widest content (8 pips + "+N", "12-10", 17-char names; longer names wrap), so the window
-// doesn't change width as teams are added or searched. Recent Games: PICKER_GAMES (5) × 72px chips + 4 × 4px gaps + padding.
+// doesn't change width as teams are added or searched. Recent Games: PICKER_GAMES (4) × 69px chips + 3 × 4px gaps + padding.
 function buildPickerTableHtml(season, data, error) {
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const qd = _quadsData[season];
@@ -10040,7 +10067,7 @@ function buildPickerTableHtml(season, data, error) {
     const head = `<colgroup>
         <col style="width:26px"><col style="width:28px"><col style="width:108px">
         <col style="width:40px"><col style="width:34px"><col style="width:44px">
-        ${"<col style=\"width:38px\">".repeat(4)}<col style="width:52px"><col style="width:52px"><col style="width:388px"><col style="width:24px">
+        ${"<col style=\"width:38px\">".repeat(4)}<col style="width:52px"><col style="width:52px"><col style="width:300px"><col style="width:24px">
     </colgroup><thead><tr>
         <th>#</th><th></th><th class="team-col">Team</th><th>W-L</th>
         <th title="Strength of Record rank">SOR</th>
@@ -10064,8 +10091,6 @@ function buildPickerTableHtml(season, data, error) {
         + `<input type="text" class="tp-search-input" placeholder="Add a team or paste a list…" aria-label="Add a team or paste a list"`
         + ` autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list">`
         + `<span class="records-conf-list tp-search-list" role="listbox" aria-label="Teams" hidden></span></span></form></caption>`;
-    if (!order.length) return `${caption}${head}<tbody class="tp-body"><tr><td colspan="${COLS}" class="records-msg">No teams yet. Search above to add one.</td></tr></tbody>`;
-
     const rankLabel = qd.source === "net" ? "NET" : "BPI";
     const num = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
     const show = pickerShowMode();
@@ -10091,25 +10116,36 @@ function buildPickerTableHtml(season, data, error) {
             : logoFillerHtml("records-opp-logo", name, "");
         return `<span class="ws-opp ${g.result === "W" ? "ws-win" : "ws-loss"}"${g.opp.key ? ` data-team="${esc(g.opp.key)}"` : ""} title="${tip}"><span class="ws-opp-site">${g.site === "H" ? "vs" : g.site === "A" ? "@" : "N"}</span>${logo}<span class="ws-opp-score">${chipValue(g)}</span></span>`;
     };
-    const body = order.map((k, i) => {
-        const c = byKey.get(k);
+    // One team row: listed (tp-row: drag handle, #, ✕) or suggested (tp-suggest-row: no #, + to add).
+    const row = (c, i, suggested) => {
         const fullName = conferenceDisplayName(c.key);
         const name = fullName.length > RECORDS_NAME_MAX && c.r.name && c.r.name.length < fullName.length ? c.r.name : fullName;
         const tip = `Eligibility #${cands.indexOf(c) + 1}: SOR #${c.sorRank}, BPI #${c.bpiRank}, W-L #${c.wlRank}`;
         const games = pickerGames(season, c.key, c.id);
-        return `<tr class="tp-row records-team-row${i === 24 ? " records-t25-end" : ""}" data-team="${esc(c.key)}" data-espn="${c.id}">
-            <td class="tp-num tp-handle">${i + 1}</td>
-            <td class="tp-handle"><img class="logo-sm records-logo" data-team="${esc(c.key)}" data-espn="${c.id}" alt=""></td>
-            <td class="team-col tp-handle" title="${esc(`${fullName} · ${tip}`)}">${esc(name)}</td>
+        const h = suggested ? "" : " tp-handle";
+        return `<tr class="${suggested ? "tp-suggest-row" : "tp-row"} records-team-row${!suggested && i === 24 ? " records-t25-end" : ""}" data-team="${esc(c.key)}" data-espn="${c.id}">
+            <td class="tp-num${h}">${suggested ? "" : i + 1}</td>
+            <td class="${h.trim()}"><img class="logo-sm records-logo" data-team="${esc(c.key)}" data-espn="${c.id}" alt=""></td>
+            <td class="team-col${h}" title="${esc(`${fullName} · ${tip}`)}">${esc(name)}</td>
             <td class="records-wl">${c.r.wins}-${c.r.losses}</td>
             <td class="records-resume">${c.sorRank}</td>
             <td class="records-bpi records-bpi-main" title="BPI #${c.bpiRank}">${num(c.t.bpi)}</td>
             ${[1, 2, 3, 4].map(q => `<td class="records-quad${q === 1 ? " records-q1" : ""}${q === 4 ? " records-q4" : ""}">${esc(c.t[`q${q}`] ?? "—")}</td>`).join("")}${resumeMarkCells(c.t, qd, "—")}
             <td class="ws-res tp-wins">${games.length ? `<div class="ws-res-list">${games.map(chip).join("")}</div>` : `<span class="records-opps-msg">—</span>`}</td>
-            <td class="tp-remove-cell"><button type="button" class="tp-remove" aria-label="Remove ${esc(fullName)}">✕</button></td>
+            <td class="tp-remove-cell">${suggested
+                ? `<button type="button" class="tp-remove tp-add" aria-label="Add ${esc(fullName)}">+</button>`
+                : `<button type="button" class="tp-remove" aria-label="Remove ${esc(fullName)}">✕</button>`}</td>
         </tr>`;
-    }).join("");
-    return `${caption}${head}<tbody class="tp-body">${body}</tbody>`;
+    };
+    const body = order.length ? order.map((k, i) => row(byKey.get(k), i, false)).join("")
+        : `<tr><td colspan="${COLS}" class="records-msg">No teams yet. Search above to add one.</td></tr>`;
+    // Suggested: the PICKER_SUGGEST most eligible teams not already on the list (so none of its top 25).
+    const listed = new Set(order);
+    const suggest = _pickerSuggest
+        ? `<tbody class="tp-suggest-body"><tr class="tp-suggest-head"><td colspan="${COLS}">Suggested</td></tr>${cands
+            .filter(c => !listed.has(c.key)).slice(0, PICKER_SUGGEST).map((c, i) => row(c, i, true)).join("")}</tbody>`
+        : "";
+    return `${caption}${head}<tbody class="tp-body">${body}</tbody>${suggest}`;
 }
 
 // Tool search (buildPickerTableHtml's caption): typing lists up to PICKER_SEARCH_MAX matching D1
