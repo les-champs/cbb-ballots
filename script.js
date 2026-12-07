@@ -13127,7 +13127,7 @@ const _bodyHas = c => document.body.classList.contains(c);
 // ── Compare teams (Menu › Stats › Compare; ⌘K "Compare teams" / "compare <team>"; Compare buttons in the
 // Team Stats / Ranking Tool game lists) ──────────────────────────────────────────────────────────────
 // Layout "C · Team sheets by quad" from the claude.ai canvas "Userpoll Team Compare — mockups" (2026-12-05):
-// up to COMPARE_MAX teams side by side, one row per quadrant (Q1–Q4, plus Non-D1 when any team has such
+// COMPARE_MAX teams side by side (a longer list pages through them: « ‹ › » shift the window by a page or one team), one row per quadrant (Q1–Q4, plus Non-D1 when any team has such
 // a game). Each cell: the team's W-L in that quad and how many games are left, its completed games
 // (date, site, logo, short name, the opponent's current NET / BPI rank, ★ on Quad 1A wins, score in
 // win / loss colour). Games still to play are only counted ("N to play"). Under the grid, "Common ground": games
@@ -13142,7 +13142,7 @@ const _bodyHas = c => document.body.classList.contains(c);
 // life (CLAUDE.md rule 7); renders replace only #compare-chips and #compare-body.
 const COMPARE_MAX = 4;
 const COMPARE_TOP = 10;   // AP poll teams offered as one-click adds while the list is empty
-const _compare = { season: null, keys: [], token: 0, moreShared: false, pool: [], poolFor: null, list: null };
+const _compare = { season: null, keys: [], start: 0, token: 0, moreShared: false, pool: [], poolFor: null, list: null };
 
 function compareAvailable(season) {
     return !!season && typeof QUAD_FILES !== "undefined" && !!QUAD_FILES[season]?.quads && Number(season) >= RESUME_FROM_SEASON;
@@ -13154,7 +13154,7 @@ function compareSeason() {
 function compareLoad(season) {
     try {
         const v = JSON.parse(localStorage.getItem(`compareTeams:${season}`) || "[]");
-        return Array.isArray(v) ? v.filter(k => typeof k === "string" && espnIdFor(k)).slice(0, COMPARE_MAX) : [];
+        return Array.isArray(v) ? v.filter(k => typeof k === "string" && espnIdFor(k)) : [];
     } catch { return []; }
 }
 function compareSave() {
@@ -13167,19 +13167,34 @@ function compareSyncSeason() {
     if (_compare.season !== season) {
         _compare.season = season;
         _compare.keys = compareLoad(season);
+        _compare.start = 0;
         _compare.moreShared = false;
         _compare.list = null;
     }
     return true;
 }
-// Add a team (canonical key). The search box can't add past COMPARE_MAX; the other ways in drop the
-// oldest team to make room.
+// Add a team (canonical key) at the end of the list, with no limit; past COMPARE_MAX it lands in a later
+// window, so the window moves to show it.
 function compareAdd(key) {
     key = _rAlias(key);
     if (!espnIdFor(key) || _compare.keys.includes(key)) return;
     _compare.keys.push(key);
-    while (_compare.keys.length > COMPARE_MAX) _compare.keys.shift();
+    const at = _compare.keys.length - 1;
+    if (at >= _compare.start + COMPARE_MAX) _compare.start = at - COMPARE_MAX + 1;
     compareSave();
+}
+// The pager: « / » shift the window by COMPARE_MAX teams, ‹ / › by one (data-cmp-shift).
+function comparePagerHtml(prefix, start, shown, total) {
+    const maxStart = Math.max(0, total - COMPARE_MAX);
+    const btn = (step, label, d, on) => `<button type="button" class="cmp-pager-btn" data-cmp-shift="${step}" aria-label="${label}"${on ? "" : " disabled"}>`
+        + `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
+    return `<span class="cmp-pager">`
+        + btn(-COMPARE_MAX, `Previous ${COMPARE_MAX} teams`, "M8 3L3 8l5 5M13 3L8 8l5 5", start > 0)
+        + btn(-1, "Previous team", "M10 3L5 8l5 5", start > 0)
+        + `<span class="cmp-pager-label">${prefix}${total ? `${start + 1}–${start + shown} of ${total}` : "no teams"}</span>`
+        + btn(1, "Next team", "M6 3l5 5-5 5", start < maxStart)
+        + btn(COMPARE_MAX, `Next ${COMPARE_MAX} teams`, "M3 3l5 5-5 5M8 3l5 5-5 5", start < maxStart)
+        + `</span>`;
 }
 function compareRemove(key) {
     _compare.keys = _compare.keys.filter(k => k !== key);
@@ -13187,7 +13202,8 @@ function compareRemove(key) {
 }
 
 // Ranking Tool list mode (the Tool's Compare button): the viewer's Tool list, COMPARE_MAX teams a page
-// (`_compare.list = { page, flash }`). The title row shows a pager instead of the chips and search box;
+// (`_compare.list = { start, flash }`; start = list index of the window's first team). The title row shows a
+// pager instead of the chips and search box (« ‹ › »: shift the window by a page or by one team);
 // each team's head gets move buttons (« one page up, ‹ one spot up, › one spot down, » one page down;
 // up = left). A spot move at a page's edge crosses into the next page; « puts the team last on the page
 // above, » first on the page below. Moves save the Tool list (pickerSaveOrder()) and re-render the Tool
@@ -13197,7 +13213,7 @@ function compareListKeys(season) {
 }
 function showCompareList(season) {
     if (!compareSyncSeason() || _compare.season !== String(season)) return;
-    _compare.list = { page: 0, flash: null };
+    _compare.list = { start: 0, flash: null };
     _compare.moreShared = false;
     closeAppMenu();
     document.getElementById("compare-modal").classList.add("open");
@@ -13208,7 +13224,7 @@ function compareListMove(key, how) {
     const list = compareListKeys(season);
     const from = list.indexOf(key);
     if (!L || from < 0) return;
-    const start = L.page * COMPARE_MAX;
+    const start = L.start;
     const to = Math.max(0, Math.min(list.length - 1,
         how === "up" ? from - 1 : how === "down" ? from + 1 : how === "pageUp" ? start - 1 : start + COMPARE_MAX));
     if (to === from) return;
@@ -13240,10 +13256,12 @@ function renderCompare() {
     const esc = _pfEsc;
     // Ranking Tool list mode: this page's slice of the Tool list.
     const all = L ? compareListKeys(season) : null;
-    const pages = L ? Math.max(1, Math.ceil(all.length / COMPARE_MAX)) : 1;
-    if (L) L.page = Math.max(0, Math.min(pages - 1, L.page));
-    const start = L ? L.page * COMPARE_MAX : 0;
-    const keys = L ? all.slice(start, start + COMPARE_MAX) : _compare.keys.slice();
+    // The window: COMPARE_MAX teams from `start` (list mode: L.start; menu mode: _compare.start), kept full.
+    const total = L ? all.length : _compare.keys.length;
+    const maxStart = Math.max(0, total - COMPARE_MAX);
+    const start = Math.max(0, Math.min(maxStart, L ? L.start : _compare.start));
+    if (L) L.start = start; else _compare.start = start;
+    const keys = (L ? all : _compare.keys).slice(start, start + COMPARE_MAX);
     const flash = L?.flash;
     if (L) L.flash = null;
     document.getElementById("compare-title").textContent = `${season} Compare`;
@@ -13252,18 +13270,17 @@ function renderCompare() {
     // Chips: logo, short name, ✕. List mode: the pager instead.
     const chips = document.getElementById("compare-chips");
     if (L) {
-        chips.innerHTML = `<span class="cmp-pager"><button type="button" class="cmp-pager-btn" data-cmp-page="-1" aria-label="Previous ${COMPARE_MAX} teams"${L.page ? "" : " disabled"}>`
-            + `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>`
-            + `<span class="cmp-pager-label">Ranking Tool · ${all.length ? `${start + 1}–${start + keys.length} of ${all.length}` : "no teams"}</span>`
-            + `<button type="button" class="cmp-pager-btn" data-cmp-page="1" aria-label="Next ${COMPARE_MAX} teams"${L.page < pages - 1 ? "" : " disabled"}>`
-            + `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button></span>`;
-    } else chips.innerHTML = keys.map(k => `<span class="cmp-chip"><img class="records-logo cmp-chip-logo" data-team="${esc(k)}" data-espn="${espnIdFor(k)}" alt="">`
-        + `<span>${esc(shortTeamName(k))}</span><button type="button" class="cmp-chip-x" data-cmp-remove="${esc(k)}" aria-label="Remove ${esc(conferenceDisplayName(k))}">`
-        + `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></span>`).join("");
+        chips.innerHTML = comparePagerHtml("Ranking Tool · ", start, keys.length, total);
+    } else {
+        // Every team gets a chip (✕ removes it); ones outside the window are dimmed. Pager past COMPARE_MAX.
+        chips.innerHTML = _compare.keys.map((k, i) => `<span class="cmp-chip${i < start || i >= start + COMPARE_MAX ? " cmp-chip-off" : ""}"><img class="records-logo cmp-chip-logo" data-team="${esc(k)}" data-espn="${espnIdFor(k)}" alt="">`
+            + `<span>${esc(shortTeamName(k))}</span><button type="button" class="cmp-chip-x" data-cmp-remove="${esc(k)}" aria-label="Remove ${esc(conferenceDisplayName(k))}">`
+            + `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></span>`).join("")
+            + (total > COMPARE_MAX ? comparePagerHtml("", start, keys.length, total) : "");
+    }
     initRecordsLogos(chips);
-    const full = keys.length >= COMPARE_MAX;
-    input.disabled = full || !!L;
-    input.placeholder = full ? `${COMPARE_MAX} teams: remove one to add` : keys.length ? "Add a team" : "Add a team to compare";
+    input.disabled = !!L;
+    input.placeholder = keys.length ? "Add a team" : "Add a team to compare";
     if (input.disabled) compareSearchClose();
 
     const body = document.getElementById("compare-body");
@@ -13329,7 +13346,7 @@ function buildCompareEmptyHtml(apPoll, weekLabel) {
                 + `<span class="cmp-quick-rank">${apPoll.rankK[k] ?? i + 1}</span><img class="records-logo cmp-quick-logo" data-team="${esc(k)}" data-espn="${espnIdFor(k)}" alt=""></button>`).join("")
             + `</div>`;
     }
-    return `<div class="cmp-empty"><p>Pick up to ${COMPARE_MAX} teams to see their résumés side by side, one row per quadrant, `
+    return `<div class="cmp-empty"><p>Pick teams to see their résumés side by side, ${COMPARE_MAX} at a time, one row per quadrant, `
         + `with the games each has left and the opponents they share.</p>${quick}</div>`;
 }
 
@@ -13371,13 +13388,12 @@ function buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll, list) 
     const moveBtns = (T, i) => {
         if (!list) return "";
         const at = list.start + i, name = esc(conferenceDisplayName(T.key));
-        const lastPageStart = Math.floor((list.total - 1) / COMPARE_MAX) * COMPARE_MAX;
         const btn = (how, label, d, on) => `<button type="button" class="cmp-move-btn" data-cmp-move="${how}" data-team="${esc(T.key)}" aria-label="Move ${name} ${label}"${on ? "" : " disabled"}>${arrow(d)}</button>`;
         return `<div class="cmp-move">`
             + btn("pageUp", "up one page", "M8 3L3 8l5 5M13 3L8 8l5 5", list.start > 0)
             + btn("up", "up one spot", "M10 3L5 8l5 5", at > 0)
             + btn("down", "down one spot", "M6 3l5 5-5 5", at < list.total - 1)
-            + btn("pageDown", "down one page", "M3 3l5 5-5 5M8 3l5 5-5 5", list.start < lastPageStart)
+            + btn("pageDown", "down one page", "M3 3l5 5-5 5M8 3l5 5-5 5", list.start + COMPARE_MAX < list.total)
             + `</div>`;
     };
     const head = `<div class="cmp-row cmp-head" ${cols}><div></div>` + teams.map((T, i) => {
@@ -13565,8 +13581,8 @@ function compareSearchClose() {
         const ad = e.target.closest("[data-cmp-add]");
         if (ad) { compareAdd(ad.dataset.cmpAdd); renderCompare(); return; }
         if (e.target.closest("[data-cmp-more]")) { _compare.moreShared = !_compare.moreShared; renderCompare(); return; }
-        const pg = e.target.closest("[data-cmp-page]");
-        if (pg && _compare.list) { _compare.list.page += Number(pg.dataset.cmpPage); _compare.moreShared = false; renderCompare(); return; }
+        const pg = e.target.closest("[data-cmp-shift]");
+        if (pg) { if (_compare.list) _compare.list.start += Number(pg.dataset.cmpShift); else _compare.start += Number(pg.dataset.cmpShift); _compare.moreShared = false; renderCompare(); return; }
         const mv = e.target.closest("[data-cmp-move]");
         if (mv) { compareListMove(mv.dataset.team, mv.dataset.cmpMove); return; }
         if (e.target.closest("[data-cmp-retry]")) renderCompare();

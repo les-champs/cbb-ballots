@@ -45,6 +45,7 @@ NCAA_NAME_OVERRIDES = {
     "A&M-Corpus Christi": "TexasAMCorpusChristi", "Alcorn": "AlcornState",
     "App State": "AppalachianState", "Ark.-Pine Bluff": "ArkansasPineBluff",
     "Army West Point": "Army", "Boston U.": "BostonUniversity",
+    "LSU New Orleans": "NewOrleans",
     "Cal St. Fullerton": "CalStateFullerton", "Central Ark.": "CentralArkansas",
     "Central Conn. St.": "CentralConnecticut", "Central Mich.": "CentralMichigan",
     "Charleston So.": "CharlestonSouthern", "Col. of Charleston": "Charleston",
