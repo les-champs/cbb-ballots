@@ -4071,8 +4071,7 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
 </tbody>
 </table></div></div>
   </div>
-</div><!-- /week-block:week-2027-6 -->
-<div id="week-2027-7" class="week-block" style="display:none;">
+</div><!-- /week-block:week-2027-6 --><div id="week-2027-7" class="week-block" style="display:none;">
   <div id="week-2027-7-official" class="ballot-section">
     <div class="table-scroll"><div class="table-container"><table>
 <thead><tr><th><button type='button' class='voters-toggle' aria-haspopup='menu' aria-expanded='false'><span class='voters-toggle-label'>Menu</span><svg class='voters-toggle-chevron' viewBox='0 0 12 12' width='10' height='10' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3 4.5l3 3 3-3'/></svg></button></th><th><span class='rank-header-num'>1</span></th><th><span class='rank-header-num'>2</span></th><th><span class='rank-header-num'>3</span></th><th><span class='rank-header-num'>4</span></th><th><span class='rank-header-num'>5</span></th><th><span class='rank-header-num'>6</span></th><th><span class='rank-header-num'>7</span></th><th><span class='rank-header-num'>8</span></th><th><span class='rank-header-num'>9</span></th><th><span class='rank-header-num'>10</span></th><th><span class='rank-header-num'>11</span></th><th><span class='rank-header-num'>12</span></th><th><span class='rank-header-num'>13</span></th><th><span class='rank-header-num'>14</span></th><th><span class='rank-header-num'>15</span></th><th><span class='rank-header-num'>16</span></th><th><span class='rank-header-num'>17</span></th><th><span class='rank-header-num'>18</span></th><th><span class='rank-header-num'>19</span></th><th><span class='rank-header-num'>20</span></th><th><span class='rank-header-num'>21</span></th><th><span class='rank-header-num'>22</span></th><th><span class='rank-header-num'>23</span></th><th><span class='rank-header-num'>24</span></th><th><span class='rank-header-num'>25</span></th></tr></thead>
@@ -10062,7 +10061,8 @@ const SHARE_FLAIR_ALTS=["white","alt"];
 const SHARE_AUTO_LIGHT_FLAIR={Virginia:["team8"]};
 const SHARE_MOVE_COLORS=[["color","Green / red"],["small","Gray for 1–3"],["gray","All gray"]];
 const SHARE_SMALL_MOVE=3;
-const SHARE_LOOK_DEFAULTS={layout:"grid",theme:"light",size:"portrait",sub:true,flair:true,headColor:"default",flairMode:"auto",moveColor:"color",
+const SHARE_SUB_POS=[["auto","Auto"],["below","Below"],["beside","Beside"]];
+const SHARE_LOOK_DEFAULTS={layout:"grid",theme:"light",size:"portrait",sub:true,subPos:"auto",flair:true,headColor:"default",flairMode:"auto",moveColor:"color",
 show:{name:true,rec:true,conf:false,out:true,tally:false,brand:true}};
 let _share=null;
 let _shareLast=null;
@@ -10083,6 +10083,7 @@ layout:pick(saved.layout,SHARE_LAYOUTS,SHARE_LOOK_DEFAULTS.layout),
 theme:pick(shareThemeKey(saved.theme),SHARE_THEMES,SHARE_LOOK_DEFAULTS.theme),
 size:SHARE_SIZES[saved.size]?saved.size:SHARE_LOOK_DEFAULTS.size,
 sub:saved.sub!==false,flair:saved.flair!==false,
+subPos:pick(saved.subPos,SHARE_SUB_POS,SHARE_LOOK_DEFAULTS.subPos),
 headColor:pick(saved.headColor,SHARE_HEAD_COLORS,SHARE_LOOK_DEFAULTS.headColor),
 flairMode:pick(saved.flairMode,SHARE_FLAIR_MODES,SHARE_LOOK_DEFAULTS.flairMode),
 moveColor:pick(saved.moveColor,SHARE_MOVE_COLORS,SHARE_LOOK_DEFAULTS.moveColor),
@@ -10091,8 +10092,8 @@ more:false,
 };
 }
 function shareSaveLook(){
-const{layout,theme,size,sub,flair,headColor,flairMode,moveColor,show}=_share;
-try{localStorage.setItem("shareImage",JSON.stringify({layout,theme,size,sub,flair,headColor,flairMode,moveColor,show}));}catch{}
+const{layout,theme,size,sub,subPos,flair,headColor,flairMode,moveColor,show}=_share;
+try{localStorage.setItem("shareImage",JSON.stringify({layout,theme,size,sub,subPos,flair,headColor,flairMode,moveColor,show}));}catch{}
 }
 function shareMe(){try{return localStorage.getItem("shareMe")||"";}catch{return "";}}
 function setShareMe(v){try{v?localStorage.setItem("shareMe",v):localStorage.removeItem("shareMe");}catch{}}
@@ -10102,6 +10103,8 @@ return getSortedTabs().filter(t=>t.dataset.year===String(season)).slice().revers
 function shareTab(weekId){return getSortedTabs().find(t=>t.dataset.week===weekId)||null;}
 function shareWeekLabel(tab){return weekTextLabel(tab)||`Week ${displayWeekNum(tab)}`;}
 function shareSeasonLabel(season){return `${Number(season)- 1}–${String(season).slice(-2)}`;}
+const SHARE_POLL="r/CBB Poll";
+const shareVoterSort=(a,b)=>(b===SHARE_POLL)-(a===SHARE_POLL)||shareByName(a,b);
 function shareWeekBallots(weekId){
 if(_shareBallotCache.has(weekId))return _shareBallotCache.get(weekId);
 const out={};
@@ -10116,12 +10119,14 @@ const flair=row.querySelector(".voter-cell img.logo:not(.team-logo)")?.dataset.t
 out[name]={teams:teams.slice(0,25),flair,official};
 });
 });
+const poll=sharePollTeams(weekId,out);
+if(poll.length)out[SHARE_POLL]={teams:poll,flair:null,official:false,poll:true};
 if(Object.keys(out).length)_shareBallotCache.set(weekId,out);
 return out;
 }
 function shareSeasonVoters(season){
 const set=new Set();
-shareSeasonTabs(season).forEach(t=>Object.keys(shareWeekBallots(t.dataset.week)).forEach(v=>set.add(v)));
+shareSeasonTabs(season).forEach(t=>Object.keys(shareWeekBallots(t.dataset.week)).forEach(v=>{if(v!==SHARE_POLL)set.add(v);}));
 return[...set].sort(shareByName);
 }
 let _shareFlairTeams=null;
@@ -10132,14 +10137,15 @@ _shareFlairTeams=Object.keys(espn).sort((a,b)=>shareByName(conferenceDisplayName
 }
 return _shareFlairTeams;
 }
-function shareConsensus(weekId){
+function sharePollTeams(weekId,ballots){
 const sec=document.getElementById(`${weekId}-aggregate`);
 const row=sec&&[...sec.querySelectorAll("tr.voter-row")].find(r=>getVoterName(r)==="Official Overall");
 const teams=row?[...row.querySelectorAll(".team-logo")].map(i=>i.dataset.team).filter(Boolean):[];
 if(teams.length)return teams.slice(0,25);
-const official=Object.fromEntries(Object.entries(shareWeekBallots(weekId)).filter(([,b])=>b.official).map(([v,b])=>[v,b.teams]));
+const official=Object.fromEntries(Object.entries(ballots).filter(([,b])=>b.official).map(([v,b])=>[v,b.teams]));
 return Object.entries(weekBallotPoints(official)).sort((a,b)=>b[1]- a[1]).slice(0,25).map(([t])=>t);
 }
+function shareConsensus(weekId){return shareWeekBallots(weekId)[SHARE_POLL]?.teams||[];}
 function sharePrevBallot(season,voter,beforeWeekId){
 if(!voter)return null;
 const tabs=shareSeasonTabs(season);
@@ -10446,9 +10452,10 @@ ctx.imageSmoothingQuality="high";
 const padX=compact?32:40;
 const top=compact?30:44;
 const nameS=compact?62:78,subS=compact?26:30;
-const nameH=nameS*0.95,subH=s.sub?8 + subS*1.2:0,textH=nameH + subH;
-const flairS=s.sub?(compact?84:110):Math.round(nameS*1.05);
 const flairImg=s.flair?imgs.flair:null;
+const subInline=s.sub&&(s.subPos==="beside"||(s.subPos==="auto"&&!flairImg));
+const nameH=nameS*0.95,subH=s.sub&&!subInline?8 + subS*1.2:0,textH=nameH + subH;
+const flairS=s.sub&&!subInline?(compact?84:110):Math.round(nameS*1.05);
 const headH=Math.max(flairImg?flairS:0,textH);
 const ty=top +(headH - textH)/ 2,nameY=ty + nameH / 2 + nameS*0.04;
 ctx.textAlign="left";
@@ -10456,18 +10463,32 @@ ctx.font=`800 ${nameS}px ${SHARE_COND}`;
 let tx=padX;
 if(flairImg){
 let fy=top +(headH - flairS)/ 2;
-if(!s.sub){
+if(!s.sub||subInline){
 const cap=ctx.measureText("H"),capH=cap.actualBoundingBoxAscent + cap.actualBoundingBoxDescent;
 const[rt,rb]=shareLogoRows(flairImg);
 const visH=(rb - rt)*flairImg.naturalHeight*Math.min(flairS / flairImg.naturalWidth,flairS / flairImg.naturalHeight);
 fy=nameY +(cap.actualBoundingBoxDescent - cap.actualBoundingBoxAscent)/ 2 - flairS / 2 - 0.25*Math.max(0,visH - capH);
 }
 shareDrawLogo(ctx,flairImg,padX,fy,flairS,flairS);
-tx +=flairS +(s.sub?24:18);
+tx +=flairS +(s.sub&&!subInline?24:18);
 }
 ctx.fillStyle=headInk||P.ink;
-ctx.fillText(shareFit(ctx,m.name.toUpperCase(),W - padX - tx),tx,nameY);
-if(s.sub){
+if(subInline){
+const gap=compact?16:20,avail=W - padX - tx;
+const baseline=nameY + ctx.measureText("H").actualBoundingBoxDescent;
+ctx.font=`600 ${subS}px ${SHARE_TEXT}`;
+const subW=Math.min(ctx.measureText(m.sub).width,avail*0.4);
+ctx.font=`800 ${nameS}px ${SHARE_COND}`;
+const name=shareFit(ctx,m.name.toUpperCase(),avail - gap - subW);
+ctx.fillText(name,tx,nameY);
+const sx=tx + ctx.measureText(name).width + gap;
+ctx.fillStyle=subInk;
+ctx.font=`600 ${subS}px ${SHARE_TEXT}`;
+ctx.textBaseline="alphabetic";
+ctx.fillText(shareFit(ctx,m.sub,W - padX - sx),sx,baseline);
+ctx.textBaseline="middle";
+}else ctx.fillText(shareFit(ctx,m.name.toUpperCase(),W - padX - tx),tx,nameY);
+if(s.sub&&!subInline){
 ctx.fillStyle=subInk;
 ctx.font=`600 ${subS}px ${SHARE_TEXT}`;
 ctx.fillText(shareFit(ctx,m.sub,W - padX - tx),tx,ty + nameH + 8 + subS*0.6);
@@ -10630,11 +10651,13 @@ return `
       <form class="input-form"><input type="text" id="share-custom" class="share-input" maxlength="28"></form>
       <label class="share-ck"><input type="checkbox" data-o="sub"> Subheading</label>
       <form class="input-form"><input type="text" id="share-title-input" class="share-input" maxlength="40" aria-label="Subheading"></form>
+      <select id="share-sub-pos" class="settings-select" aria-label="Subheading place">${SHARE_SUB_POS.map(([v,l])=>`<option value="${v}">Subheading: ${l}</option>`).join("")}</select>
       <select id="share-head-color" class="settings-select" aria-label="Name color">${SHARE_HEAD_COLORS.map(([v,l])=>`<option value="${v}">Color: ${l}</option>`).join("")}</select>
     </div>
     <div class="share-group share-adv"><h3 class="settings-group">Flair</h3>
       <div class="share-row"><select id="share-flair-team" class="settings-select" aria-label="Flair team"></select>
       <select id="share-flair-mode" class="settings-select" aria-label="Flair style">${SHARE_FLAIR_MODES.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></div>
+      <label class="share-ck"><input type="checkbox" data-o="flair"> Show logo</label>
     </div>
     <div class="share-group"><h3 class="settings-group"><label for="share-cmp">Change Since</label></h3>
       <select id="share-cmp" class="settings-select"></select>
@@ -10678,15 +10701,17 @@ opts.querySelectorAll('.share-seg[data-k="size"] button').forEach(b=>{
 b.disabled=s.layout!=="list"&&SHARE_LIST_ONLY_SIZES.includes(b.dataset.v);});
 opts.querySelectorAll("[data-s]").forEach(c=>{c.checked=!!s.show[c.dataset.s];});
 opts.querySelector('[data-o="sub"]').checked=s.sub;
+opts.querySelector('[data-o="flair"]').checked=s.flair;
+opts.querySelector('[data-o="flair"]').disabled=!s.model?.flair;
 $("share-head-color").value=s.headColor;
 $("share-move-color").value=s.moveColor;
 const own=s.model?.ownFlair||"",ftSel=$("share-flair-team");
 if(ftSel.dataset.own!==own||!ftSel.options.length){
 ftSel.dataset.own=own;
-ftSel.innerHTML=options([["",own?`${conferenceDisplayName(own)} (voter's)`:"Voter's (none)"],["-","None"],
-...shareFlairTeams().map(t=>[t,conferenceDisplayName(t)])],s.flair?s.flairTeam:"-");
+ftSel.innerHTML=options([["",own?`${conferenceDisplayName(own)} (voter's)`:"Voter's (none)"],
+...shareFlairTeams().map(t=>[t,conferenceDisplayName(t)])],s.flairTeam);
 }
-ftSel.value=s.flair?s.flairTeam:"-";
+ftSel.value=s.flairTeam;
 const flairColors=s.model?.flair?_shareColors[s.model.flair]:null;
 $("share-head-color").querySelectorAll("option").forEach(o=>{
 if(o.value==="primary"||o.value==="secondary")o.disabled=!flairColors?.[o.value];});
@@ -10698,13 +10723,15 @@ opts.classList.toggle("share-more",s.more);
 $("share-more-btn").classList.toggle("active",s.more);
 $("share-more-btn").setAttribute("aria-expanded",s.more);
 $("share-title-input").hidden=!s.sub;
+$("share-sub-pos").hidden=!s.sub;
+$("share-sub-pos").value=s.subPos;
 const tabs=shareSeasonTabs(s.season);
 if(s.src==="tool"){
 $("share-voter").innerHTML=options([["","Your voter name…"],...shareSeasonVoters(s.season).map(v=>[v,v])],s.me);
 $("share-week").hidden=true;
 $("share-tool-hint").hidden=false;
 }else{
-$("share-voter").innerHTML=options(Object.keys(shareWeekBallots(s.weekId)).sort(shareByName).map(v=>[v,v]),s.voter);
+$("share-voter").innerHTML=options(Object.keys(shareWeekBallots(s.weekId)).sort(shareVoterSort).map(v=>[v,v===SHARE_POLL?`${v} (official)`:v]),s.voter);
 $("share-week").hidden=false;
 $("share-week").innerHTML=options(tabs.filter(t=>shareWeekBallots(t.dataset.week)[s.voter]).map(t=>[t.dataset.week,shareWeekLabel(t)]),s.weekId);
 $("share-tool-hint").hidden=true;
@@ -10712,14 +10739,14 @@ $("share-tool-hint").hidden=true;
 const m=s.model;
 const prev=sharePrevBallot(s.season,s.src==="tool"?s.me:s.voter,s.src==="tool"?null:s.weekId);
 $("share-cmp").innerHTML=options([
-["prev",prev?`Previous ballot (${prev.short})`:"Previous ballot (none)"],
+["prev",`Previous ${s.src!=="tool"&&s.voter===SHARE_POLL?"poll":"ballot"} (${prev?prev.short:"none"})`],
 ["other","Another ballot…"],["cons","Consensus"],["none","Nothing"]],s.cmp);
 $("share-cmp-other").hidden=s.cmp!=="other";
 $("share-out").hidden=s.cmp==="none"||s.cmp==="cons";
 $("share-move-color").hidden=s.cmp==="none";
 if(s.cmp==="other"){
 $("share-cmp-week").innerHTML=options(tabs.map(t=>[t.dataset.week,shareWeekLabel(t)]),s.cmpWeekId);
-const voters=Object.keys(shareWeekBallots(s.cmpWeekId)).sort(shareByName);
+const voters=Object.keys(shareWeekBallots(s.cmpWeekId)).sort(shareVoterSort);
 if(!voters.includes(s.cmpVoter))s.cmpVoter=voters[0]||"";
 $("share-cmp-voter").innerHTML=options(voters.map(v=>[v,v]),s.cmpVoter);
 }
@@ -10771,6 +10798,7 @@ p.set("l",s.layout);p.set("th",s.theme);p.set("sz",s.size);
 p.set("s",["move",...SHARE_SHOW.filter(([k])=>k!=="name"&&s.show[k]).map(([k])=>k)].join("."));
 if(!s.show.name)p.set("tn","0");
 if(!s.sub)p.set("sub","0");
+if(s.subPos!=="auto")p.set("sp",s.subPos);
 if(!s.flair)p.set("fl","0");
 if(s.headColor!=="default")p.set("hc",s.headColor);
 if(s.flairMode!=="auto")p.set("fm",s.flairMode);
@@ -10881,6 +10909,7 @@ if(SHARE_THEMES.some(([k])=>k===th))look.theme=th;
 if(SHARE_SIZES[p.get("sz")])look.size=p.get("sz");
 if(show)look.show=show;
 if(p.get("sub")==="0")look.sub=false;
+if(SHARE_SUB_POS.some(([k])=>k===p.get("sp")))look.subPos=p.get("sp");
 if(p.get("fl")==="0")look.flair=false;
 if(SHARE_HEAD_COLORS.some(([k])=>k===p.get("hc")))look.headColor=p.get("hc");
 if(SHARE_FLAIR_MODES.some(([k])=>k===p.get("fm")))look.flairMode=p.get("fm");
@@ -10936,13 +10965,12 @@ else{s.voter=t.value;s.cmpVoter=s.cmpVoter||t.value;}
 s.flairTeam="";
 }
 else if(t.id==="share-flair-team"){
-s.flair=t.value!=="-";
-s.flairTeam=s.flair?t.value:"";
-shareSaveLook();
+s.flairTeam=t.value;
 }
 else if(t.id==="share-head-color"){s.headColor=t.value;shareSaveLook();}
 else if(t.id==="share-flair-mode"){s.flairMode=t.value;shareSaveLook();}
 else if(t.id==="share-move-color"){s.moveColor=t.value;shareSaveLook();}
+else if(t.id==="share-sub-pos"){s.subPos=t.value;shareSaveLook();}
 else if(t.id==="share-week")s.weekId=t.value;
 else if(t.id==="share-cmp")s.cmp=t.value;
 else if(t.id==="share-cmp-week")s.cmpWeekId=t.value;
