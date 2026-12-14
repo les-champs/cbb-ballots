@@ -9644,7 +9644,9 @@ const SHARE_HEAD_COLORS=[["default","Default"],["white","White"],["black","Black
 const SHARE_FLAIR_MODES=[["auto","Auto"],["light","Light"],["dark","Dark"],["white","White"],["alt","Alt"]];
 const SHARE_FLAIR_ALTS=["white","alt"];
 const SHARE_AUTO_LIGHT_FLAIR={Virginia:["team8"]};
-const SHARE_LOOK_DEFAULTS={layout:"grid",theme:"light",size:"portrait",sub:true,flair:true,headColor:"default",flairMode:"auto",
+const SHARE_MOVE_COLORS=[["color","Green / red"],["small","Gray for 1–3"],["gray","All gray"]];
+const SHARE_SMALL_MOVE=3;
+const SHARE_LOOK_DEFAULTS={layout:"grid",theme:"light",size:"portrait",sub:true,flair:true,headColor:"default",flairMode:"auto",moveColor:"color",
 show:{name:true,rec:true,conf:false,out:true,tally:false,brand:true}};
 let _share=null;
 let _shareLast=null;
@@ -9667,13 +9669,14 @@ size:SHARE_SIZES[saved.size]?saved.size:SHARE_LOOK_DEFAULTS.size,
 sub:saved.sub!==false,flair:saved.flair!==false,
 headColor:pick(saved.headColor,SHARE_HEAD_COLORS,SHARE_LOOK_DEFAULTS.headColor),
 flairMode:pick(saved.flairMode,SHARE_FLAIR_MODES,SHARE_LOOK_DEFAULTS.flairMode),
+moveColor:pick(saved.moveColor,SHARE_MOVE_COLORS,SHARE_LOOK_DEFAULTS.moveColor),
 show:Object.fromEntries(SHARE_SHOW.map(([k])=>[k,(saved.show||{})[k]??SHARE_LOOK_DEFAULTS.show[k]])),
 more:false,
 };
 }
 function shareSaveLook(){
-const{layout,theme,size,sub,flair,headColor,flairMode,show}=_share;
-try{localStorage.setItem("shareImage",JSON.stringify({layout,theme,size,sub,flair,headColor,flairMode,show}));}catch{}
+const{layout,theme,size,sub,flair,headColor,flairMode,moveColor,show}=_share;
+try{localStorage.setItem("shareImage",JSON.stringify({layout,theme,size,sub,flair,headColor,flairMode,moveColor,show}));}catch{}
 }
 function shareMe(){try{return localStorage.getItem("shareMe")||"";}catch{return "";}}
 function setShareMe(v){try{v?localStorage.setItem("shareMe",v):localStorage.removeItem("shareMe");}catch{}}
@@ -9948,8 +9951,8 @@ return rows;
 }
 function sharePalette(theme,color){
 const mix=(rgb,p)=>`rgb(${rgb.map(v=>Math.round(255 +(v - 255)*p)).join(",")})`;
-const light={ink:"#111111",mute:"#6b6b6b",up:"#1f8f1f",dn:"#c40000",acc:"#111111"};
-if(theme==="dark")return{bg:"#141518",ink:"#f3f3f3",mute:"#9b9ea4",soft:"#26282d",tile:"#26282d",up:"#59d659",dn:"#ff6060",acc:"#f3f3f3",tileInk:null,logoDark:true,flairDark:true};
+const light={ink:"#111111",mute:"#6b6b6b",moveGray:"#454545",up:"#1f8f1f",dn:"#c40000",acc:"#111111"};
+if(theme==="dark")return{bg:"#141518",ink:"#f3f3f3",mute:"#9b9ea4",moveGray:"#c8cbd0",soft:"#26282d",tile:"#26282d",up:"#59d659",dn:"#ff6060",acc:"#f3f3f3",tileInk:null,logoDark:true,flairDark:true};
 if(theme==="gray")return{bg:"#8e9096",ink:"#ffffff",mute:"rgba(255,255,255,0.88)",soft:"rgba(255,255,255,0.28)",tile:"#ffffff",up:"#d2ffd4",dn:"#ffe2e2",acc:"#ffffff",tileInk:light,logoBox:true,logoDark:false,flairDark:true};
 if(theme==="team2"||theme==="team3"){
 const p=theme==="team2"?0.3:0.65;
@@ -9957,26 +9960,44 @@ const rgb=color?color.deepRgb.map(v=>Math.round(255 +(v - 255)*p)):theme==="team
 const lin=v=>{v /=255;return v<=0.04045?v / 12.92:((v + 0.055)/ 1.055)**2.4;};
 const lum=0.2126*lin(rgb[0])+ 0.7152*lin(rgb[1])+ 0.0722*lin(rgb[2]);
 const bg=`rgb(${rgb.join(",")})`;
-if(1.05 /(lum + 0.05)>=3)return{bg,ink:"#ffffff",mute:"rgba(255,255,255,0.82)",soft:"rgba(255,255,255,0.18)",tile:"#ffffff",up:"#c4ffc6",dn:"#ffe0e0",acc:"#ffffff",tileInk:light,logoBox:true,logoDark:false,flairDark:true};
+if(1.05 /(lum + 0.05)>=3)return{bg,ink:"#ffffff",mute:"rgba(255,255,255,0.82)",moveGray:"rgba(255,255,255,0.92)",soft:"rgba(255,255,255,0.18)",tile:"#ffffff",up:"#c4ffc6",dn:"#ffe0e0",acc:"#ffffff",tileInk:light,logoBox:true,logoDark:false,flairDark:true};
 const soft=`rgb(${rgb.map(v=>Math.round(v*0.88)).join(",")})`;
 return{...light,bg,soft,mute:theme==="team2"?"#4a4a4a":"#2e2e2e",up:"#0f6b0f",dn:"#9a0000",tile:"#ffffff",tileInk:theme==="team2"?null:light,logoDark:false,flairDark:false};
 }
-if(theme==="team4")return{bg:color?.deep||"#2b2f36",ink:"#ffffff",mute:"rgba(255,255,255,0.72)",soft:"rgba(255,255,255,0.14)",tile:"#ffffff",up:"#9dffa0",dn:"#ffd0d0",acc:"#ffffff",tileInk:light,logoBox:true,logoDark:false,flairDark:true};
-if(theme==="light")return{...light,ink:"#1d1d1f",acc:"#1d1d1f",mute:"#636368",up:"#2a9d2a",dn:"#cc0000",bg:"#f8f8f8",soft:"#e8e8e8",tile:"#ffffff",tileInk:null,logoDark:false,flairDark:false};
+if(theme==="team4")return{bg:color?.deep||"#2b2f36",ink:"#ffffff",mute:"rgba(255,255,255,0.72)",moveGray:"rgba(255,255,255,0.9)",soft:"rgba(255,255,255,0.14)",tile:"#ffffff",up:"#9dffa0",dn:"#ffd0d0",acc:"#ffffff",tileInk:light,logoBox:true,logoDark:false,flairDark:true};
+if(theme==="light")return{...light,ink:"#1d1d1f",acc:"#1d1d1f",mute:"#636368",moveGray:"#3d3d42",up:"#2a9d2a",dn:"#cc0000",bg:"#f8f8f8",soft:"#e8e8e8",tile:"#ffffff",tileInk:null,logoDark:false,flairDark:false};
 return{...light,bg:color?mix(color.rgb,0.08):"#ffffff",soft:color?mix(color.rgb,0.16):"#ececec",tile:"#ffffff",tileInk:null,logoDark:false,flairDark:false};
 }
 function shareMove(x,m,P){
 if(x.d==null)return null;
-if(m.cmp.cons)return x.d===0?{text:"=",color:P.mute}:{text:`${x.d>0?"+":"−"}${Math.abs(x.d)}`,color:x.d>0?P.up:P.dn};
+const mc=_share.moveColor,n=Math.abs(x.d);
+const color=mc==="gray"||(mc==="small"&&n<=SHARE_SMALL_MOVE)?P.moveGray||P.mute:x.d>0?P.up:P.dn;
+if(m.cmp.cons)return x.d===0?{text:"=",color:P.mute}:{text:`${x.d>0?"+":"−"}${n}`,color};
 if(x.isNew)return{text:"NEW",color:P.acc,boxed:true};
 if(x.d===0)return{text:"–",color:P.mute};
-return{text:`${x.d>0?"▲":"▼"}${Math.abs(x.d)}`,color:x.d>0?P.up:P.dn};
+return{text:String(n),arrow:Math.sign(x.d),color};
+}
+function shareDrawArrow(ctx,cx,cy,size,dir){
+const u=size*0.0053,x=v=>cx +(v - 50)*u,y=v=>cy + dir*(v - 51)*u;
+ctx.save();
+ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=14*u;ctx.lineCap=ctx.lineJoin="round";
+ctx.beginPath();
+ctx.moveTo(x(50),y(94));ctx.lineTo(x(50),y(8));
+ctx.moveTo(x(16),y(42));ctx.lineTo(x(50),y(8));ctx.lineTo(x(84),y(42));
+ctx.stroke();
+ctx.restore();
 }
 function shareDrawMove(ctx,mv,xr,yc,size){
 if(!mv)return 0;
 ctx.font=`700 ${mv.boxed?Math.round(size*0.8):size}px ${SHARE_COND}`;
 ctx.textAlign="right";
 ctx.fillStyle=mv.color;
+if(mv.arrow){
+const tw=ctx.measureText(mv.text).width,aw=size*0.44,gap=size*0.14;
+ctx.fillText(mv.text,xr,yc);
+shareDrawArrow(ctx,xr - tw - gap - aw / 2,yc - size*0.03,size,mv.arrow);
+return tw + gap + aw;
+}
 if(!mv.boxed){ctx.fillText(mv.text,xr,yc);return ctx.measureText(mv.text).width;}
 const pad=6,w=ctx.measureText(mv.text).width + pad*2,h=size*0.95;
 ctx.fillText(mv.text,xr - pad,yc);
@@ -10202,6 +10223,7 @@ return `
     <div class="share-group"><h3 class="settings-group"><label for="share-cmp">Change Since</label></h3>
       <select id="share-cmp" class="settings-select"></select>
       <div class="share-row" id="share-cmp-other"><select id="share-cmp-voter" class="settings-select" aria-label="Compare voter"></select><select id="share-cmp-week" class="settings-select" aria-label="Compare week"></select></div>
+      <select id="share-move-color" class="settings-select share-adv" aria-label="Movement color">${SHARE_MOVE_COLORS.map(([v,l])=>`<option value="${v}">Color: ${l}</option>`).join("")}</select>
       <label class="share-ck share-adv" id="share-out"><input type="checkbox" data-s="out"> Dropped teams</label>
     </div>
     <div class="share-group share-adv"><h3 class="settings-group">Show</h3>
@@ -10240,6 +10262,7 @@ b.disabled=s.layout!=="list"&&SHARE_LIST_ONLY_SIZES.includes(b.dataset.v);});
 opts.querySelectorAll("[data-s]").forEach(c=>{c.checked=!!s.show[c.dataset.s];});
 opts.querySelector('[data-o="sub"]').checked=s.sub;
 $("share-head-color").value=s.headColor;
+$("share-move-color").value=s.moveColor;
 const own=s.model?.ownFlair||"",ftSel=$("share-flair-team");
 if(ftSel.dataset.own!==own||!ftSel.options.length){
 ftSel.dataset.own=own;
@@ -10276,6 +10299,7 @@ $("share-cmp").innerHTML=options([
 ["other","Another ballot…"],["cons","Consensus"],["none","Nothing"]],s.cmp);
 $("share-cmp-other").hidden=s.cmp!=="other";
 $("share-out").hidden=s.cmp==="none"||s.cmp==="cons";
+$("share-move-color").hidden=s.cmp==="none";
 if(s.cmp==="other"){
 $("share-cmp-week").innerHTML=options(tabs.map(t=>[t.dataset.week,shareWeekLabel(t)]),s.cmpWeekId);
 const voters=Object.keys(shareWeekBallots(s.cmpWeekId)).sort(shareByName);
@@ -10333,6 +10357,7 @@ if(!s.sub)p.set("sub","0");
 if(!s.flair)p.set("fl","0");
 if(s.headColor!=="default")p.set("hc",s.headColor);
 if(s.flairMode!=="auto")p.set("fm",s.flairMode);
+if(s.moveColor!=="color")p.set("mc",s.moveColor);
 if(s.flairTeam)p.set("ft",s.flairTeam);
 p.set("c",s.cmp);
 if(s.cmp==="other"){p.set("cw",shareTab(s.cmpWeekId).dataset.weeknum);p.set("cv",s.cmpVoter);}
@@ -10441,6 +10466,7 @@ if(p.get("sub")==="0")look.sub=false;
 if(p.get("fl")==="0")look.flair=false;
 if(SHARE_HEAD_COLORS.some(([k])=>k===p.get("hc")))look.headColor=p.get("hc");
 if(SHARE_FLAIR_MODES.some(([k])=>k===p.get("fm")))look.flairMode=p.get("fm");
+if(SHARE_MOVE_COLORS.some(([k])=>k===p.get("mc")))look.moveColor=p.get("mc");
 if(["prev","other","cons","none"].includes(p.get("c")))look.cmp=p.get("c");
 if(p.has("s")&&!p.get("s").split(".").includes("move"))look.cmp="none";
 if(p.get("cw")){look.cmpWeekId=`week-${season}-${p.get("cw")}`;look.cmpVoter=p.get("cv")||"";}
@@ -10498,6 +10524,7 @@ shareSaveLook();
 }
 else if(t.id==="share-head-color"){s.headColor=t.value;shareSaveLook();}
 else if(t.id==="share-flair-mode"){s.flairMode=t.value;shareSaveLook();}
+else if(t.id==="share-move-color"){s.moveColor=t.value;shareSaveLook();}
 else if(t.id==="share-week")s.weekId=t.value;
 else if(t.id==="share-cmp")s.cmp=t.value;
 else if(t.id==="share-cmp-week")s.cmpWeekId=t.value;
