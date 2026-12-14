@@ -2769,6 +2769,7 @@ body.dark {
 .share-foot { margin-top: 10px; }
 .share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .share-actions .settings-item { text-align: center; }
+.share-actions .settings-item:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* Copy link spans the row */
 #share-status { font-size: var(--text-xs); color: var(--color-section-title); min-height: 15px; margin-top: 6px; }
 @media (hover: none) { .share-input, #share-opts .settings-select { font-size: 16px; } }
 @media (max-width: 640px) {

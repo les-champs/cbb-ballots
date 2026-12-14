@@ -7110,6 +7110,7 @@ const shareThemeKey = v => v === "team" ? "team4" : v;   // links / saved looks 
 // "out" (Dropped teams) is drawn under Change Since, not in Show; it only applies to a ballot comparison.
 const SHARE_SHOW = [["name", "Team name"], ["rec", "Record"], ["conf", "Conference"], ["out", "Dropped teams"], ["tally", "Conference count"], ["brand", "Site name"]];
 const SHARE_EXPORT_SCALE = 2;
+const SHARE_SMALL_SCALE = 0.5;    // Copy small: half native (540 wide; 800 for 16:9), under Discord's display cap so it shows smaller
 const SHARE_RADIUS = 56;
 const SHARE_SITE = "userpoll-landscape.com";
 const SHARE_FONT_URL = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600;700&display=swap";
@@ -7782,8 +7783,9 @@ function shareOptionsHtml() {
     </div>
     <div class="share-foot">
       <div class="share-actions">
-        <button type="button" class="settings-item" data-act="png">Save PNG</button>
         <button type="button" class="settings-item" data-act="copy">Copy image</button>
+        <button type="button" class="settings-item" data-act="copySmall">Copy small</button>
+        <button type="button" class="settings-item" data-act="png">Save PNG</button>
         <button type="button" class="settings-item" data-act="text">Copy as text</button>
         <button type="button" class="settings-item" data-act="link">Copy link</button>
       </div>
@@ -7888,12 +7890,12 @@ async function shareRender() {
     cap.textContent = `${ratio} · ${W * SHARE_EXPORT_SCALE}×${H * SHARE_EXPORT_SCALE} · ${shareFileName(m)}`;
 }
 
-function shareExportCanvas() {
+function shareExportCanvas(scale = SHARE_EXPORT_SCALE) {
     const s = _share, [W, H] = SHARE_SIZES[s.size];
     const c = document.createElement("canvas");
-    c.width = W * SHARE_EXPORT_SCALE; c.height = H * SHARE_EXPORT_SCALE;
+    c.width = W * scale; c.height = H * scale;
     const ctx = c.getContext("2d");
-    ctx.scale(SHARE_EXPORT_SCALE, SHARE_EXPORT_SCALE);
+    ctx.scale(scale, scale);
     shareDraw(ctx, s.model, s.imgs);
     return c;
 }
@@ -7935,11 +7937,12 @@ async function shareAction(act) {
             setTimeout(() => URL.revokeObjectURL(a.href), 4000);
             shareSay(`Saved ${a.download}.`);
         }, "image/png");
-    } else if (act === "copy") {
+    } else if (act === "copy" || act === "copySmall") {
         try {
-            const blob = new Promise((res, rej) => shareExportCanvas().toBlob(b => b ? res(b) : rej(new Error("no image")), "image/png"));
+            const c = shareExportCanvas(act === "copySmall" ? SHARE_SMALL_SCALE : SHARE_EXPORT_SCALE);
+            const blob = new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error("no image")), "image/png"));
             await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-            shareSay("Copied the image.");
+            shareSay(`Copied the image (${c.width}×${c.height}).`);
         } catch { shareSay("This browser can't copy images. Use Save PNG."); }
     } else {
         const text = act === "text" ? shareTextBallot(m) : shareLink();
