@@ -10134,7 +10134,7 @@ if(i<0)return[theme,teamColor?.rgb?teamColor:null];
 return[`team${i + 1}`,teamColor?.alt||(teamColor?.rgb?teamColor:null)];
 }
 const shareThemeKey=v=>v==="team"?"team4":v;
-const SHARE_SHOW=[["name","Team name"],["rec","Record"],["conf","Conference"],["out","Dropped teams"],["tally","Conference count"],["brand","Site name"]];
+const SHARE_SHOW=[["name","Team name"],["rec","Record"],["conf","Conference"],["pts","Total points"],["out","Dropped teams"],["tally","Conference count"],["brand","Site name"]];
 const SHARE_EXPORT_SCALE=2;
 const SHARE_SMALL_SCALE=0.5;
 const SHARE_RADIUS=56;
@@ -10150,7 +10150,7 @@ const SHARE_MOVE_COLORS=[["color","Green / red"],["small","Gray for 1–3"],["gr
 const SHARE_SMALL_MOVE=3;
 const SHARE_SUB_POS=[["auto","Auto"],["below","Below"],["beside","Beside"]];
 const SHARE_LOOK_DEFAULTS={layout:"grid",theme:"light",size:"portrait",sub:true,subPos:"auto",flair:true,headColor:"default",flairMode:"auto",moveColor:"color",
-show:{name:true,rec:true,conf:false,out:true,tally:false,brand:true}};
+show:{name:true,rec:true,conf:false,pts:false,out:true,tally:false,brand:true}};
 let _share=null;
 let _shareLast=null;
 let _shareRenderToken=0;
@@ -10207,7 +10207,10 @@ out[name]={teams:teams.slice(0,25),flair,official};
 });
 });
 const poll=sharePollTeams(weekId,out);
-if(poll.length)out[SHARE_POLL]={teams:poll,flair:null,official:false,poll:true};
+if(poll.length){
+const pts=weekBallotPoints(Object.fromEntries(Object.entries(out).filter(([,b])=>b.official).map(([v,b])=>[v,b.teams])));
+out[SHARE_POLL]={teams:poll,flair:null,official:false,poll:true,pts};
+}
 if(Object.keys(out).length)_shareBallotCache.set(weekId,out);
 return out;
 }
@@ -10367,7 +10370,7 @@ return _shareFontsPromise;
 function shareModel(){
 const s=_share;
 const season=s.season;
-let teams,voter,flair,recs,weekNum,consWeekId;
+let teams,voter,flair,recs,weekNum,consWeekId,pts=null;
 const latest=shareSeasonTabs(season).slice(-1)[0];
 if(s.src==="tool"){
 if(!s.tool)return null;
@@ -10383,6 +10386,7 @@ if(!b)return null;
 teams=b.teams;
 voter=s.voter;
 flair=b.flair;
+pts=b.pts||null;
 shareEnsureRecords(season,s.weekId,teams);
 recs=_shareRecords[s.weekId]||{};
 weekNum=displayWeekNum(shareTab(s.weekId));
@@ -10398,7 +10402,7 @@ if(b)cmp={teams:b.teams,label:`${s.cmpVoter}'s ${shareWeekLabel(shareTab(s.cmpWe
 const confOf=shareConference(season);
 const items=teams.map((t,i)=>{
 const r=i + 1,was=cmp?(cmp.teams.indexOf(t)+ 1||26):null;
-return{t,r,d:was==null?null:was - r,isNew:!!cmp&&!cmp.cons&&was===26,rec:recs[t]||null,conf:confOf(t)};
+return{t,r,d:was==null?null:was - r,isNew:!!cmp&&!cmp.cons&&was===26,rec:recs[t]||null,conf:confOf(t),pts:pts?pts[t]||0:null};
 });
 const tally={};
 items.forEach(x=>{if(x.conf)tally[x.conf]=(tally[x.conf]||0)+ 1;});
@@ -10514,8 +10518,10 @@ ctx.strokeStyle=mv.color;ctx.lineWidth=2;
 shareRoundRect(ctx,xr - w,yc - h / 2,w,h,4);ctx.stroke();
 return w;
 }
+const sharePts=n=>`${n.toLocaleString("en-US")} pts`;
 function shareMeta(x){
 const p=[];
+if(_share.show.pts&&x.pts!=null)p.push(sharePts(x.pts));
 if(_share.show.rec&&x.rec)p.push(x.rec);
 if(_share.show.conf&&x.conf)p.push(x.conf);
 return p.join(" · ");
@@ -10711,7 +10717,7 @@ if(m.cmp&&x.d!=null){
 mv=m.cmp.cons?(x.d?` (${x.d>0?"+":"−"}${Math.abs(x.d)} vs consensus)`:"")
 :x.isNew?" (NEW)":x.d?` (${x.d>0?"▲":"▼"}${Math.abs(x.d)})`:"";
 }
-lines.push(`${x.r}. ${conferenceDisplayName(x.t)}${_share.show.rec&&x.rec?` ${x.rec}`:""}${mv}`);
+lines.push(`${x.r}. ${conferenceDisplayName(x.t)}${_share.show.rec&&x.rec?` ${x.rec}`:""}${_share.show.pts&&x.pts!=null?` (${sharePts(x.pts)})`:""}${mv}`);
 });
 if(m.cmp&&!m.cmp.cons&&_share.show.out&&m.dropped.length)lines.push("",`Dropped: ${m.dropped.map(conferenceDisplayName).join(", ")}`);
 if(_share.show.brand)lines.push("",`Made with ${SHARE_SITE}`);
@@ -10753,7 +10759,7 @@ return `
       <label class="share-ck share-adv" id="share-out"><input type="checkbox" data-s="out"> Dropped teams</label>
     </div>
     <div class="share-group share-adv"><h3 class="settings-group">Show</h3>
-      ${SHARE_SHOW.filter(([k])=>k!=="out").map(([k,l])=>`<label class="share-ck"><input type="checkbox" data-s="${k}"> ${l}</label>`).join("")}
+      ${SHARE_SHOW.filter(([k])=>k!=="out").map(([k,l])=>`<label class="share-ck"${k==="pts"?' id="share-pts"':""}><input type="checkbox" data-s="${k}"> ${l}</label>`).join("")}
     </div>
     <div class="share-group"><h3 class="settings-group">Look</h3>
       <div class="share-row share-adv">${seg("layout",SHARE_LAYOUTS)}${seg("size",Object.entries(SHARE_SIZES).map(([k,v])=>[k,v[2]])," share-grow")}</div>
@@ -10830,6 +10836,7 @@ $("share-cmp").innerHTML=options([
 ["other","Another ballot…"],["cons","Consensus"],["none","Nothing"]],s.cmp);
 $("share-cmp-other").hidden=s.cmp!=="other";
 $("share-out").hidden=s.cmp==="none"||s.cmp==="cons";
+$("share-pts").hidden=!m?.items.some(x=>x.pts!=null);
 $("share-move-color").hidden=s.cmp==="none";
 if(s.cmp==="other"){
 $("share-cmp-week").innerHTML=options(tabs.map(t=>[t.dataset.week,shareWeekLabel(t)]),s.cmpWeekId);
