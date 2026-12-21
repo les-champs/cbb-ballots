@@ -63,6 +63,7 @@ python3 userpoll.py --rebuild                          # Regenerate all HTML fro
 python3 userpoll.py --week 18 --year 2026              # Scrape a cbbpoll.net week and add/replace it
 python3 userpoll.py --week Pre-Season --year 2027 --store-week 0 --label Pre-Season   # Week slug ≠ stored number
 python3 userpoll.py --week Pre-Season --year 2027 --store-week 0 --label Pre-Season --official-only   # Skip the Provisional section
+python3 userpoll.py --week 8 --year 2027 --by-history  # Ignore the site's Official/Provisional split; classify by earlier weeks this season
 python3 userpoll.py --delete --week 18 --year 2026     # Remove a week
 python3 userpoll.py --ap25 --year 2027                 # Scrape AP25 season → ap25-YEAR.json (0 = all seasons)
 python3 userpoll.py --ap25-build --year 2027           # Build AP fragments + update both pages (0 = all)
@@ -88,6 +89,7 @@ Local testing: `python3 -m http.server 8000` → http://localhost:8000. Opening 
 
 - **cbbpoll.net scraping:** `fetch_page_html`, `split_voter_sections`, `extract_next_data`, `fetch_ballot_url_for_week`, `process_voters`. Fallback chain: seasons page (`/seasons/YEAR/WEEK`, ballot IDs from `__NEXT_DATA__`) → homepage (only if the seasons page has no voters yet) → user profile pages. The seasons page goes first because the homepage links ballots for the same week *number* from any season: for 2027 Week 2, 90 of its 129 ballots were from earlier seasons, and dropping them as stale lost 39 real voters. Regex-based parsing via `urllib.request`.
 - **Ballot cleanup in `main()` (every cbbpoll.net scrape):** (1) provisional voters whose username (case-insensitive) is also listed as official are dropped — the official entry wins; (2) `drop_stale_ballots()` drops any ballot created before `season_start(year)` (July 1 of year−1). Ballot IDs are MongoDB ObjectIds, so `ballot_created_at()` reads the creation time from the first 8 hex chars. `process_voters()` repeats the stale check on URLs found via fallbacks. Both steps print what they dropped. Background: on the 2027 pre-season page, cbbpoll.net's Provisional list held only prior seasons' (2022–2025) ballots, 44 of them duplicating official voters.
+- **`--by-history`:** for weeks when cbbpoll.net mislabels its sections. Official = anyone official in an earlier week of the season (weeks 1…N−1, `get_official_voters_from_html`); everyone else, incl. voters new this season, is provisional. Officials have never switched panels mid-season, but returning officials do skip weeks. Profile pages' `pollVoter` flag is no help: on 2027 Week 8 the site listed 1 official + 64 provisional and every profile said `pollVoter: false`. 2027 Week 8 was scraped this way (49 official + 16 provisional).
 - **`--official-only`:** skips the Provisional section entirely (stores 0 provisional ballots for that week). 2027 Pre-Season was scraped this way.
 - **Logos:** `LOGO_NAME_MAP`, `canonical_logo_name`, `download_logos`, `download_dark_logos`, `download_missing_logos`, `convert_all_to_webp`.
 - **Legacy cbbpoll.com:** `CBBPOLL_SEASONS`, `CBBPOLL_NAME_OVERRIDES`, `CBBPOLL_ALT_OVERRIDES`, `cbbpoll_scrape_season`, `cbbpoll_build_season`.

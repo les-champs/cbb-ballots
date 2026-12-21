@@ -2443,6 +2443,8 @@ def main():
     parser.add_argument("--year", type=int, help="Poll year (e.g. 2026)")
     parser.add_argument("--official-only", action="store_true", dest="official_only",
                         help="Scrape only the Official section; store no provisional ballots for this week")
+    parser.add_argument("--by-history", action="store_true", dest="by_history",
+                        help="Ignore cbbpoll.net's Official/Provisional split: official = voters official in an earlier week this season, everyone else provisional")
     parser.add_argument("--rebuild", action="store_true", help="Rebuild HTML from existing data without scraping")
     parser.add_argument("--missing-logos", action="store_true", help="Download ESPN logos for conferences.py schools with no logo file and exit")
     parser.add_argument("--ncaa-logos", action="store_true", help="Download NCAA.com logos for non-D1 opponents ESPN has none for (nond1_logos.NCAA_SLUGS), list unmapped ones, and exit. --year 0 = every shown season (default: current)")
@@ -2637,6 +2639,17 @@ def main():
         print(f"Dropped {len(dupes)} provisional duplicate(s) also listed as official: {', '.join(dupes)}")
     official_voters = drop_stale_ballots(official_voters, year, "official")
     provisional_voters = drop_stale_ballots(provisional_voters, year, "provisional")
+    if args.by_history:
+        # cbbpoll.net mislabels sections some weeks (2027 Week 8: 1 official, 64 provisional,
+        # and every profile's pollVoter flag false). Officials never switch panels mid-season.
+        panel = {n.lower() for n in get_official_voters_from_html(year, range(1, store_week), HTML_PATH)}
+        pool = official_voters + provisional_voters
+        to_off = [v[1] for v in provisional_voters if v[1].lower() in panel]
+        to_prov = [v[1] for v in official_voters if v[1].lower() not in panel]
+        official_voters = [v for v in pool if v[1].lower() in panel]
+        provisional_voters = [v for v in pool if v[1].lower() not in panel]
+        print(f"--by-history: {len(panel)} earlier officials; moved {len(to_off)} to Official, {len(to_prov)} to Provisional"
+              + (f" ({', '.join(to_prov)})" if to_prov else ""))
     if args.official_only:
         print(f"--official-only: ignoring {len(provisional_voters)} provisional voter(s).")
         provisional_voters = []
