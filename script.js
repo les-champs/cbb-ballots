@@ -9252,7 +9252,18 @@ function pollResultsWindow(weekId) {
 //                              marks: {key: {"YYYY-MM-DD:oppEspnId": {star} | {sev}}}}>; result also
 //                              kept in _quadsData[season] (or {error}) for synchronous renders
 //   quadOfGame(season, key, game)  → 1-4 | null, for a fetchTeamSchedule() game
+//
+// The files are rebuilt once a day, so games finished since are filled in from ESPN's scoreboard
+// (addLiveResults()): Q1–Q4 totals, per-game quads, stars, W / L marks and played / upcoming, all by
+// the files' latest NET (BPI) ranks. Temporary: the next files replace them. The ranks themselves
+// (NET, BPI, SOR, SOS) stay as published. quadsDue(season) = nothing loaded yet, or the live
+// results are older than ESPN_TTL_MS; windows check it when they open. Result fields: live = games
+// added to the totals, liveOn = the files are recent enough for live results.
 const _quadsPromise = {};
+const _quadsStarted = {};
+const QUADS_LIVE_MAX_DAYS = 7;       // older files (past seasons, a stopped refresh) get no live results
+const QUADS_LIVE_WAIT_MS = 1500;     // a slower scoreboard shows the file data first, then redraws
+const QUADS_LIVE_RETRY_MS = 60000;
 const _quadsData = {};
 // First season whose Records tab shows ESPN's SOR / SOS rank columns.
 const RESUME_FROM_SEASON = 2027;
@@ -9260,60 +9271,151 @@ function quadsAvailable(season) {
     const f = typeof QUAD_FILES !== "undefined" ? QUAD_FILES[season] : null;
     return f ? (f.net ? "net" : f.quads ? "bpi" : null) : null;
 }
+function quadsDue(season) {
+    const d = _quadsData[season];
+    return !d || !!d.error || (d.liveOn && Date.now() - d.at >= ESPN_TTL_MS);
+}
+// Quadrant by the opponent's rank, the site and a quads file's cutoffs.
+function quadFor(rank, site, cutoffs) {
+    const bounds = cutoffs?.[site];
+    if (!rank || !bounds) return null;
+    const i = bounds.findIndex(b => rank <= b);
+    return i < 0 ? 4 : i + 1;
+}
+// When the totals stop (ms): official NET counts games through a date (ET; 09:00 UTC the next day =
+// 4–5 AM ET, after any late Hawaii game), a computed file those finished when it was fetched.
+function quadsTotalsEnd(net, q) {
+    return net ? Date.parse(`${net.through}T09:00:00Z`) + 864e5 : Date.parse(q.fetched);
+}
+// Adds games finished since the files (byTeam: fetchResultsBetween()) to net / q in place, before
+// fetchQuads() derives everything from them. Returns how many games were added to the totals.
+function addLiveResults(net, q, byTeam) {
+    const base = net || q;
+    const totalsEnd = quadsTotalsEnd(net, q);
+    const counted = new Set();
+    Object.entries(byTeam).forEach(([id, list]) => {
+        const key = espnTeamKey(id);
+        const total = base.teams[key], mine = q.teams[key];
+        if (!total && !mine) return;
+        list.forEach(g => {
+            const t = Date.parse(g.date), date = g.date.slice(0, 10);
+            const opp = g.opp.key && (q.teams[g.opp.key] || base.teams[g.opp.key]) ? g.opp.key : null;
+            // The file's entry for this game: same opponent, within a day (unplayed ones have a start time).
+            const same = (mine?.games || []).filter(x => x.oppId === g.opp.id);
+            const done = same.some(x => x.result && Math.abs(Date.parse(`${x.date}T12:00:00Z`) - t) < 864e5);
+            if (mine && !done) {
+                let e = same.find(x => !x.result && Math.abs(Date.parse(x.start || `${x.date}T12:00:00Z`) - t) < 864e5);
+                if (!e) {
+                    mine.games.push(e = { oppId: g.opp.id, opp });
+                    if (!opp) e.oppName = g.opp.name;
+                }
+                const rank = opp ? q.teams[opp]?.rank ?? null : null;
+                Object.assign(e, { date, site: g.site, oppRank: rank, quad: quadFor(rank, g.site, q.cutoffs),
+                    result: g.result, us: g.us, them: g.them });
+                delete e.start;
+                mine.games.sort((a, b) => (a.start || a.date).localeCompare(b.start || b.date));
+            }
+            if (!total || (net ? t <= totalsEnd : done)) return;
+            const quad = opp ? quadFor(base.teams[opp]?.rank, g.site, q.cutoffs) : null;
+            if (!quad) return;
+            const [w, l] = total[`q${quad}`].split("-").map(Number);
+            total[`q${quad}`] = g.result === "W" ? `${w + 1}-${l}` : `${w}-${l + 1}`;
+            counted.add(g.id);
+        });
+    });
+    return counted.size;
+}
 function fetchQuads(season) {
-    if (_quadsPromise[season]) return _quadsPromise[season];
+    if (_quadsPromise[season] && !(quadsDue(season) && Date.now() - _quadsStarted[season] >= ESPN_TTL_MS)) return _quadsPromise[season];
+    _quadsStarted[season] = Date.now();
     const f = QUAD_FILES[season];
     const get = name => fetch(`${name}-${season}.json`).then(r => {
         if (!r.ok) throw new Error(`${name}-${season}.json: HTTP ${r.status}`);
         return r.json();
     });
-    const p = Promise.all([f.net ? get("net") : null, f.quads ? get("quads") : null]).then(([net, q]) => {
-        const base = net || q;
-        const source = net ? "net" : q.rankSource;
-        const teams = {};
-        Object.entries(base.teams).forEach(([k, t]) => {
-            teams[k] = { rank: t.rank, q1: t.q1, q2: t.q2, q3: t.q3, q4: t.q4 };
-        });
-        // BPI score / offense / defense + SOR / SOS ranks (quads.py fetches them whatever the
-        // rank source).
-        if (q) Object.entries(q.teams).forEach(([k, t]) => {
-            if (t.bpi == null) return;
-            const m = teams[k] || (teams[k] = {});
-            m.bpi = t.bpi; m.off = t.off; m.def = t.def; m.sor = t.sor; m.sos = t.sos;
-        });
-        // Unplayed games per team (any rank source), for the Picker's game times.
-        const upcoming = {};
-        if (q) Object.entries(q.teams).forEach(([k, t]) => {
-            upcoming[k] = t.games.filter(g => !g.result).map(g => ({
-                date: g.start || g.date, dateOnly: !g.start, site: g.site,
-                opp: { id: g.oppId, key: g.opp || espnTeamKey(g.oppId), name: g.oppName || (g.opp ? null : "non-D1"), logo: null },
-                quad: g.quad,
-            }));
-        });
-        // Completed games per team (schedule-game shape, date = UTC day), for the Picker's wins.
-        const played = {};
-        if (q) Object.entries(q.teams).forEach(([k, t]) => {
-            played[k] = t.games.filter(g => g.result).map(g => ({
-                date: g.date, site: g.site, result: g.result, us: Math.round(g.us), them: Math.round(g.them),
-                opp: { id: g.oppId, key: g.opp || espnTeamKey(g.oppId), name: g.oppName || (g.opp ? null : "non-D1"), logo: null },
-                quad: g.quad,
-            }));
-        });
-        const games = {};
-        if (q && q.rankSource === source) {
-            Object.entries(q.teams).forEach(([k, t]) => {
-                const m = games[k] = {};
-                t.games.forEach(g => { if (g.quad) m[`${g.date}:${g.oppId}`] = g.quad; });
-            });
+    const p = Promise.all([f.net ? get("net") : null, f.quads ? get("quads") : null]).then(async ([net, q]) => {
+        // Games finished since the files (6 h overlap catches games in progress at the quads fetch).
+        let live = 0, liveOn = false, at = Date.now(), late = null;
+        if (q) {
+            const from = Math.min(quadsTotalsEnd(net, q), Date.parse(q.fetched) - 6 * 3600 * 1000);
+            liveOn = at - from < QUADS_LIVE_MAX_DAYS * 864e5;
+            if (liveOn && from < at) {
+                const failed = () => {   // the files alone; try again soon
+                    at = _quadsStarted[season] = Date.now() - ESPN_TTL_MS + QUADS_LIVE_RETRY_MS;
+                };
+                const results = fetchResultsBetween(from, at);
+                const first = await Promise.race([results.catch(() => null),
+                    new Promise(r => setTimeout(r, QUADS_LIVE_WAIT_MS, "slow"))]);
+                if (first === "slow") late = { results, failed };
+                else if (first) live = addLiveResults(net, q, first.byTeam);
+                else failed();
+            }
         }
-        // Star wins + loss severity per team and per game (resumeMarks()).
-        const marks = {};
-        if (q) resumeMarks(q, source, teams, marks);
-        return (_quadsData[season] = { source, official: !!net, asOf: net ? net.through : q.ranksAsOf, teams, games, upcoming, played,
-            marks, fetched: q ? Date.parse(q.fetched) : null, cutoffs: q?.cutoffs || null });
+        const data = _quadsData[season] = quadsResult(net, q, { live, liveOn, at });
+        late?.results.then(res => {
+            if (_quadsData[season] !== data) return;   // a newer load replaced it
+            live = addLiveResults(net, q, res.byTeam);
+            const fresh = _quadsData[season] = quadsResult(net, q, { live, liveOn, at });
+            _quadsPromise[season] = Promise.resolve(fresh);
+            if (live) refreshTeamWindows();
+        }, () => { late.failed(); data.at = at; });
+        return data;
     });
-    p.catch(err => { _quadsData[season] = { error: err.message }; delete _quadsPromise[season]; });
-    return (_quadsPromise[season] = p);
+    // A failed refresh keeps the data already loaded.
+    const old = _quadsData[season];
+    const kept = p.catch(err => {
+        delete _quadsPromise[season];
+        if (old && !old.error) return old;
+        _quadsData[season] = { error: err.message };
+        throw err;
+    });
+    return (_quadsPromise[season] = kept);
+}
+// fetchQuads()' result, derived from the (topped-up) files.
+function quadsResult(net, q, { live, liveOn, at }) {
+    const base = net || q;
+    const source = net ? "net" : q.rankSource;
+    const teams = {};
+    Object.entries(base.teams).forEach(([k, t]) => {
+        teams[k] = { rank: t.rank, q1: t.q1, q2: t.q2, q3: t.q3, q4: t.q4 };
+    });
+    // BPI score / offense / defense + SOR / SOS ranks (quads.py fetches them whatever the
+    // rank source).
+    if (q) Object.entries(q.teams).forEach(([k, t]) => {
+        if (t.bpi == null) return;
+        const m = teams[k] || (teams[k] = {});
+        m.bpi = t.bpi; m.off = t.off; m.def = t.def; m.sor = t.sor; m.sos = t.sos;
+    });
+    // Unplayed games per team (any rank source), for the Picker's game times.
+    const upcoming = {};
+    if (q) Object.entries(q.teams).forEach(([k, t]) => {
+        upcoming[k] = t.games.filter(g => !g.result).map(g => ({
+            date: g.start || g.date, dateOnly: !g.start, site: g.site,
+            opp: { id: g.oppId, key: g.opp || espnTeamKey(g.oppId), name: g.oppName || (g.opp ? null : "non-D1"), logo: null },
+            quad: g.quad,
+        }));
+    });
+    // Completed games per team (schedule-game shape, date = UTC day), for the Picker's wins.
+    const played = {};
+    if (q) Object.entries(q.teams).forEach(([k, t]) => {
+        played[k] = t.games.filter(g => g.result).map(g => ({
+            date: g.date, site: g.site, result: g.result, us: Math.round(g.us), them: Math.round(g.them),
+            opp: { id: g.oppId, key: g.opp || espnTeamKey(g.oppId), name: g.oppName || (g.opp ? null : "non-D1"), logo: null },
+            quad: g.quad,
+        }));
+    });
+    const games = {};
+    if (q && q.rankSource === source) {
+        Object.entries(q.teams).forEach(([k, t]) => {
+            const m = games[k] = {};
+            t.games.forEach(g => { if (g.quad) m[`${g.date}:${g.oppId}`] = g.quad; });
+        });
+    }
+    // Star wins + loss severity per team and per game (resumeMarks()).
+    const marks = {};
+    if (q) resumeMarks(q, source, teams, marks);
+    return { source, official: !!net, asOf: net ? net.through : q.ranksAsOf, teams, games, upcoming, played,
+        live, liveOn, at, marks, fetched: q ? Date.parse(q.fetched) : null, cutoffs: q?.cutoffs || null };
 }
 function quadOfGame(season, key, game) {
     const m = _quadsData[season]?.games?.[key];
@@ -9637,7 +9739,7 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
     const cached = espnCachedData(`records:${currentYear}`);
     render(cached, null);   // cached data (or a loading row) right away
     modal.classList.add("open");
-    if (quadsAvailable(currentYear) && (!_quadsData[currentYear] || _quadsData[currentYear].error)) {
+    if (quadsAvailable(currentYear) && quadsDue(currentYear)) {
         const again = () => render(...last);
         fetchQuads(currentYear).then(again, again);
     }
@@ -9646,11 +9748,6 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
     }
     // Team Stats' default list: the week's AP poll (ESPN for Userpoll weeks).
     if (teamApPoll(weekId) === undefined) loadTeamApPoll(weekId).then(() => render(...last));
-    // Picker: games finished since the quads snapshot (scoreboard), so recent wins are current.
-    if (_recordsView === "picker") {
-        const again = () => render(...last);
-        fetchQuads(currentYear).then(() => pickerFetchRecent(currentYear)).then(again, () => {});
-    }
 }
 
 // Logo for a schedule opponent we have no key for (non-D1): ESPN's from the schedule, else
@@ -9931,7 +10028,7 @@ function recordsNoteHtml(currentYear, data) {
         const d = new Date(qd.official ? `${qd.asOf}T12:00:00` : qd.asOf)
             .toLocaleDateString([], { month: "short", day: "numeric" });
         note += qd.official
-            ? ` · Quads: NCAA NET through ${d}`
+            ? ` · Quads: NCAA NET through ${d}${qd.live ? " + newer results" : ""}`
             : "";
     }
     return note;
@@ -10155,15 +10252,13 @@ function initRecordsConfDropdown(table, onPick) {
 // numbers stay put. The list is saved per viewer in localStorage for the poll it's being picked
 // for (next Monday 10 AM ET deadline, pickerPollKey()); a new week starts from the last saved list
 // until a change saves it under the new week. Clear in the title note empties it.
-// Last PICKER_GAMES games (wins and losses): quads-YEAR.json's completed games plus the ESPN scoreboard since that
-// snapshot (pickerFetchRecent()), as Week Stats Games chips. With more games than fit, trimPickerGames() drops
+// Last PICKER_GAMES games (wins and losses): fetchQuads()' completed games (live results included), as Week Stats Games chips. With more games than fit, trimPickerGames() drops
 // non-D1 wins, then Q4 wins, then Q3 wins (oldest first in each), then the oldest games left.
 const PICKER_GAMES = 4;
 const PICKER_SEARCH_MAX = 8;    // search results shown at once
 const PICKER_SUGGEST = 50;      // "Show Suggested": the most eligible teams not on the list
 let _pickerSuggest = false;     // Suggested section shown (title note's Show / Hide Suggested)
 let _pickerSearchRefocus = false, _pickerSearchText = "";   // search focus + text to restore after a re-render
-const _pickerRecent = {};   // season → {espnId: [game]} finished since the quads snapshot
 // What the Recent Games chips show after the opponent logo (switch "Score BPI SOR Record Quad" in the column header):
 // the game score, the opponent's current BPI rating, SOR rank or W-L, or the game's quadrant. It also picks the
 // value at the right of each game in the expanded rows' Q1–Q4 columns (quadColumnsHtml()), in place of the score.
@@ -10249,24 +10344,11 @@ function pickerCandidates(season, records) {
     return list;
 }
 
-// Games finished since the quads snapshot (6 h overlap catches games in progress then;
-// pickerGames() drops duplicates). Results land in _pickerRecent[season].
-function pickerFetchRecent(season) {
-    const qd = _quadsData[season];
-    if (!qd?.fetched) return Promise.resolve();
-    return fetchResultsBetween(qd.fetched - 6 * 3600 * 1000, Date.now())
-        .then(r => { _pickerRecent[season] = r.byTeam; });
-}
-function pickerGames(season, key, id) {
-    const base = _quadsData[season]?.played?.[key] || [];
-    const tag = g => `${g.date.slice(0, 10)}:${g.opp.id}`;
-    const seen = new Set(base.map(tag));
-    const extra = (_pickerRecent[season]?.[id] || []).filter(g => !seen.has(tag(g)))
-        .map(g => ({ ...g, quad: pickerRecentQuad(season, key, g) }));
-    return trimPickerGames(base.concat(extra).filter(g => g.result === "W" || g.result === "L")
+function pickerGames(season, key) {
+    return trimPickerGames((_quadsData[season]?.played?.[key] || []).slice()
         .sort((a, b) => a.date.localeCompare(b.date)));
 }
-// Quad of a game finished since the quads snapshot: the snapshot's own quad for it (it was listed
+// Quad of a game finished since fetchQuads() last ran: the snapshot's own quad for it (it was listed
 // as upcoming, same opponent, start within a day), else from the opponent's current rank, the site
 // and the file's cutoffs. null for non-D1 or unranked opponents.
 function pickerRecentQuad(season, key, g) {
@@ -10275,11 +10357,7 @@ function pickerRecentQuad(season, key, g) {
     const t = Date.parse(g.date);
     const up = (qd?.upcoming?.[key] || []).find(u => u.opp.id === g.opp.id && Math.abs(Date.parse(u.date) - t) < 864e5);
     if (up?.quad) return up.quad;
-    const rank = qd?.teams?.[g.opp.key]?.rank;
-    const bounds = qd?.cutoffs?.[g.site];
-    if (!rank || !bounds) return null;
-    const i = bounds.findIndex(b => rank <= b);
-    return i < 0 ? 4 : i + 1;
+    return quadFor(qd?.teams?.[g.opp.key]?.rank, g.site, qd?.cutoffs);
 }
 // Picker cell cap: with more than PICKER_GAMES games (date order), drop non-D1 wins, then Q4 wins,
 // then Q3 wins (oldest first within each), then the oldest games left. Keeps date order.
@@ -10359,7 +10437,7 @@ function buildPickerTableHtml(season, data, error) {
     const row = (c, i, suggested) => {
         const fullName = conferenceDisplayName(c.key);
         const name = fullName.length > RECORDS_NAME_MAX && c.r.name && c.r.name.length < fullName.length ? c.r.name : fullName;
-        const games = pickerGames(season, c.key, c.id);
+        const games = pickerGames(season, c.key);
         const h = suggested ? "" : " tp-handle";
         // A thin rule after every 5th team (tp-five), the #25 line after the list's 25th (positional; initPickerDrag() moves both).
         const line = !suggested && i === 24 ? " records-t25-end" : i % 5 === 4 ? " tp-five" : "";
@@ -11596,7 +11674,7 @@ function showMmP12Report() {
     render(cached, null);
     modal.classList.add("open");
     const again = () => render(...last);
-    if (quadsAvailable(season) && (!_quadsData[season] || _quadsData[season].error)) fetchQuads(season).then(again, again);
+    if (quadsAvailable(season) && quadsDue(season)) fetchQuads(season).then(again, again);
     if (showAp && !(weekId in _mmApRanks)) {
         espnApPollForWeek(weekId).then(p => {
             const m = {};
@@ -12034,7 +12112,7 @@ function showReport(id) {
             err => { env.recError = err.message; render(); });
     }
     const n = spec.needs || {};
-    if (n.quads && quadsAvailable(ctx.season) && (!_quadsData[ctx.season] || _quadsData[ctx.season].error)) {
+    if (n.quads && quadsAvailable(ctx.season) && quadsDue(ctx.season)) {
         fetchQuads(ctx.season).then(render, render);
     }
     if (n.ap && !(ctx.weekId in _rptAp)) {
@@ -12616,6 +12694,11 @@ function refreshWeekWindows(weekId) {
         else if (vhm.dataset.chartType === "ballottimes" && !weekId.startsWith("week-ap-")) showBallotTimesChart();
         else if (vhm.dataset.chartType === "profile" && !weekId.startsWith("week-ap-")) showVoterProfile();
     }
+    refreshTeamWindows();
+}
+// The open Year window (records, Ranking Tool, reports) and Compare; also when late live results
+// arrive (fetchQuads()).
+function refreshTeamWindows() {
     const ssm = document.getElementById("season-stats-modal");
     if (ssm.classList.contains("open")) {
         const table = document.getElementById("season-stats-table");

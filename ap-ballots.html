@@ -11468,20 +11468,109 @@ if(!start||start>=end)start=end - POLL_WINDOW_FALLBACK_DAYS*86400000;
 return{start,end};
 }
 const _quadsPromise={};
+const _quadsStarted={};
+const QUADS_LIVE_MAX_DAYS=7;
+const QUADS_LIVE_WAIT_MS=1500;
+const QUADS_LIVE_RETRY_MS=60000;
 const _quadsData={};
 const RESUME_FROM_SEASON=2027;
 function quadsAvailable(season){
 const f=typeof QUAD_FILES!=="undefined"?QUAD_FILES[season]:null;
 return f?(f.net?"net":f.quads?"bpi":null):null;
 }
+function quadsDue(season){
+const d=_quadsData[season];
+return!d||!!d.error||(d.liveOn&&Date.now()- d.at>=ESPN_TTL_MS);
+}
+function quadFor(rank,site,cutoffs){
+const bounds=cutoffs?.[site];
+if(!rank||!bounds)return null;
+const i=bounds.findIndex(b=>rank<=b);
+return i<0?4:i + 1;
+}
+function quadsTotalsEnd(net,q){
+return net?Date.parse(`${net.through}T09:00:00Z`)+ 864e5:Date.parse(q.fetched);
+}
+function addLiveResults(net,q,byTeam){
+const base=net||q;
+const totalsEnd=quadsTotalsEnd(net,q);
+const counted=new Set();
+Object.entries(byTeam).forEach(([id,list])=>{
+const key=espnTeamKey(id);
+const total=base.teams[key],mine=q.teams[key];
+if(!total&&!mine)return;
+list.forEach(g=>{
+const t=Date.parse(g.date),date=g.date.slice(0,10);
+const opp=g.opp.key&&(q.teams[g.opp.key]||base.teams[g.opp.key])?g.opp.key:null;
+const same=(mine?.games||[]).filter(x=>x.oppId===g.opp.id);
+const done=same.some(x=>x.result&&Math.abs(Date.parse(`${x.date}T12:00:00Z`)- t)<864e5);
+if(mine&&!done){
+let e=same.find(x=>!x.result&&Math.abs(Date.parse(x.start||`${x.date}T12:00:00Z`)- t)<864e5);
+if(!e){
+mine.games.push(e={oppId:g.opp.id,opp});
+if(!opp)e.oppName=g.opp.name;
+}
+const rank=opp?q.teams[opp]?.rank??null:null;
+Object.assign(e,{date,site:g.site,oppRank:rank,quad:quadFor(rank,g.site,q.cutoffs),
+result:g.result,us:g.us,them:g.them});
+delete e.start;
+mine.games.sort((a,b)=>(a.start||a.date).localeCompare(b.start||b.date));
+}
+if(!total||(net?t<=totalsEnd:done))return;
+const quad=opp?quadFor(base.teams[opp]?.rank,g.site,q.cutoffs):null;
+if(!quad)return;
+const[w,l]=total[`q${quad}`].split("-").map(Number);
+total[`q${quad}`]=g.result==="W"?`${w + 1}-${l}`:`${w}-${l + 1}`;
+counted.add(g.id);
+});
+});
+return counted.size;
+}
 function fetchQuads(season){
-if(_quadsPromise[season])return _quadsPromise[season];
+if(_quadsPromise[season]&&!(quadsDue(season)&&Date.now()- _quadsStarted[season]>=ESPN_TTL_MS))return _quadsPromise[season];
+_quadsStarted[season]=Date.now();
 const f=QUAD_FILES[season];
 const get=name=>fetch(`${name}-${season}.json`).then(r=>{
 if(!r.ok)throw new Error(`${name}-${season}.json: HTTP ${r.status}`);
 return r.json();
 });
-const p=Promise.all([f.net?get("net"):null,f.quads?get("quads"):null]).then(([net,q])=>{
+const p=Promise.all([f.net?get("net"):null,f.quads?get("quads"):null]).then(async([net,q])=>{
+let live=0,liveOn=false,at=Date.now(),late=null;
+if(q){
+const from=Math.min(quadsTotalsEnd(net,q),Date.parse(q.fetched)- 6*3600*1000);
+liveOn=at - from<QUADS_LIVE_MAX_DAYS*864e5;
+if(liveOn&&from<at){
+const failed=()=>{
+at=_quadsStarted[season]=Date.now()- ESPN_TTL_MS + QUADS_LIVE_RETRY_MS;
+};
+const results=fetchResultsBetween(from,at);
+const first=await Promise.race([results.catch(()=>null),
+new Promise(r=>setTimeout(r,QUADS_LIVE_WAIT_MS,"slow"))]);
+if(first==="slow")late={results,failed};
+else if(first)live=addLiveResults(net,q,first.byTeam);
+else failed();
+}
+}
+const data=_quadsData[season]=quadsResult(net,q,{live,liveOn,at});
+late?.results.then(res=>{
+if(_quadsData[season]!==data)return;
+live=addLiveResults(net,q,res.byTeam);
+const fresh=_quadsData[season]=quadsResult(net,q,{live,liveOn,at});
+_quadsPromise[season]=Promise.resolve(fresh);
+if(live)refreshTeamWindows();
+},()=>{late.failed();data.at=at;});
+return data;
+});
+const old=_quadsData[season];
+const kept=p.catch(err=>{
+delete _quadsPromise[season];
+if(old&&!old.error)return old;
+_quadsData[season]={error:err.message};
+throw err;
+});
+return(_quadsPromise[season]=kept);
+}
+function quadsResult(net,q,{live,liveOn,at}){
 const base=net||q;
 const source=net?"net":q.rankSource;
 const teams={};
@@ -11518,11 +11607,8 @@ t.games.forEach(g=>{if(g.quad)m[`${g.date}:${g.oppId}`]=g.quad;});
 }
 const marks={};
 if(q)resumeMarks(q,source,teams,marks);
-return(_quadsData[season]={source,official:!!net,asOf:net?net.through:q.ranksAsOf,teams,games,upcoming,played,
-marks,fetched:q?Date.parse(q.fetched):null,cutoffs:q?.cutoffs||null});
-});
-p.catch(err=>{_quadsData[season]={error:err.message};delete _quadsPromise[season];});
-return(_quadsPromise[season]=p);
+return{source,official:!!net,asOf:net?net.through:q.ranksAsOf,teams,games,upcoming,played,
+live,liveOn,at,marks,fetched:q?Date.parse(q.fetched):null,cutoffs:q?.cutoffs||null};
 }
 function quadOfGame(season,key,game){
 const m=_quadsData[season]?.games?.[key];
@@ -11785,7 +11871,7 @@ tr.addEventListener("animationend",()=>tr.classList.remove("records-found"),{onc
 const cached=espnCachedData(`records:${currentYear}`);
 render(cached,null);
 modal.classList.add("open");
-if(quadsAvailable(currentYear)&&(!_quadsData[currentYear]||_quadsData[currentYear].error)){
+if(quadsAvailable(currentYear)&&quadsDue(currentYear)){
 const again=()=>render(...last);
 fetchQuads(currentYear).then(again,again);
 }
@@ -11793,10 +11879,6 @@ if(!cached||Date.now()- cached.at>=ESPN_TTL_MS){
 fetchSeasonRecords(currentYear).then(d=>render(d,null),err=>render(null,err.message));
 }
 if(teamApPoll(weekId)===undefined)loadTeamApPoll(weekId).then(()=>render(...last));
-if(_recordsView==="picker"){
-const again=()=>render(...last);
-fetchQuads(currentYear).then(()=>pickerFetchRecent(currentYear)).then(again,()=>{});
-}
 }
 function oppLogoSrc(opp){
 if(opp.logo)return opp.logo;
@@ -12029,7 +12111,7 @@ else if(qd){
 const d=new Date(qd.official?`${qd.asOf}T12:00:00`:qd.asOf)
 .toLocaleDateString([],{month:"short",day:"numeric"});
 note +=qd.official
-?` · Quads: NCAA NET through ${d}`
+?` · Quads: NCAA NET through ${d}${qd.live?" + newer results":""}`
 :"";
 }
 return note;
@@ -12220,7 +12302,6 @@ const PICKER_SEARCH_MAX=8;
 const PICKER_SUGGEST=50;
 let _pickerSuggest=false;
 let _pickerSearchRefocus=false,_pickerSearchText="";
-const _pickerRecent={};
 const PICKER_SHOW=[["score","Score"],["bpi","BPI"],["sor","SOR"],["record","Record"],["quad","Quad"]];
 function pickerShowMode(){
 try{const v=localStorage.getItem("pickerShow");if(PICKER_SHOW.some(([k])=>k===v))return v;}catch{}
@@ -12287,19 +12368,8 @@ list.forEach(x=>{x.score=(x.sorRank + x.bpiRank + x.wlRank)/ 3;});
 list.sort((a,b)=>(a.score - b.score)||(a.sorRank - b.sorRank)||(a.bpiRank - b.bpiRank));
 return list;
 }
-function pickerFetchRecent(season){
-const qd=_quadsData[season];
-if(!qd?.fetched)return Promise.resolve();
-return fetchResultsBetween(qd.fetched - 6*3600*1000,Date.now())
-.then(r=>{_pickerRecent[season]=r.byTeam;});
-}
-function pickerGames(season,key,id){
-const base=_quadsData[season]?.played?.[key]||[];
-const tag=g=>`${g.date.slice(0,10)}:${g.opp.id}`;
-const seen=new Set(base.map(tag));
-const extra=(_pickerRecent[season]?.[id]||[]).filter(g=>!seen.has(tag(g)))
-.map(g=>({...g,quad:pickerRecentQuad(season,key,g)}));
-return trimPickerGames(base.concat(extra).filter(g=>g.result==="W"||g.result==="L")
+function pickerGames(season,key){
+return trimPickerGames((_quadsData[season]?.played?.[key]||[]).slice()
 .sort((a,b)=>a.date.localeCompare(b.date)));
 }
 function pickerRecentQuad(season,key,g){
@@ -12308,11 +12378,7 @@ if(!g.opp.key)return null;
 const t=Date.parse(g.date);
 const up=(qd?.upcoming?.[key]||[]).find(u=>u.opp.id===g.opp.id&&Math.abs(Date.parse(u.date)- t)<864e5);
 if(up?.quad)return up.quad;
-const rank=qd?.teams?.[g.opp.key]?.rank;
-const bounds=qd?.cutoffs?.[g.site];
-if(!rank||!bounds)return null;
-const i=bounds.findIndex(b=>rank<=b);
-return i<0?4:i + 1;
+return quadFor(qd?.teams?.[g.opp.key]?.rank,g.site,qd?.cutoffs);
 }
 function trimPickerGames(games){
 if(games.length<=PICKER_GAMES)return games;
@@ -12380,7 +12446,7 @@ return `<span class="ws-opp ${g.result==="W"?"ws-win":"ws-loss"}"${g.opp.key?` d
 const row=(c,i,suggested)=>{
 const fullName=conferenceDisplayName(c.key);
 const name=fullName.length>RECORDS_NAME_MAX&&c.r.name&&c.r.name.length<fullName.length?c.r.name:fullName;
-const games=pickerGames(season,c.key,c.id);
+const games=pickerGames(season,c.key);
 const h=suggested?"":" tp-handle";
 const line=!suggested&&i===24?" records-t25-end":i%5===4?" tp-five":"";
 return `<tr class="${suggested?"tp-suggest-row":"tp-row"} records-team-row${line}" data-team="${esc(c.key)}" data-espn="${c.id}">
@@ -13407,7 +13473,7 @@ const cached=espnCachedData(`records:${season}`);
 render(cached,null);
 modal.classList.add("open");
 const again=()=>render(...last);
-if(quadsAvailable(season)&&(!_quadsData[season]||_quadsData[season].error))fetchQuads(season).then(again,again);
+if(quadsAvailable(season)&&quadsDue(season))fetchQuads(season).then(again,again);
 if(showAp&&!(weekId in _mmApRanks)){
 espnApPollForWeek(weekId).then(p=>{
 const m={};
@@ -13792,7 +13858,7 @@ fetchSeasonRecords(ctx.season).then(d=>{env.records=d;env.recError=null;render()
 err=>{env.recError=err.message;render();});
 }
 const n=spec.needs||{};
-if(n.quads&&quadsAvailable(ctx.season)&&(!_quadsData[ctx.season]||_quadsData[ctx.season].error)){
+if(n.quads&&quadsAvailable(ctx.season)&&quadsDue(ctx.season)){
 fetchQuads(ctx.season).then(render,render);
 }
 if(n.ap&&!(ctx.weekId in _rptAp)){
@@ -14314,6 +14380,9 @@ if(vhm.dataset.chartType==="highlow")showWeekHighLowChart(weekId,vhm.dataset.cha
 else if(vhm.dataset.chartType==="ballottimes"&&!weekId.startsWith("week-ap-"))showBallotTimesChart();
 else if(vhm.dataset.chartType==="profile"&&!weekId.startsWith("week-ap-"))showVoterProfile();
 }
+refreshTeamWindows();
+}
+function refreshTeamWindows(){
 const ssm=document.getElementById("season-stats-modal");
 if(ssm.classList.contains("open")){
 const table=document.getElementById("season-stats-table");
