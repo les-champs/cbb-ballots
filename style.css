@@ -1351,6 +1351,7 @@ kbd {
 .tp-add { font-size: var(--text-sm); opacity: 0.5; }
 /* Wrapper <form> around each text input so Safari's AutoFill doesn't scan the whole page (INPUT_FORM in script.js) */
 .input-form { display: contents; }
+.input-form[hidden] { display: none; }
 /* Tool: team search above the table (initPickerSearch); results reuse the conference list's box */
 .tp-search { position: relative; display: inline-block; }
 .tp-search-input {
@@ -2848,7 +2849,7 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
 }
 .cmp-pager-btn:hover:not(:disabled), .cmp-move-btn:hover:not(:disabled) { background: var(--color-hover); }
 .cmp-pager-btn:disabled, .cmp-move-btn:disabled { opacity: 0.35; cursor: default; }
-.cmp-team-listed { align-items: flex-start; gap: 8px; padding-top: 4px; padding-bottom: 4px; border-radius: var(--radius-md); }
+.cmp-team-listed { align-items: flex-start; gap: 6px 8px; padding-top: 4px; padding-bottom: 4px; border-radius: var(--radius-md); }
 .cmp-pos { flex: none; min-width: 16px; padding-top: 9px; font-size: var(--text-md); font-weight: 600; color: var(--color-muted); text-align: right; font-variant-numeric: tabular-nums; }
 .cmp-team-listed .cmp-team-logo { width: 30px; height: 30px; margin-top: 2px; }
 .cmp-move { display: flex; gap: 3px; margin-top: 5px; }
@@ -2877,12 +2878,21 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
 .cmp-scroll { overflow-x: auto; }
 .cmp-sheet { min-width: 640px; font-size: var(--text-sm); color: var(--color-ink); font-variant-numeric: tabular-nums; }
 .cmp-row { display: grid; grid-template-columns: 64px repeat(var(--cmp-n), minmax(0, 1fr)); }
-.cmp-head { align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--color-border-spread); }
-.cmp-team { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 10px; }
+.cmp-head { align-items: start; padding-bottom: 8px; border-bottom: 1px solid var(--color-border-spread); }
+.cmp-team { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; padding: 0 10px; }
 .cmp-team-logo { flex: none; width: 34px; height: 34px; object-fit: contain; }
-.cmp-team-text { min-width: 0; }
+.cmp-team-text { flex: 1 1 0; min-width: 0; }
 .cmp-team-name { font-size: var(--text-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmp-team-meta { font-size: var(--text-xs); color: var(--color-muted); }
+/* W-L / NET / BPI / SOR / SOS under the name, label over value; wraps to two lines in narrow columns */
+.cmp-stats {
+    flex: 0 0 100%; min-width: 0; box-sizing: border-box; margin: 0;
+    padding-right: max(0px, calc(100% - 260px));   /* at most 260px of columns, still on its own line */
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 2px 0;
+}
+.cmp-stats dt { font-size: 10px; line-height: 1.3; color: var(--color-muted); }
+.cmp-stats dd { margin: 0; font-size: var(--text-sm); line-height: 1.3; white-space: nowrap; }
+.cmp-stats .cmp-best dd { font-weight: 700; }
 .cmp-quad { border-bottom: 1px solid var(--color-hairline); }
 .cmp-q { padding: 8px 0; }
 .cmp-q-name { font-size: var(--text-lg); font-weight: 600; }

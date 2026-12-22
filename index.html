@@ -1377,6 +1377,7 @@ kbd {
 .tp-add { font-size: var(--text-sm); opacity: 0.5; }
 /* Wrapper <form> around each text input so Safari's AutoFill doesn't scan the whole page (INPUT_FORM in script.js) */
 .input-form { display: contents; }
+.input-form[hidden] { display: none; }
 /* Tool: team search above the table (initPickerSearch); results reuse the conference list's box */
 .tp-search { position: relative; display: inline-block; }
 .tp-search-input {
@@ -2874,7 +2875,7 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
 }
 .cmp-pager-btn:hover:not(:disabled), .cmp-move-btn:hover:not(:disabled) { background: var(--color-hover); }
 .cmp-pager-btn:disabled, .cmp-move-btn:disabled { opacity: 0.35; cursor: default; }
-.cmp-team-listed { align-items: flex-start; gap: 8px; padding-top: 4px; padding-bottom: 4px; border-radius: var(--radius-md); }
+.cmp-team-listed { align-items: flex-start; gap: 6px 8px; padding-top: 4px; padding-bottom: 4px; border-radius: var(--radius-md); }
 .cmp-pos { flex: none; min-width: 16px; padding-top: 9px; font-size: var(--text-md); font-weight: 600; color: var(--color-muted); text-align: right; font-variant-numeric: tabular-nums; }
 .cmp-team-listed .cmp-team-logo { width: 30px; height: 30px; margin-top: 2px; }
 .cmp-move { display: flex; gap: 3px; margin-top: 5px; }
@@ -2903,12 +2904,21 @@ body.highlight-dim td.logo-cell.team-hl-cell::before { box-shadow: inset 0 0 0 2
 .cmp-scroll { overflow-x: auto; }
 .cmp-sheet { min-width: 640px; font-size: var(--text-sm); color: var(--color-ink); font-variant-numeric: tabular-nums; }
 .cmp-row { display: grid; grid-template-columns: 64px repeat(var(--cmp-n), minmax(0, 1fr)); }
-.cmp-head { align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--color-border-spread); }
-.cmp-team { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 10px; }
+.cmp-head { align-items: start; padding-bottom: 8px; border-bottom: 1px solid var(--color-border-spread); }
+.cmp-team { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; padding: 0 10px; }
 .cmp-team-logo { flex: none; width: 34px; height: 34px; object-fit: contain; }
-.cmp-team-text { min-width: 0; }
+.cmp-team-text { flex: 1 1 0; min-width: 0; }
 .cmp-team-name { font-size: var(--text-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmp-team-meta { font-size: var(--text-xs); color: var(--color-muted); }
+/* W-L / NET / BPI / SOR / SOS under the name, label over value; wraps to two lines in narrow columns */
+.cmp-stats {
+    flex: 0 0 100%; min-width: 0; box-sizing: border-box; margin: 0;
+    padding-right: max(0px, calc(100% - 260px));   /* at most 260px of columns, still on its own line */
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 2px 0;
+}
+.cmp-stats dt { font-size: 10px; line-height: 1.3; color: var(--color-muted); }
+.cmp-stats dd { margin: 0; font-size: var(--text-sm); line-height: 1.3; white-space: nowrap; }
+.cmp-stats .cmp-best dd { font-weight: 700; }
 .cmp-quad { border-bottom: 1px solid var(--color-hairline); }
 .cmp-q { padding: 8px 0; }
 .cmp-q-name { font-size: var(--text-lg); font-weight: 600; }
@@ -12379,7 +12389,12 @@ const btn=document.createElement("button");
 btn.type="button";
 btn.className="rg-compare-btn";
 btn.textContent="Compare";
-btn.addEventListener("click",e=>{e.stopPropagation();showCompare(key);});
+btn.addEventListener("click",e=>{
+e.stopPropagation();
+const listed=cell.parentElement.previousElementSibling;
+if(listed?.matches("tr.tp-row"))showCompareList(season,listed.dataset.team);
+else showCompare(key);
+});
 host.prepend(btn);
 }
 function quadColumnsHtml(games,season,teamKey,records){
@@ -14978,10 +14993,11 @@ return;
 if(e.key==="Escape"){
 document.getElementById("voter-history-modal").classList.remove("open");
 document.getElementById("keybind-legend-modal").classList.remove("open");
-document.getElementById("season-stats-modal").classList.remove("open");
+const compareModal=document.getElementById("compare-modal");
+if(!compareModal.classList.contains("open"))document.getElementById("season-stats-modal").classList.remove("open");
+compareModal.classList.remove("open");
 document.getElementById("tenure-modal").classList.remove("open");
 document.getElementById("conference-modal").classList.remove("open");
-document.getElementById("compare-modal").classList.remove("open");
 document.getElementById("heatmap-modal").classList.remove("open");
 document.getElementById("reports-modal").classList.remove("open");
 document.getElementById("settings-modal").classList.remove("open");
@@ -15277,7 +15293,7 @@ const _pressShift=key=>document.dispatchEvent(new KeyboardEvent("keydown",{key,s
 const _bodyHas=c=>document.body.classList.contains(c);
 const COMPARE_MAX=4;
 const COMPARE_TOP=10;
-const _compare={season:null,keys:[],start:0,token:0,moreShared:false,pool:[],poolFor:null,list:null};
+const _compare={season:null,keys:[],start:0,token:0,moreShared:false,pool:[],poolFor:null,list:null,listStart:0};
 function compareAvailable(season){
 return!!season&&typeof QUAD_FILES!=="undefined"&&!!QUAD_FILES[season]?.quads&&Number(season)>=RESUME_FROM_SEASON;
 }
@@ -15300,7 +15316,7 @@ if(!season)return false;
 if(_compare.season!==season){
 _compare.season=season;
 _compare.keys=compareLoad(season);
-_compare.start=0;
+_compare.start=_compare.listStart=0;
 _compare.moreShared=false;
 _compare.list=null;
 }
@@ -15308,11 +15324,14 @@ return true;
 }
 function compareAdd(key){
 key=_rAlias(key);
-if(!espnIdFor(key)||_compare.keys.includes(key))return;
+if(!espnIdFor(key))return;
+if(!_compare.keys.includes(key)){
 _compare.keys.push(key);
-const at=_compare.keys.length - 1;
-if(at>=_compare.start + COMPARE_MAX)_compare.start=at - COMPARE_MAX + 1;
 compareSave();
+}
+const at=_compare.keys.indexOf(key);
+if(at<_compare.start)_compare.start=at;
+else if(at>=_compare.start + COMPARE_MAX)_compare.start=at - COMPARE_MAX + 1;
 }
 function comparePagerHtml(prefix,start,shown,total){
 const maxStart=Math.max(0,total - COMPARE_MAX);
@@ -15333,12 +15352,17 @@ compareSave();
 function compareListKeys(season){
 return[...new Set(pickerSavedOrder(season))].filter(k=>espnIdFor(k));
 }
-function showCompareList(season){
+function showCompareList(season,key){
 if(!compareSyncSeason()||_compare.season!==String(season))return;
-_compare.list={start:0,flash:null};
+const at=key?compareListKeys(season).indexOf(key):-1;
+_compare.list={start:at>=0?at - 1:_compare.listStart,flash:at>=0?key:null};
 _compare.moreShared=false;
+openCompareWindow();
+}
+function openCompareWindow(){
 closeAppMenu();
 document.getElementById("compare-modal").classList.add("open");
+document.getElementById("compare-box").scrollTop=0;
 renderCompare();
 }
 function compareListMove(key,how){
@@ -15363,9 +15387,7 @@ function showCompare(addKey){
 if(!compareSyncSeason())return;
 _compare.list=null;
 if(addKey)compareAdd(addKey);
-closeAppMenu();
-document.getElementById("compare-modal").classList.add("open");
-renderCompare();
+openCompareWindow();
 }
 function renderCompare(){
 const modal=document.getElementById("compare-modal");
@@ -15377,7 +15399,7 @@ const all=L?compareListKeys(season):null;
 const total=L?all.length:_compare.keys.length;
 const maxStart=Math.max(0,total - COMPARE_MAX);
 const start=Math.max(0,Math.min(maxStart,L?L.start:_compare.start));
-if(L)L.start=start;else _compare.start=start;
+if(L)L.start=_compare.listStart=start;else _compare.start=start;
 const keys=(L?all:_compare.keys).slice(start,start + COMPARE_MAX);
 const flash=L?.flash;
 if(L)L.flash=null;
@@ -15493,14 +15515,26 @@ return `<div class="cmp-move">`
 + btn("pageDown","down one page","M3 3l5 5-5 5M8 3l5 5-5 5",list.start + COMPARE_MAX<list.total)
 + `</div>`;
 };
+const rank=f=>({text:T=>T.t[f]||null,score:T=>T.t[f]?-T.t[f]:null});
+const stats=[
+{label:"W-L",text:T=>T.r?`${T.r.wins}-${T.r.losses}`:null,
+score:T=>T.r&&T.r.wins + T.r.losses?T.r.wins /(T.r.wins + T.r.losses)+ T.r.wins / 1e4:null},
+...(qd.source==="net"?[{label:"NET",...rank("rank")}]:[]),
+{label:"BPI",text:T=>T.t.bpi==null?null:T.t.bpi.toFixed(1).replace("-","−"),score:T=>T.t.bpi??null},
+{label:"SOR",...rank("sor")},
+{label:"SOS",...rank("sos")},
+].map(s=>{
+const vals=teams.map(s.score).filter(v=>v!=null),top=Math.max(...vals);
+const mixed=vals.some(v=>v!==top);
+return{...s,best:T=>mixed&&s.score(T)===top};
+});
 const head=`<div class="cmp-row cmp-head" ${cols}><div></div>` + teams.map((T,i)=>{
-const rec=T.r?`${T.r.wins}-${T.r.losses}`:"";
-const bits=[rec,qd.source==="net"&&T.t.rank?`NET #${T.t.rank}`:"",T.t.bpi!=null?`BPI ${T.t.bpi.toFixed(1)}`:"",T.t.sor?`SOR #${T.t.sor}`:"",T.t.sos?`SOS #${T.t.sos}`:""].filter(Boolean);
 return `<div class="cmp-team${list?" cmp-team-listed":""}${list?.flash===T.key?" cmp-flash":""}">`
 +(list?`<span class="cmp-pos">${list.start + i + 1}</span>`:"")
 + `<img class="records-logo cmp-team-logo" data-team="${esc(T.key)}" data-espn="${T.id}" alt="">`
 + `<div class="cmp-team-text"><div class="cmp-team-name">${esc(conferenceDisplayName(T.key))}</div>`
-+ `<div class="cmp-team-meta">${bits.join(" · ")}${T.stale?" · couldn't refresh":""}</div>${moveBtns(T,i)}</div></div>`;
++ `${T.stale?`<div class="cmp-team-meta">couldn't refresh</div>`:""}${moveBtns(T,i)}</div>`
++ `<dl class="cmp-stats">${stats.map(s=>`<div${s.best(T)?` class="cmp-best"`:""}><dt>${s.label}</dt><dd>${s.text(T)??"—"}</dd></div>`).join("")}</dl></div>`;
 }).join("")+ `</div>`;
 const cut=q=>{
 const c=qd.cutoffs;
@@ -15556,7 +15590,7 @@ const fav=p==null?null:p>=0.5?[A,p]:[B,1 - p];
 const qa=g.quad,gb=B.games.find(x=>x.date.slice(0,10)===g.date.slice(0,10)&&String(x.opp.id)===A.id);
 const qb=gb?.quad;
 const qs=qa===qb?(qa==="nd"?"":`Q${qa} for both`):`Q${qa} for ${shortTeamName(A.key)} · Q${qb} for ${shortTeamName(B.key)}`;
-detail=[qs,fav?`${rankLabelOf(qd)}: ${shortTeamName(fav[0].key)} ${pct(fav[1])}`:""].filter(Boolean).join(" · ");
+detail=[qs,fav?`BPI: ${shortTeamName(fav[0].key)} ${pct(fav[1])}`:""].filter(Boolean).join(" · ");
 }
 h2h.push(`<div class="cmp-h2h-line"><span class="cmp-h2h-date">${day(g.date)}</span>${tLogo(first)} ${esc(conferenceDisplayName(first.key))} ${sep} ${tLogo(second)} ${esc(conferenceDisplayName(second.key))}`
 + `<span class="cmp-muted">${detail}</span></div>`);

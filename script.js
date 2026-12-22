@@ -9751,8 +9751,9 @@ function toggleTeamGames(tr, season, records, forceOpen = false) {
     load();
 }
 
-// "Compare" button in a Team Stats / Ranking Tool game list (seasons with Compare): adds the team to
-// Compare and opens it. Sits at the right of the split line (Team Stats) or of the first visible
+// "Compare" button in a Team Stats / Ranking Tool game list (seasons with Compare). On a team in the
+// Ranking Tool's list it opens that list in Compare at the team; elsewhere (Suggested rows too) it adds the
+// team to Compare and opens it. Sits at the right of the split line (Team Stats) or of the first visible
 // section header (Ranking Tool).
 function compareButtonInto(cell, season, id) {
     const key = espnTeamKey(id);
@@ -9763,7 +9764,12 @@ function compareButtonInto(cell, season, id) {
     btn.type = "button";
     btn.className = "rg-compare-btn";
     btn.textContent = "Compare";
-    btn.addEventListener("click", e => { e.stopPropagation(); showCompare(key); });
+    btn.addEventListener("click", e => { 
+        e.stopPropagation();
+        const listed = cell.parentElement.previousElementSibling;
+        if (listed?.matches("tr.tp-row")) showCompareList(season, listed.dataset.team);
+        else showCompare(key);
+    });
     host.prepend(btn);
 }
 
@@ -12841,10 +12847,13 @@ document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
         document.getElementById("voter-history-modal").classList.remove("open");
         document.getElementById("keybind-legend-modal").classList.remove("open");
-        document.getElementById("season-stats-modal").classList.remove("open");
+        // Compare sits on top of the Year window (Ranking Tool, Team Stats, reports): Escape closes only
+        // Compare first, the window under it on the next press.
+        const compareModal = document.getElementById("compare-modal");
+        if (!compareModal.classList.contains("open")) document.getElementById("season-stats-modal").classList.remove("open");
+        compareModal.classList.remove("open");
         document.getElementById("tenure-modal").classList.remove("open");
         document.getElementById("conference-modal").classList.remove("open");
-        document.getElementById("compare-modal").classList.remove("open");
         document.getElementById("heatmap-modal").classList.remove("open");
         document.getElementById("reports-modal").classList.remove("open");
         document.getElementById("settings-modal").classList.remove("open");
@@ -13215,13 +13224,13 @@ const _bodyHas = c => document.body.classList.contains(c);
 // Data: fetchTeamSchedule() per team (live ESPN results + times), quads from fetchQuads() (quadOfGame(),
 // else pickerRecentQuad() for games newer than the snapshot), ESPN standings (fetchSeasonRecords()) for
 // W-L and the search pool, and the viewed week's AP ranks (teamApPoll(); the empty list's quick adds).
-// Team heads: record · NET rank (once NET is out) · BPI score · SOR / SOS ranks; no AP rank after the name. Seasons with a
+// Team heads: a W-L / NET (once NET is out) / BPI score / SOR / SOS grid, best value bold; no AP rank after the name. Seasons with a
 // quads-YEAR.json from RESUME_FROM_SEASON on (compareAvailable()). The team list is saved per season in
 // localStorage `compareTeams:SEASON`. The title's search box (`#compare-search`) is kept for the window's
 // life (CLAUDE.md rule 7); renders replace only #compare-chips and #compare-body.
 const COMPARE_MAX = 4;
 const COMPARE_TOP = 10;   // AP poll teams offered as one-click adds while the list is empty
-const _compare = { season: null, keys: [], start: 0, token: 0, moreShared: false, pool: [], poolFor: null, list: null };
+const _compare = { season: null, keys: [], start: 0, token: 0, moreShared: false, pool: [], poolFor: null, list: null, listStart: 0 };
 
 function compareAvailable(season) {
     return !!season && typeof QUAD_FILES !== "undefined" && !!QUAD_FILES[season]?.quads && Number(season) >= RESUME_FROM_SEASON;
@@ -13246,7 +13255,7 @@ function compareSyncSeason() {
     if (_compare.season !== season) {
         _compare.season = season;
         _compare.keys = compareLoad(season);
-        _compare.start = 0;
+        _compare.start = _compare.listStart = 0;
         _compare.moreShared = false;
         _compare.list = null;
     }
@@ -13256,11 +13265,15 @@ function compareSyncSeason() {
 // window, so the window moves to show it.
 function compareAdd(key) {
     key = _rAlias(key);
-    if (!espnIdFor(key) || _compare.keys.includes(key)) return;
-    _compare.keys.push(key);
-    const at = _compare.keys.length - 1;
-    if (at >= _compare.start + COMPARE_MAX) _compare.start = at - COMPARE_MAX + 1;
-    compareSave();
+    if (!espnIdFor(key)) return;
+    if (!_compare.keys.includes(key)) {
+        _compare.keys.push(key);
+        compareSave();
+    }
+    // Shift the window just enough to show the team, new or already on the list.
+    const at = _compare.keys.indexOf(key);
+    if (at < _compare.start) _compare.start = at;
+    else if (at >= _compare.start + COMPARE_MAX) _compare.start = at - COMPARE_MAX + 1;
 }
 // The pager: « / » shift the window by COMPARE_MAX teams, ‹ / › by one (data-cmp-shift).
 function comparePagerHtml(prefix, start, shown, total) {
@@ -13290,12 +13303,20 @@ function compareRemove(key) {
 function compareListKeys(season) {
     return [...new Set(pickerSavedOrder(season))].filter(k => espnIdFor(k));
 }
-function showCompareList(season) {
+// Opens where the list was last left (_compare.listStart, until the page reloads), or, with `key` (a row's
+// Compare button), at that team: second in the window, so the team above it shows too, and flashed.
+function showCompareList(season, key) {
     if (!compareSyncSeason() || _compare.season !== String(season)) return;
-    _compare.list = { start: 0, flash: null };
+    const at = key ? compareListKeys(season).indexOf(key) : -1;
+    _compare.list = { start: at >= 0 ? at - 1 : _compare.listStart, flash: at >= 0 ? key : null };
     _compare.moreShared = false;
+    openCompareWindow();
+}
+// The box keeps its scroll position while hidden, so each open starts back at the top.
+function openCompareWindow() {
     closeAppMenu();
     document.getElementById("compare-modal").classList.add("open");
+    document.getElementById("compare-box").scrollTop = 0;
     renderCompare();
 }
 function compareListMove(key, how) {
@@ -13322,9 +13343,7 @@ function showCompare(addKey) {
     if (!compareSyncSeason()) return;
     _compare.list = null;
     if (addKey) compareAdd(addKey);
-    closeAppMenu();
-    document.getElementById("compare-modal").classList.add("open");
-    renderCompare();
+    openCompareWindow();
 }
 
 function renderCompare() {
@@ -13339,7 +13358,7 @@ function renderCompare() {
     const total = L ? all.length : _compare.keys.length;
     const maxStart = Math.max(0, total - COMPARE_MAX);
     const start = Math.max(0, Math.min(maxStart, L ? L.start : _compare.start));
-    if (L) L.start = start; else _compare.start = start;
+    if (L) L.start = _compare.listStart = start; else _compare.start = start;
     const keys = (L ? all : _compare.keys).slice(start, start + COMPARE_MAX);
     const flash = L?.flash;
     if (L) L.flash = null;
@@ -13475,14 +13494,28 @@ function buildCompareHtml(season, keys, ids, qd, records, scheds, apPoll, list) 
             + btn("pageDown", "down one page", "M3 3l5 5-5 5M8 3l5 5-5 5", list.start + COMPARE_MAX < list.total)
             + `</div>`;
     };
+    // Stats under each name, one column per stat (label over value). The best value among the teams shown is
+    // bold (ties too; none when they're all equal). score: higher = better (SOS: the hardest schedule).
+    const rank = f => ({ text: T => T.t[f] || null, score: T => T.t[f] ? -T.t[f] : null });
+    const stats = [
+        { label: "W-L", text: T => T.r ? `${T.r.wins}-${T.r.losses}` : null,
+          score: T => T.r && T.r.wins + T.r.losses ? T.r.wins / (T.r.wins + T.r.losses) + T.r.wins / 1e4 : null },   // win %, then wins
+        ...(qd.source === "net" ? [{ label: "NET", ...rank("rank") }] : []),
+        { label: "BPI", text: T => T.t.bpi == null ? null : T.t.bpi.toFixed(1).replace("-", "−"), score: T => T.t.bpi ?? null },
+        { label: "SOR", ...rank("sor") },
+        { label: "SOS", ...rank("sos") },
+    ].map(s => {
+        const vals = teams.map(s.score).filter(v => v != null), top = Math.max(...vals);
+        const mixed = vals.some(v => v !== top);
+        return { ...s, best: T => mixed && s.score(T) === top };
+    });
     const head = `<div class="cmp-row cmp-head" ${cols}><div></div>` + teams.map((T, i) => {
-        const rec = T.r ? `${T.r.wins}-${T.r.losses}` : "";
-        const bits = [rec, qd.source === "net" && T.t.rank ? `NET #${T.t.rank}` : "", T.t.bpi != null ? `BPI ${T.t.bpi.toFixed(1)}` : "", T.t.sor ? `SOR #${T.t.sor}` : "", T.t.sos ? `SOS #${T.t.sos}` : ""].filter(Boolean);
         return `<div class="cmp-team${list ? " cmp-team-listed" : ""}${list?.flash === T.key ? " cmp-flash" : ""}">`
             + (list ? `<span class="cmp-pos">${list.start + i + 1}</span>` : "")
             + `<img class="records-logo cmp-team-logo" data-team="${esc(T.key)}" data-espn="${T.id}" alt="">`
             + `<div class="cmp-team-text"><div class="cmp-team-name">${esc(conferenceDisplayName(T.key))}</div>`
-            + `<div class="cmp-team-meta">${bits.join(" · ")}${T.stale ? " · couldn't refresh" : ""}</div>${moveBtns(T, i)}</div></div>`;
+            + `${T.stale ? `<div class="cmp-team-meta">couldn't refresh</div>` : ""}${moveBtns(T, i)}</div>`
+            + `<dl class="cmp-stats">${stats.map(s => `<div${s.best(T) ? ` class="cmp-best"` : ""}><dt>${s.label}</dt><dd>${s.text(T) ?? "—"}</dd></div>`).join("")}</dl></div>`;
     }).join("") + `</div>`;
 
     // "H 1–30 · N 1–50 · A 1–75" per quad from the snapshot's cutoffs, one site per line.
@@ -13545,7 +13578,7 @@ function buildCompareCommonHtml(teams, qd, h) {
                 const qa = g.quad, gb = B.games.find(x => x.date.slice(0, 10) === g.date.slice(0, 10) && String(x.opp.id) === A.id);
                 const qb = gb?.quad;
                 const qs = qa === qb ? (qa === "nd" ? "" : `Q${qa} for both`) : `Q${qa} for ${shortTeamName(A.key)} · Q${qb} for ${shortTeamName(B.key)}`;
-                detail = [qs, fav ? `${rankLabelOf(qd)}: ${shortTeamName(fav[0].key)} ${pct(fav[1])}` : ""].filter(Boolean).join(" · ");
+                detail = [qs, fav ? `BPI: ${shortTeamName(fav[0].key)} ${pct(fav[1])}` : ""].filter(Boolean).join(" · ");
             }
             h2h.push(`<div class="cmp-h2h-line"><span class="cmp-h2h-date">${day(g.date)}</span>${tLogo(first)} ${esc(conferenceDisplayName(first.key))} ${sep} ${tLogo(second)} ${esc(conferenceDisplayName(second.key))}`
                 + `<span class="cmp-muted">${detail}</span></div>`);
