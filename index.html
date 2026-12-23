@@ -12607,13 +12607,6 @@ if(data.stale)note +=` · couldn't refresh (${esc(data.stale)})`;
 }
 const qd=_quadsData[currentYear];
 if(qd?.error)note +=` · quads unavailable (${esc(qd.error)})`;
-else if(qd){
-const d=new Date(qd.official?`${qd.asOf}T12:00:00`:qd.asOf)
-.toLocaleDateString([],{month:"short",day:"numeric"});
-note +=qd.official
-?` · Quads: NCAA NET through ${d}${qd.live?" + newer results":""}`
-:"";
-}
 return note;
 }
 const RECORDS_NAME_MAX=17;
