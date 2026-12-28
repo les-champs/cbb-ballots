@@ -59,6 +59,7 @@ function refreshSettingsLabels(root = document) {
         avgLines: on('show-avg-lines'),
         compactTable: on('compact-table'),
         darkMode: isDarkMode(),
+        pngColumns: !on('png-one-column'),  // "Side-by-Side PNG": on unless one column was picked
         highlightMode: !on('highlight-dim'),  // "Glow Highlights": on when not dimmed
         rowHover: on('row-hover'),
         weekArrows: on('show-week-arrows'),
@@ -1460,6 +1461,7 @@ document.getElementById("settings-modal").addEventListener("click", e => {
         case "rowHover": setRowHover(!_rowHover); break;
         case "compactTable": setCompactTable(!_compactTable); break;
         case "weightedConsensus": setWeightedConsensus(!_weightedConsensus); break;
+        case "pngColumns": setPngOneColumn(!_pngOneColumn); break;
         case "savePng": close(); saveTableAsPng(); break;
         case "legend": close(); toggleKeybindLegend(); break;
         case "devPin":
@@ -6803,6 +6805,7 @@ function backgroundLoad() {
 // unreadable). Each panel repeats the rank header. The first panel shows the
 // Overall row (if shown); later panels repeat it only when that keeps every
 // panel the same height, otherwise they leave it out (see pngPanelSplit).
+// Settings › Side-by-Side PNG off (_pngOneColumn) keeps the table in one column.
 const PNG_TARGET_ASPECT = 16 / 9;
 const PNG_MAX_PANELS = 4;
 const PNG_PANEL_GAP = 16;       // between panels, and as the image's right margin
@@ -6874,7 +6877,7 @@ function pngPanelSplit(bodyLen, repeatLen, n) {
 }
 
 // Measure the live table and pick the panel count whose image aspect ratio is
-// closest to PNG_TARGET_ASPECT. Rows are given as tbody indices so the same
+// closest to PNG_TARGET_ASPECT (at least 2 for a long table; 1 if _pngOneColumn). Rows are given as tbody indices so the same
 // split can be applied to html2canvas's structurally identical clone.
 function pngPanelPlan(table) {
     const rows = Array.from(table.tBodies[0]?.rows || []);
@@ -6896,7 +6899,12 @@ function pngPanelPlan(table) {
             .map(s => (s.repeat ? repeatHeight : 0) + s.count * rowHeight)),
     });
     let panels = 1, best = Infinity;
-    for (let n = 1; n <= Math.min(PNG_MAX_PANELS, body.length); n++) {
+    // Side by side always splits a table taller than the target shape, even when one
+    // column would be slightly closer to it (wide windows); short tables stay whole.
+    const one = size(1);
+    const minPanels = !_pngOneColumn && body.length > 1 && one.w / one.h < PNG_TARGET_ASPECT ? 2 : 1;
+    const maxPanels = _pngOneColumn ? 1 : PNG_MAX_PANELS;
+    for (let n = minPanels; n <= Math.min(maxPanels, body.length); n++) {
         const { w, h } = size(n);
         const miss = Math.abs(Math.log((w / h) / PNG_TARGET_ASPECT));
         if (miss < best) { best = miss; panels = n; }
@@ -12805,6 +12813,19 @@ function setCompactTable(on) {
 }
 setCompactTable(_compactTable);
 
+// ── Save as PNG layout ──────────────────────────────────────────────────────
+// Side-by-side panels by default (see pngPanelPlan()); one column when turned off.
+// Toggled in Settings, remembered in localStorage.
+let _pngOneColumn = false;
+try { _pngOneColumn = localStorage.getItem("pngOneColumn") === "1"; } catch (e) {}
+function setPngOneColumn(on) {
+    _pngOneColumn = on;
+    document.body.classList.toggle("png-one-column", on);  // no CSS; read by refreshSettingsLabels()
+    refreshSettingsLabels();
+    try { localStorage.setItem("pngOneColumn", on ? "1" : "0"); } catch (e) {}
+}
+setPngOneColumn(_pngOneColumn);
+
 // ── Weighted consensus ──────────────────────────────────────────────────────
 // Off by default. When on, the Consensus sort scores each ballot with the Similar sort's
 // weighted ballotDistance() against its leave-one-out consensus, instead of the
@@ -13866,6 +13887,8 @@ const COMMANDS = [
       run: () => setCompactTable(!_compactTable) },
     { id: "dark", label: "Dark mode", group: "Settings", aliases: "light theme", state: () => isDarkMode(),
       run: () => toggleDarkMode() },
+    { id: "pngColumns", label: "Side-by-side PNG", group: "Settings", aliases: "save image export one two column", state: () => !_pngOneColumn,
+      run: () => setPngOneColumn(!_pngOneColumn) },
     { id: "rowHover", label: "Row highlight", group: "Settings", aliases: "hover row", state: () => _bodyHas("row-hover"),
       run: () => setRowHover(!_rowHover) },
     { id: "glow", label: "Glow highlights", group: "Settings", aliases: "dim", state: () => !_bodyHas("highlight-dim"),
