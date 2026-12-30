@@ -7090,20 +7090,22 @@ function loadHtml2canvas() {
 // Userpoll seasons ≥ SHARE_FIRST_YEAR only; not in AP mode or on ap-ballots.html.
 // Source: a published ballot (any voter / week of the season) or the Tool draft (pickerTop25(),
 // current season only). Drawn with Canvas 2D, not html2canvas (fixed layouts, same in every
-// browser, no CDN script): layouts Grid (default) / List, sizes 4:5 / 1:1 (+ 9:16 / 16:9 for List),
+// browser, no CDN script): layouts Grid (default) / List, sizes 4:5 / 1:1,
 // themes Light (the site's light colours, white Grid tiles), Gray (light gray, white text, white Grid tiles), Dark, Team 1–4 (a scale
 // on the flair team's ESPN colour, white Grid tiles: Team 1 an 8% tint, Team 2 / Team 3 30% / 65% of the Team 4 colour,
 // Team 4 that colour darkened for white text; Team 3 takes white text from 3:1 contrast, else dark, see sharePalette),
 // Team 5–8 the same scale on the team's secondary colour (only when it has one that isn't white / black / gray). Look options are saved in localStorage shareImage;
 // the viewer's own voter name (the Tool draft's flair + previous ballot) in shareMe.
 // Name, Flair, Show and Layout / size stay hidden (.share-adv) until the Customize button (off on every open; not saved).
+// A Tool draft with tiers (Ranking Tool › Add tier) gets a Tiers switch: Side (label blocks at the left of
+// each tier's tiles), Above (labels over them), List (the List layout with a heading per tier) or Off
+// (Layout as usual). Teams past #25 can be named, without logos, in a "Looking In" strip at the bottom.
 // Movement has no Show checkbox: Change Since › Nothing turns it off (old links without "move" in s= open as Nothing).
 // Movement follows the site's rule: a team missing from the compared ballot counts from #26 (NEW).
 // Copy link puts the ballot (or the Tool draft's 25 teams) and options in the URL hash
 // (#share&y=…); shareOpenFromHash() opens it on load.
 const SHARE_FIRST_YEAR = 2025;
-const SHARE_SIZES = { portrait: [1080, 1350, "4:5"], square: [1080, 1080, "1:1"], story: [1080, 1920, "9:16"], wide: [1600, 900, "16:9"] };
-const SHARE_LIST_ONLY_SIZES = ["story", "wide"];   // 9:16 and 16:9 are List layout only
+const SHARE_SIZES = { portrait: [1080, 1350, "4:5"], square: [1080, 1080, "1:1"] };
 const SHARE_LAYOUTS = [["grid", "Grid"], ["list", "List"]];
 const SHARE_THEMES = [["light", "Light"], ["gray", "Gray"], ["dark", "Dark"], ["team1", "Team 1"], ["team2", "Team 2"], ["team3", "Team 3"], ["team4", "Team 4"],
     ["team5", "Team 5"], ["team6", "Team 6"], ["team7", "Team 7"], ["team8", "Team 8"]];
@@ -7117,9 +7119,9 @@ function shareThemeColor(theme, teamColor) {
 const shareThemeKey = v => v === "team" ? "team4" : v;   // links / saved looks from before Team 1
 // "out" (Dropped teams) is drawn under Change Since, not in Show; it only applies to a ballot comparison.
 // "pts" (Total points) only applies to the official poll (SHARE_POLL): its checkbox shows only for it.
-const SHARE_SHOW = [["name", "Team name"], ["rec", "Record"], ["conf", "Conference"], ["pts", "Total points"], ["out", "Dropped teams"], ["tally", "Conference count"], ["brand", "Site name"]];
+const SHARE_SHOW = [["name", "Team name"], ["rec", "Record"], ["conf", "Conference"], ["pts", "Total points"], ["past", "Looking In"], ["out", "Dropped teams"], ["tally", "Conference count"], ["brand", "Site name"]];
 const SHARE_EXPORT_SCALE = 2;
-const SHARE_SMALL_SCALE = 0.5;    // Copy small: half native (540 wide; 800 for 16:9), under Discord's display cap so it shows smaller
+const SHARE_SMALL_SCALE = 0.5;    // Copy small: half native (540 wide), under Discord's display cap so it shows smaller
 const SHARE_RADIUS = 56;
 const SHARE_SITE = "userpoll-landscape.com";
 const SHARE_FONT_URL = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600;700&display=swap";
@@ -7139,8 +7141,11 @@ const SHARE_MOVE_COLORS = [["color", "Green / red"], ["small", "Gray for 1–3"]
 const SHARE_SMALL_MOVE = 3;
 // Subheading place: below the name, beside it (on the name line), or Auto = beside only when no flair logo is drawn.
 const SHARE_SUB_POS = [["auto", "Auto"], ["below", "Below"], ["beside", "Beside"]];
-const SHARE_LOOK_DEFAULTS = { layout: "grid", theme: "light", size: "portrait", sub: true, subPos: "auto", flair: true, headColor: "default", flairMode: "auto", moveColor: "color",
-    show: { name: true, rec: true, conf: false, pts: false, out: true, tally: false, brand: true } };
+const SHARE_TIER_LOOKS = [["side", "Side"], ["above", "Above"], ["list", "List"], ["off", "Off"]];
+const SHARE_TIER_LABELS = [["plain", "Plain"], ["color", "Colors"]];
+const SHARE_TIER_COLORS = ["#e5484d", "#f0883e", "#e9b824", "#5fae57", "#3f8fd2", "#8b6fc9"];   // by tier position; dark text on all
+const SHARE_LOOK_DEFAULTS = { layout: "grid", tiers: "side", tierLabels: "plain", theme: "light", size: "portrait", sub: true, subPos: "auto", flair: true, headColor: "default", flairMode: "auto", moveColor: "color",
+    show: { name: true, rec: true, conf: false, pts: false, past: false, out: true, tally: false, brand: true } };
 let _share = null;                 // the open window's state
 let _shareLast = null;             // {weekId, voter} last shared, for Shift+I
 let _shareRenderToken = 0;
@@ -7159,6 +7164,8 @@ function shareLoadLook() {
     const pick = (v, list, d) => list.some(([k]) => k === v) ? v : d;
     return {
         layout: pick(saved.layout, SHARE_LAYOUTS, SHARE_LOOK_DEFAULTS.layout),
+        tiers: pick(saved.tiers, SHARE_TIER_LOOKS, SHARE_LOOK_DEFAULTS.tiers),
+        tierLabels: pick(saved.tierLabels, SHARE_TIER_LABELS, SHARE_LOOK_DEFAULTS.tierLabels),
         theme: pick(shareThemeKey(saved.theme), SHARE_THEMES, SHARE_LOOK_DEFAULTS.theme),
         size: SHARE_SIZES[saved.size] ? saved.size : SHARE_LOOK_DEFAULTS.size,
         sub: saved.sub !== false, flair: saved.flair !== false,
@@ -7171,8 +7178,8 @@ function shareLoadLook() {
     };
 }
 function shareSaveLook() {
-    const { layout, theme, size, sub, subPos, flair, headColor, flairMode, moveColor, show } = _share;
-    try { localStorage.setItem("shareImage", JSON.stringify({ layout, theme, size, sub, subPos, flair, headColor, flairMode, moveColor, show })); } catch { }
+    const { layout, tiers, tierLabels, theme, size, sub, subPos, flair, headColor, flairMode, moveColor, show } = _share;
+    try { localStorage.setItem("shareImage", JSON.stringify({ layout, tiers, tierLabels, theme, size, sub, subPos, flair, headColor, flairMode, moveColor, show })); } catch { }
 }
 function shareMe() { try { return localStorage.getItem("shareMe") || ""; } catch { return ""; } }
 function setShareMe(v) { try { v ? localStorage.setItem("shareMe", v) : localStorage.removeItem("shareMe"); } catch { } }
@@ -7258,15 +7265,18 @@ function pickerOrder(season, cands) {
     const byKey = new Map(cands.map(c => [c.key, c]));
     return [...new Set(pickerSavedOrder(season))].filter(k => byKey.has(k));
 }
-// The Tool draft's top 25 (same order as Ranking Tool): [{team, rec}].
+// The Tool draft (same order as Ranking Tool): {top: [{team, rec}] (25 at most), past: teams after #25, tiers}.
 async function pickerTop25(season) {
     const [records] = await Promise.all([fetchSeasonRecords(season), fetchQuads(season)]);
     const cands = pickerCandidates(season, records);
     if (!cands.length) throw new Error("No Ranking Tool data yet");
     if (!pickerOrder(season, cands).length) throw new Error("no teams added yet");
     const byKey = new Map(cands.map(c => [c.key, c]));
-    return pickerOrder(season, cands).slice(0, 25).map(k => byKey.get(k))
-        .map(c => ({ team: c.key, rec: `${c.r.wins}-${c.r.losses}` }));
+    const order = pickerOrder(season, cands);
+    return {
+        top: order.slice(0, 25).map(k => byKey.get(k)).map(c => ({ team: c.key, rec: `${c.r.wins}-${c.r.losses}` })),
+        past: order.slice(25), tiers: pickerSavedTiers(season, order.length),
+    };
 }
 
 // W-L at the poll deadline for a ballot's teams (live standings for a week without one,
@@ -7390,6 +7400,15 @@ function shareLoadFonts() {
 }
 
 // ── Model ──
+const shareTiersOn = s => s.src === "tool" && !!s.toolTiers?.length && s.tiers !== "off";
+const shareListOn = s => shareTiersOn(s) ? s.tiers === "list" : s.layout === "list";
+// Tiers with a team in the top 25: [{name, i (position, its colour), from, to (ranks), items}].
+function shareTierGroups(tiers, items) {
+    const groups = tiers.map(([at, name], i) => ({ name: name || `Tier ${i + 1}`, i, items: items.slice(at, tiers[i + 1]?.[0] ?? items.length) }))
+        .filter(g => g.items.length);
+    groups.forEach(g => { g.from = g.items[0].r; g.to = g.items.at(-1).r; g.range = pickerTierRange(g.from - 1, g.to); });
+    return groups;
+}
 function shareModel() {
     const s = _share;
     const season = s.season;
@@ -7437,7 +7456,9 @@ function shareModel() {
     const weekLabel = `Week #${String(weekNum).padStart(2, "0")}`;
     const defaultSub = `${weekLabel} · ${Number(season) - 1}-${String(season).slice(-2)}`;
     return {
-        season, voter, flair, ownFlair, items, cmp, name, defaultName, weekLabel, defaultSub,
+        season, voter, flair, ownFlair, items, cmp,
+        tiers: shareTiersOn(s) ? shareTierGroups(s.toolTiers, items) : null,
+        past: s.src === "tool" && s.show.past ? s.toolPast || [] : [], name, defaultName, weekLabel, defaultSub,
         sub: s.title.trim() || defaultSub,
         dropped: cmp && !cmp.cons ? cmp.teams.filter(t => !teams.includes(t)) : [],
         tally: Object.entries(tally).sort((a, b) => b[1] - a[1] || shareByName(a[0], b[0])),
@@ -7570,7 +7591,7 @@ function shareMeta(x) {
 function shareDraw(ctx, m, imgs) {
     const s = _share;
     const [W, H] = SHARE_SIZES[s.size];
-    const sq = s.size === "square", wide = s.size === "wide", compact = sq || wide;
+    const compact = s.size === "square";
     const teamColor = m.flair ? _shareColors[m.flair] : null;
     const P = sharePalette(...shareThemeColor(s.theme, teamColor));
     const headInk = { white: "#ffffff", black: "#111111", primary: teamColor?.primary, secondary: teamColor?.secondary }[s.headColor] || null;
@@ -7672,50 +7693,51 @@ function shareDraw(ctx, m, imgs) {
             }
         });
     }
-    const bodyBottom = H - (footH ? footH + (compact ? 10 : 14) : footPadB);
-    const bodyH = bodyBottom - bodyTop, bodyW = W - padX * 2;
+    let bodyBottom = H - (footH ? footH + (compact ? 10 : 14) : footPadB);
+    const bodyW = W - padX * 2, sideTiers = !!m.tiers && s.tiers === "side";
+    if (m.past.length) bodyBottom -= shareDrawPast(ctx, m, P, { x: padX, w: bodyW, bottom: bodyBottom, side: sideTiers, list: shareListOn(s), compact });
+    const bodyH = bodyBottom - bodyTop;
 
-    if (s.layout === "grid") {
+    if (m.tiers && s.tiers !== "list") {
+        shareDrawTiers(ctx, m, imgs, P, { x: padX, y: bodyTop, w: bodyW, h: bodyH, side: sideTiers, compact });
+    } else if (!shareListOn(s)) {
         const gap = 12, tw = (bodyW - gap * 4) / 5, th = (bodyH - gap * 4) / 5;
-        const padT = compact ? 38 : 46, rkS = compact ? 32 : 40, mvS = compact ? 21 : 26, nmS = compact ? 22 : 28, mtS = compact ? 17 : 21;
-        const T = P.tileInk ? { ...P, ...P.tileInk } : P;
-        m.items.forEach((x, i) => {
-            const X = padX + (i % 5) * (tw + gap), Y = bodyTop + Math.floor(i / 5) * (th + gap);
-            ctx.fillStyle = P.tile;
-            shareRoundRect(ctx, X, Y, tw, th, 10); ctx.fill();
-            ctx.save();
-            shareRoundRect(ctx, X, Y, tw, th, 10); ctx.clip();
-            ctx.textAlign = "left"; ctx.fillStyle = T.ink;
-            ctx.font = `800 ${rkS}px ${SHARE_COND}`;
-            ctx.fillText(String(x.r), X + 12, Y + 6 + rkS * 0.6);
-            shareDrawMove(ctx, shareMove(x, m, T), X + tw - 12, Y + 10 + mvS * 0.6, mvS);
-            const meta = shareMeta(x), metaH = meta ? mtS * 1.25 : 0, showName = s.show.name, nmH = showName ? nmS * 1.1 : 0;
-            const areaTop = Y + padT, areaH = th - padT - 10;
-            const logoS = Math.max(0, Math.min(areaH - 8 - nmH - metaH, tw * 0.66));
-            const y0 = areaTop + (areaH - (logoS + 8 + nmH + metaH)) / 2;
-            shareDrawLogo(ctx, imgs.teams[i], X + (tw - logoS) / 2, y0, logoS, logoS);
-            ctx.textAlign = "center"; ctx.fillStyle = T.ink;
-            if (showName) {
-                ctx.font = `700 ${nmS}px ${SHARE_COND}`;
-                ctx.fillText(shareFit(ctx, shortTeamName(x.t), tw - 20), X + tw / 2, y0 + logoS + 8 + nmH / 2);
-            }
-            if (meta) {
-                ctx.fillStyle = T.mute;
-                ctx.font = `500 ${mtS}px ${SHARE_TEXT}`;
-                ctx.fillText(shareFit(ctx, meta, tw - 16), X + tw / 2, y0 + logoS + 8 + nmH + metaH / 2);
-            }
-            ctx.restore();
-        });
+        const z = { padT: compact ? 38 : 46, rkS: compact ? 32 : 40, mvS: compact ? 21 : 26, nmS: compact ? 22 : 28, mtS: compact ? 17 : 21 };
+        m.items.forEach((x, i) => shareDrawTile(ctx, m, x, imgs.teams[i],
+            padX + (i % 5) * (tw + gap), bodyTop + Math.floor(i / 5) * (th + gap), tw, th, P, z));
     } else {
-        const colGap = 36, colW = (bodyW - colGap) / 2, rowH = bodyH / 13;
-        const k = s.size === "story" ? 1.3 : 1;   // 9:16 rows are ~1.6× taller
-        const rankW = (compact ? 48 : 62) * k, gap = compact ? 14 : 18;
-        const logoS = Math.min((sq ? 38 : wide ? 33 : 58) * k, rowH - 8);
-        const rkS = (sq ? 34 : wide ? 32 : 46) * k, nmS = (compact ? 30 : 38) * k, mtS = (sq ? 19 : wide ? 20 : 24) * k, mvS = (compact ? 24 : 30) * k;
-        m.items.forEach((x, i) => {
-            const col = i < 13 ? 0 : 1, r = i % 13;
-            const X = padX + col * (colW + colGap), yc = bodyTop + r * rowH + rowH / 2;
-            if (r < 12) { ctx.fillStyle = P.soft; ctx.fillRect(X, bodyTop + (r + 1) * rowH - 1, colW, 2); }
+        // Tier headings take part of a row; the two columns split where they come out most even.
+        const heads = m.tiers || [], headU = 0.82, seq = heads.length
+            ? heads.flatMap(g => [{ g, u: headU }, ...g.items.map(x => ({ x, u: 1 }))]) : m.items.map(x => ({ x, u: 1 }));
+        const units = a => a.reduce((n, e) => n + e.u, 0);
+        let cut = Math.min(13, seq.length);
+        if (heads.length) {
+            let best = Infinity;
+            for (let i = 1; i <= seq.length; i++) {
+                if (seq[i - 1].g) continue;                    // a heading never ends a column
+                const n = Math.max(units(seq.slice(0, i)), units(seq.slice(i))) - (seq[i]?.g ? 0.6 : 0);   // rather between tiers
+                if (n < best) { best = n; cut = i; }
+            }
+        }
+        const cols = [seq.slice(0, cut), seq.slice(cut)];
+        const colGap = 36, colW = (bodyW - colGap) / 2, rowH = bodyH / Math.max(13, ...cols.map(units));
+        const rankW = compact ? 48 : 62, gap = compact ? 14 : 18;
+        const logoS = Math.min(compact ? 38 : 58, rowH - 8);
+        // Rows squeezed by tier headings or Looking In shrink their text to fit.
+        const twoLines = s.show.name && m.items.some(x => shareMeta(x));
+        const need = twoLines ? (compact ? 30 : 38) + (compact ? 19 : 24) * 1.15 + (heads.length || m.past.length ? 14 : 6) : 38;
+        const fit = Math.min(1, rowH / need);
+        const rkS = (compact ? 34 : 46) * fit, nmS = (compact ? 30 : 38) * fit, mtS = (compact ? 19 : 24) * fit, mvS = (compact ? 24 : 30) * fit;
+        cols.forEach((entries, col) => { let y = bodyTop; entries.forEach((e, r) => {
+            const X = padX + col * (colW + colGap), yc = y + e.u * rowH / 2;
+            y += e.u * rowH;
+            if (e.g) {
+                shareDrawHeading(ctx, e.g.name, e.g.range, X, yc + 2, colW, compact ? 28 : 34, P, shareTierColor(e.g));
+                ctx.fillStyle = P.ink; ctx.fillRect(X, y - 3, colW, 3);
+                return;
+            }
+            const x = e.x, i = x.r - 1;
+            if (heads.length ? entries[r + 1] && !entries[r + 1].g : r < 12) { ctx.fillStyle = P.soft; ctx.fillRect(X, y - 1, colW, 2); }
             ctx.textAlign = "right"; ctx.fillStyle = P.ink;
             ctx.font = `800 ${rkS}px ${SHARE_COND}`;
             ctx.fillText(String(x.r), X + rankW, yc);
@@ -7734,23 +7756,161 @@ function shareDraw(ctx, m, imgs) {
             ctx.fillStyle = P.ink;
             if (!s.show.name) {
                 if (meta) { ctx.font = `500 ${mtS}px ${SHARE_TEXT}`; ctx.fillStyle = P.mute; ctx.fillText(shareFit(ctx, meta, nMax), nx, yc + 1); }
-            } else if (wide || !meta) {
-                const name = shareTeamLabel(ctx, x.t, nMax);
-                ctx.fillText(name, nx, yc);
-                if (meta) {
-                    const w = ctx.measureText(name).width + 14;
-                    ctx.font = `500 ${mtS}px ${SHARE_TEXT}`; ctx.fillStyle = P.mute;
-                    ctx.fillText(shareFit(ctx, meta, nMax - w), nx + w, yc + 1);
-                }
+            } else if (!meta) {
+                ctx.fillText(shareTeamLabel(ctx, x.t, nMax), nx, yc);
             } else {
                 const blockH = nmS + 4 + mtS * 1.15;
                 ctx.fillText(shareTeamLabel(ctx, x.t, nMax), nx, yc - blockH / 2 + nmS / 2);
                 ctx.font = `500 ${mtS}px ${SHARE_TEXT}`; ctx.fillStyle = P.mute;
                 ctx.fillText(shareFit(ctx, meta, nMax), nx, yc + blockH / 2 - mtS * 0.55);
             }
-        });
+        }); });
     }
     ctx.restore();
+}
+// One Grid / tier tile. z = text sizes: padT (top of the logo area), rank, movement, name, meta;
+// tier tiles also have shrink (a long name gets smaller before it's cut) and maybe logoMax, gap (logo to text), padB.
+function shareDrawTile(ctx, m, x, img, X, Y, tw, th, P, z) {
+    const { padT, rkS, mvS, nmS, mtS, gap = 8, padB = 10 } = z, show = _share.show, T = P.tileInk ? { ...P, ...P.tileInk } : P;
+    ctx.fillStyle = P.tile;
+    shareRoundRect(ctx, X, Y, tw, th, 10); ctx.fill();
+    ctx.save();
+    shareRoundRect(ctx, X, Y, tw, th, 10); ctx.clip();
+    ctx.textAlign = "left"; ctx.fillStyle = T.ink;
+    ctx.font = `800 ${rkS}px ${SHARE_COND}`;
+    ctx.fillText(String(x.r), X + 12, Y + 6 + rkS * 0.6);
+    shareDrawMove(ctx, shareMove(x, m, T), X + tw - 12, Y + 10 + mvS * 0.6, mvS);
+    const meta = shareMeta(x), metaH = meta ? mtS * 1.25 : 0, showName = show.name, nmH = showName ? nmS * 1.1 : 0;
+    const areaTop = Y + padT, areaH = th - padT - padB;
+    const logoS = Math.max(0, Math.min(areaH - gap - nmH - metaH, z.logoMax ?? tw * 0.66));
+    const y0 = areaTop + (areaH - (logoS + gap + nmH + metaH)) / 2;
+    shareDrawLogo(ctx, img, X + (tw - logoS) / 2, y0, logoS, logoS);
+    ctx.textAlign = "center"; ctx.fillStyle = T.ink;
+    if (showName) {
+        const name = shortTeamName(x.t), nameW = tw - (z.shrink ? 10 : 20);
+        ctx.font = `700 ${nmS}px ${SHARE_COND}`;
+        if (z.shrink) ctx.font = `700 ${nmS * Math.max(0.7, Math.min(1, nameW / ctx.measureText(name).width))}px ${SHARE_COND}`;
+        ctx.fillText(shareFit(ctx, name, nameW), X + tw / 2, y0 + logoS + gap + nmH / 2);
+    }
+    if (meta) {
+        ctx.fillStyle = T.mute;
+        ctx.font = `500 ${mtS}px ${SHARE_TEXT}`;
+        ctx.fillText(shareFit(ctx, meta, tw - 16), X + tw / 2, y0 + logoS + gap + nmH + metaH / 2);
+    }
+    ctx.restore();
+}
+
+// ── Tiers ──
+const shareTierColor = g => _share.tierLabels === "color" ? SHARE_TIER_COLORS[g.i] : null;
+const shareSideW = compact => compact ? 142 : 168;   // label blocks (Side)
+// Tier heading (name, then its rank range), vertically centred on yc; returns where it ends.
+function shareDrawHeading(ctx, name, range, X, yc, w, size, P, color) {
+    let x = X;
+    if (color) { ctx.fillStyle = color; shareRoundRect(ctx, x, yc - size * 0.38, size * 0.27, size * 0.72, 4); ctx.fill(); x += size * 0.5; }
+    ctx.textAlign = "left"; ctx.fillStyle = P.ink;
+    ctx.font = `800 ${size}px ${SHARE_COND}`;
+    const t = shareFit(ctx, name, w - (x - X) - size * 2.6);
+    ctx.fillText(t, x, yc);
+    x += ctx.measureText(t).width;
+    if (range) {
+        ctx.font = `600 ${Math.round(size * 0.6)}px ${SHARE_TEXT}`; ctx.fillStyle = P.mute;
+        ctx.fillText(range, x + size * 0.36, yc + size * 0.05);
+        x += size * 0.36 + ctx.measureText(range).width;
+    }
+    return x;
+}
+// Label block at the left of a tier (Side): the name wrapped and shrunk to fit, its rank range under it.
+function shareDrawLabel(ctx, name, range, X, Y, w, h, compact, P, color) {
+    ctx.fillStyle = color || P.soft;
+    shareRoundRect(ctx, X, Y, w, h, 10); ctx.fill();
+    ctx.textAlign = "center"; ctx.fillStyle = color ? "#111111" : P.ink;
+    const rs = range ? (compact ? 20 : 24) : 0, words = name.split(/\s+/);
+    let size = compact ? 32 : 38, lines;
+    for (; ; size--) {
+        ctx.font = `800 ${size}px ${SHARE_COND}`;
+        lines = [];
+        words.forEach(v => {
+            const l = lines.at(-1);
+            if (l && ctx.measureText(`${l} ${v}`).width <= w - 20) lines[lines.length - 1] = `${l} ${v}`; else lines.push(v);
+        });
+        if (size <= 14 || (lines.every(l => ctx.measureText(l).width <= w - 20) && lines.length * size * 1.05 + rs * 1.2 <= h - 12)) break;
+    }
+    let y = Y + (h - lines.length * size * 1.05 - rs * 1.2) / 2 + size * 0.55;
+    lines.forEach(l => { ctx.fillText(shareFit(ctx, l, w - 12), X + w / 2, y); y += size * 1.05; });
+    if (!range) return;
+    ctx.globalAlpha = 0.75;
+    ctx.font = `600 ${rs}px ${SHARE_TEXT}`;
+    ctx.fillText(range, X + w / 2, y - size * 0.55 + rs * 0.7);
+    ctx.globalAlpha = 1;
+}
+// Side / Above: every tier's tiles are the same size, with the tiles-per-row that makes them largest
+// (avoiding rows with a single leftover team); spare height goes between the tiers.
+function shareDrawTiers(ctx, m, imgs, P, { x, y, w, h, side, compact }) {
+    const gs = m.tiers, gap = 10, sideW = side ? shareSideW(compact) + 12 : 0, headH = side ? 0 : compact ? 38 : 48;
+    const minGap = side ? (compact ? 12 : 16) : (compact ? 8 : 12), tilesW = w - sideW;
+    let best = null;
+    for (let n = 4; n <= 9; n++) {
+        const rows = gs.reduce((a, g) => a + Math.ceil(g.items.length / n), 0), tw = (tilesW - gap * (n - 1)) / n;
+        const th = Math.min((h - headH * gs.length - minGap * (gs.length - 1) - gap * (rows - gs.length)) / rows, tw * 1.4);
+        const lone = gs.filter(g => g.items.length > 1 && g.items.length % n === 1).length;
+        const score = Math.min(tw, th / 1.05) * 0.88 ** lone;
+        if (!best || score > best.score) best = { n, rows, tw, th, score };
+    }
+    const { n, rows, tw, th } = best, spare = h - headH * gs.length - gap * (rows - gs.length) - th * rows;
+    const tierGap = gs.length > 1 ? Math.min(spare / (gs.length - 1), minGap * 2.2) : 0;
+    y += Math.max(0, (spare - tierGap * (gs.length - 1)) / 2);
+    const k = Math.min(tw / 190, th / 215), rkS = Math.max(26, 40 * k);
+    const z = { padT: rkS + 8, rkS, mvS: Math.max(19, 26 * k), nmS: Math.max(20, 28 * k), mtS: Math.max(16, 21 * k), shrink: true };
+    // Short tiles: the logo starts beside the lower part of the rank (narrow enough to clear it and the movement
+    // label) and the text sits closer to it and to the edge, when that makes the logo larger.
+    const text = (_share.show.name ? z.nmS * 1.1 : 0) + (m.items.some(t => shareMeta(t)) ? z.mtS * 1.25 : 0);
+    const low = { padT: rkS * 0.8, gap: text ? 4 : 0, padB: text ? 7 : 12 };
+    const lowLogo = Math.min(th - low.padT - low.gap - low.padB - text, tw - 2 * (14 + rkS * 0.85), tw * 0.66);
+    if (lowLogo > Math.min(th - z.padT - 18 - text, tw * 0.66)) Object.assign(z, low, { logoMax: lowLogo });
+    gs.forEach(g => {
+        const r = Math.ceil(g.items.length / n), blockH = r * th + (r - 1) * gap;
+        if (side) shareDrawLabel(ctx, g.name, g.range, x, y, shareSideW(compact), blockH, compact, P, shareTierColor(g));
+        else {
+            const yc = y + headH / 2 - 3, end = shareDrawHeading(ctx, g.name, g.range, x, yc, w, compact ? 32 : 38, P, shareTierColor(g)) + 18;
+            ctx.fillStyle = P.soft; ctx.fillRect(end, yc, Math.max(0, x + w - end), 2);
+        }
+        g.items.forEach((t, i) => shareDrawTile(ctx, m, t, imgs.teams[t.r - 1],
+            x + sideW + (i % n) * (tw + gap), y + headH + Math.floor(i / n) * (th + gap), tw, th, P, z));
+        y += headH + blockH + tierGap;
+    });
+}
+// "Looking In": the Tool list's teams past #25, names only, on up to two lines ("+N more" past that),
+// drawn up from `bottom` in the tiers' label style; returns the height it takes, gap included.
+function shareDrawPast(ctx, m, P, { x, w, bottom, side, list, compact }) {
+    const size = compact ? 21 : 26, lineH = size * 1.35, sep = "  ·  ", labelW = side ? shareSideW(compact) + 12 : 0;
+    const avail = w - labelW - (side ? 8 : 0), names = m.past.map(shortTeamName);
+    ctx.font = `600 ${size}px ${SHARE_TEXT}`;
+    const width = t => ctx.measureText(t).width;
+    const lines = [];
+    let i = 0;
+    while (i < names.length && lines.length < 2) {
+        const last = lines.length === 1;
+        let line = "";
+        for (; i < names.length; i++) {
+            const next = line ? line + sep + names[i] : names[i], left = names.length - i - 1;
+            if (line && width(next + (last && left ? `${sep}+${left} more` : "")) > avail) break;
+            line = next;
+        }
+        if (last && i < names.length) line += `${sep}+${names.length - i} more`;
+        lines.push(line);
+    }
+    const headH = side ? 0 : compact ? 38 : 48, textH = lines.length * lineH;
+    const blockH = side ? Math.max(textH + 16, compact ? 48 : 60) : headH + textH, top = bottom - blockH;
+    if (side) shareDrawLabel(ctx, "Looking In", "", x, top, shareSideW(compact), blockH, compact, P, null);
+    else {
+        const yc = top + headH / 2 - 3, end = shareDrawHeading(ctx, "Looking In", "", x, yc, w, compact ? (list ? 28 : 32) : list ? 34 : 38, P, null) + 18;
+        ctx.fillStyle = P.soft; ctx.fillRect(end, yc, Math.max(0, x + w - end), 2);
+    }
+    ctx.textAlign = "left"; ctx.fillStyle = P.ink;
+    ctx.font = `600 ${size}px ${SHARE_TEXT}`;
+    const y0 = side ? top + (blockH - textH) / 2 : top + headH;
+    lines.forEach((l, j) => ctx.fillText(shareFit(ctx, l, avail), x + labelW, y0 + (j + 0.5) * lineH));
+    return blockH + (compact ? 12 : 16);
 }
 
 async function shareImages(m) {
@@ -7768,6 +7928,8 @@ async function shareImages(m) {
 function shareTextBallot(m) {
     const lines = [`**${m.name}: ${m.sub}**`, ""];
     m.items.forEach(x => {
+        const g = m.tiers?.find(t => t.from === x.r);
+        if (g) lines.push(...(x.r > 1 ? [""] : []), `**${g.name} (#${g.range})**`, "");
         let mv = "";
         if (m.cmp && x.d != null) {
             mv = m.cmp.cons ? (x.d ? ` (${x.d > 0 ? "+" : "−"}${Math.abs(x.d)} vs consensus)` : "")
@@ -7775,6 +7937,7 @@ function shareTextBallot(m) {
         }
         lines.push(`${x.r}. ${conferenceDisplayName(x.t)}${_share.show.rec && x.rec ? ` ${x.rec}` : ""}${_share.show.pts && x.pts != null ? ` (${sharePts(x.pts)})` : ""}${mv}`);
     });
+    if (m.past.length) lines.push("", `Looking In: ${m.past.map(conferenceDisplayName).join(", ")}`);
     if (m.cmp && !m.cmp.cons && _share.show.out && m.dropped.length) lines.push("", `Dropped: ${m.dropped.map(conferenceDisplayName).join(", ")}`);
     if (_share.show.brand) lines.push("", `Made with ${SHARE_SITE}`);
     return lines.join("\n");
@@ -7798,6 +7961,11 @@ function shareOptionsHtml() {
       ${seg("src", [["ballot", "Ballot"], ["tool", "Ranking Tool"]])}
       <div class="share-row"><select id="share-voter" class="settings-select" aria-label="Voter"></select><select id="share-week" class="settings-select" aria-label="Week"></select></div>
       <div class="share-hint" id="share-tool-hint">Your Ranking Tool order</div>
+      <label class="share-ck" id="share-past"><input type="checkbox" data-s="past"> Looking In (past #25)</label>
+    </div>
+    <div class="share-group" id="share-tiers"><h3 class="settings-group">Tiers</h3>
+      ${seg("tiers", SHARE_TIER_LOOKS)}
+      <select id="share-tier-labels" class="settings-select share-adv" aria-label="Tier labels">${SHARE_TIER_LABELS.map(([v, l]) => `<option value="${v}">Labels: ${l}</option>`).join("")}</select>
     </div>
     <div class="share-group share-adv"><h3 class="settings-group"><label for="share-custom">Name</label></h3>
       <form class="input-form"><input type="text" id="share-custom" class="share-input" maxlength="28"></form>
@@ -7818,10 +7986,10 @@ function shareOptionsHtml() {
       <label class="share-ck share-adv" id="share-out"><input type="checkbox" data-s="out"> Dropped teams</label>
     </div>
     <div class="share-group share-adv"><h3 class="settings-group">Show</h3>
-      ${SHARE_SHOW.filter(([k]) => k !== "out").map(([k, l]) => `<label class="share-ck"${k === "pts" ? ' id="share-pts"' : ""}><input type="checkbox" data-s="${k}"> ${l}</label>`).join("")}
+      ${SHARE_SHOW.filter(([k]) => k !== "out" && k !== "past").map(([k, l]) => `<label class="share-ck"${k === "pts" ? ' id="share-pts"' : ""}><input type="checkbox" data-s="${k}"> ${l}</label>`).join("")}
     </div>
     <div class="share-group"><h3 class="settings-group">Look</h3>
-      <div class="share-row share-adv">${seg("layout", SHARE_LAYOUTS)}${seg("size", Object.entries(SHARE_SIZES).map(([k, v]) => [k, v[2]]), " share-grow")}</div>
+      <div class="share-row share-adv">${seg("layout", SHARE_LAYOUTS)}${seg("size", Object.entries(SHARE_SIZES).map(([k, v]) => [k, v[2]]))}</div>
       ${seg("theme", SHARE_THEMES.filter(([k]) => !k.startsWith("team")))}
       <div class="share-swatch-row">${swatches(teamThemes.filter(k => !SHARE_ALT_THEMES.includes(k)))}${swatches(SHARE_ALT_THEMES, "share-alt-themes")}</div>
     </div>
@@ -7851,9 +8019,12 @@ function shareSyncOptions() {
     $("share-flair-mode").value = SHARE_FLAIR_ALTS.includes(s.flairMode) && !alts.includes(s.flairMode) ? "dark" : s.flairMode;
     $("share-flair-mode").disabled = !s.flair || !s.model?.flair;
     opts.querySelector('.share-seg[data-k="src"]').hidden = !s.toolAvailable;
-    // 9:16 / 16:9 stay in the row (disabled) for Grid so it keeps its shape.
-    opts.querySelectorAll('.share-seg[data-k="size"] button').forEach(b => {
-        b.disabled = s.layout !== "list" && SHARE_LIST_ONLY_SIZES.includes(b.dataset.v); });
+    // Tiers picks the layout of a draft with tiers (Off = the Layout buttons).
+    $("share-tiers").hidden = s.src !== "tool" || !s.toolTiers?.length;
+    $("share-tier-labels").hidden = !shareTiersOn(s);
+    $("share-tier-labels").value = s.tierLabels;
+    $("share-past").hidden = s.src !== "tool" || !s.toolPast?.length;
+    opts.querySelector('.share-seg[data-k="layout"]').hidden = shareTiersOn(s);
     opts.querySelectorAll("[data-s]").forEach(c => { c.checked = !!s.show[c.dataset.s]; });
     opts.querySelector('[data-o="sub"]').checked = s.sub;
     opts.querySelector('[data-o="flair"]').checked = s.flair;
@@ -7919,7 +8090,6 @@ async function shareRender() {
         const tab = shareSeasonTabs(s.season).reverse().find(t => shareWeekBallots(t.dataset.week)[s.voter]);
         if (tab) s.weekId = tab.dataset.week;
     }
-    if (s.layout !== "list" && SHARE_LIST_ONLY_SIZES.includes(s.size)) s.size = "portrait";
     const m = shareModel();
     s.model = m;
     if (m?.flair) shareEnsureColor(m.flair);
@@ -7954,7 +8124,18 @@ function shareSay(text) { const el = document.getElementById("share-status"); if
 function shareLink() {
     const s = _share, p = new URLSearchParams();
     p.set("y", s.season);
-    if (s.src === "tool") { p.set("tool", s.tool.map(x => x.team).join(",")); if (s.me) p.set("v", s.me); }
+    if (s.src === "tool") { 
+        p.set("tool", s.tool.map(x => x.team).join(","));
+        if (s.me) p.set("v", s.me);
+        if (s.model?.past.length) p.set("more", s.model.past.join(","));
+        // Tier starts and names: ti=0.5.13&tn1=…&tn2=… (only named tiers); tv = Side / Above / List, tl = label style.
+        if (shareTiersOn(s)) {
+            p.set("ti", s.toolTiers.map(t => t[0]).join("."));
+            s.toolTiers.forEach(([, name], i) => { if (name) p.set(`tn${i + 1}`, name); });
+            p.set("tv", s.tiers);
+            if (s.tierLabels !== "plain") p.set("tl", s.tierLabels);
+        }
+    }
     else { p.set("w", shareTab(s.weekId).dataset.weeknum); p.set("v", s.voter); }
     p.set("l", s.layout); p.set("th", s.theme); p.set("sz", s.size);
     // "move" is always written: links from before Change Since › Nothing replaced the Movement checkbox lack it and open as Nothing.
@@ -8008,7 +8189,7 @@ function shareLoadTool() {
     s.toolLoading = true;
     pickerTop25(s.season).then(list => {
         if (_share !== s) return;
-        s.tool = list; s.toolLoading = false; s.toolError = null; shareRender();
+        s.tool = list.top; s.toolPast = list.past; s.toolTiers = list.tiers; s.toolLoading = false; s.toolError = null; shareRender();
     }, err => {
         if (_share !== s) return;
         s.toolLoading = false; s.toolError = err.message; shareRender();
@@ -8050,6 +8231,7 @@ async function showShareImage(opts = {}) {
         ...look, season, src: opts.src === "tool" ? "tool" : "ballot", weekId, voter: voter || "",
         me: opts.me ?? shareMe(), flairTeam: opts.flairTeam || "", custom: opts.custom || "", title: opts.title || "",
         cmp: "prev", cmpWeekId: prevWeek, cmpVoter: voter || "", tool: opts.tool || null,
+        toolPast: opts.toolPast || [], toolTiers: opts.toolTiers || [],
         toolAvailable: pickerAvailable(season), model: null, imgs: null,
         ...(opts.look || {}),
     };
@@ -8078,6 +8260,8 @@ async function shareOpenFromHash() {
     if (SHARE_LAYOUTS.some(([k]) => k === p.get("l"))) look.layout = p.get("l");
     const th = shareThemeKey(p.get("th"));
     if (SHARE_THEMES.some(([k]) => k === th)) look.theme = th;
+    if (SHARE_TIER_LOOKS.some(([k]) => k === p.get("tv"))) look.tiers = p.get("tv");
+    if (p.has("tv")) look.tierLabels = p.get("tl") === "color" ? "color" : "plain";
     if (SHARE_SIZES[p.get("sz")]) look.size = p.get("sz");
     if (show) look.show = show;
     if (p.get("sub") === "0") look.sub = false;
@@ -8096,7 +8280,9 @@ async function shareOpenFromHash() {
         const teams = p.get("tool").split(",").filter(Boolean).slice(0, 25);
         const recs = await shareLiveRecords(season, teams);
         await showShareImage({ ...base, src: "tool", me: p.get("v") || "", weekId: getSortedTabs().find(t => t.dataset.year === season)?.dataset.week,
-            tool: teams.map(t => ({ team: t, rec: recs[t] || null })) });
+            tool: teams.map(t => ({ team: t, rec: recs[t] || null })),
+            toolPast: (p.get("more") || "").split(",").filter(t => CONFERENCE_DATA.espn?.[t]),
+            toolTiers: pickerCleanTiers((p.get("ti") || "").split(".").filter(Boolean).map((v, i) => [Number(v), p.get(`tn${i + 1}`) || ""]), teams.length) });
     } else {
         await showShareImage({ ...base, weekId: `week-${season}-${p.get("w")}`, voter: p.get("v") || "" });
     }
@@ -8119,7 +8305,7 @@ async function shareOpenFromHash() {
                 const ballots = shareWeekBallots(s.weekId);
                 s.voter = ballots[s.me] ? s.me : Object.keys(ballots).filter(v => ballots[v].official).sort(shareByName)[0] || "";
             }
-            if (["layout", "theme", "size"].includes(k)) shareSaveLook();
+            if (["layout", "tiers", "theme", "size"].includes(k)) shareSaveLook();
             shareRender();
             return;
         }
@@ -8142,6 +8328,7 @@ async function shareOpenFromHash() {
         }
         else if (t.id === "share-head-color") { s.headColor = t.value; shareSaveLook(); }
         else if (t.id === "share-flair-mode") { s.flairMode = t.value; shareSaveLook(); }
+        else if (t.id === "share-tier-labels") { s.tierLabels = t.value; shareSaveLook(); }
         else if (t.id === "share-move-color") { s.moveColor = t.value; shareSaveLook(); }
         else if (t.id === "share-sub-pos") { s.subPos = t.value; shareSaveLook(); }
         else if (t.id === "share-week") s.weekId = t.value;
@@ -9616,6 +9803,9 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
         // A re-render keeps the Tool search's text and focus (data arriving, a team added).
         const search = table.querySelector(".tp-search-input");
         if (isPicker && search && document.activeElement === search) { _pickerSearchRefocus = true; _pickerSearchText = search.value; }
+        // Same for a tier name being typed (saved on every keystroke).
+        const tierInput = isPicker && document.activeElement?.matches?.("#season-stats-table .tp-tier-name") ? document.activeElement : null;
+        const tierAt = tierInput && { i: [...table.querySelectorAll(".tp-tier-name")].indexOf(tierInput), a: tierInput.selectionStart, b: tierInput.selectionEnd };
         const html = isPicker
             ? buildPickerTableHtml(currentYear, data, error)
             : buildRecordsTableHtml(currentYear, weekId, weekLabel, votesLabel, data, error, teamApPoll(weekId));
@@ -9632,6 +9822,11 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
             table.append(tpl.content);
             _pickerSearchRefocus = false;
         } else table.innerHTML = html;
+        if (tierAt) {
+            const el = table.querySelectorAll(".tp-tier-name")[tierAt.i];
+            el?.focus({ preventScroll: true });
+            el?.setSelectionRange(tierAt.a, tierAt.b);
+        }
         const noteEl = title.querySelector(".records-title-note");
         if (noteEl) {
             // Ranking Tool: Share and Clear buttons before the ESPN time (Suggested is a button under the list).
@@ -9639,6 +9834,8 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
                 ? `<button type="button" class="tp-title-btn tp-share">Share</button>` : "")
                 + (isPicker && data && String(currentYear) === compareSeason() && table.querySelector("tr.tp-row")
                     ? `<button type="button" class="tp-title-btn tp-compare">Compare</button>` : "")
+                + (isPicker && table.querySelector("tr.tp-row") && table.querySelectorAll("tr.tp-tier").length < PICKER_TIERS_MAX
+                    ? `<button type="button" class="tp-title-btn tp-new-tier">Add tier</button>` : "")
                 + (isPicker && table.querySelector("tr.tp-row") ? `<button type="button" class="tp-title-btn tp-reset">Clear</button>` : "");
             noteEl.innerHTML = (btns ? `<span class="tp-title-btns">${btns}</span>` : "") + recordsNoteHtml(currentYear, data);
             noteEl.querySelector(".tp-share")?.addEventListener("click", () => {
@@ -9646,6 +9843,15 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
                 showShareImage({ src: "tool", season: currentYear });
             });
             noteEl.querySelector(".tp-compare")?.addEventListener("click", () => showCompareList(currentYear));
+            // First use: Tier 1 on top and Tier 2 after #5. Then each new tier starts 5 teams below the last one
+            // (at the end of a shorter list); the + between two teams puts one exactly there.
+            noteEl.querySelector(".tp-new-tier")?.addEventListener("click", () => {
+                const { keys, tiers } = pickerReadList(table.querySelector("tbody"));
+                if (!tiers.length) { tiers.push([0, ""]); if (keys.length > 5) tiers.push([5, ""]); }
+                else tiers.push([Math.min(tiers.at(-1)[0] + 5, keys.length), ""]);
+                pickerSaveOrder(currentYear, keys, tiers);
+                render(...last);
+            });
             noteEl.querySelector(".tp-reset")?.addEventListener("click", () => {
                 if (!confirm("Remove every team from your list?")) return;
                 pickerSaveOrder(currentYear, null);
@@ -9684,19 +9890,42 @@ function showSeasonRecords(currentYear, isApMode, activeTab) {
                 // A pasted list replaces the current one (after a confirm when it isn't empty).
                 const n = listed().length;
                 if (n && !confirm(`Replace your ${n} team${n === 1 ? "" : "s"} with the ${keys.length} pasted ones?`)) return;
-                pickerSaveOrder(currentYear, keys);
+                pickerSaveOrder(currentYear, keys, []);
                 setPickerImportNote(table, misses.length
                     ? `Added ${keys.length} teams. Not found: ${misses.slice(0, 6).join(", ")}${misses.length > 6 ? ` +${misses.length - 6} more` : ""}`
                     : null);
                 render(...last);
             });
+            tbody.addEventListener("input", e => {
+                if (!e.target.matches(".tp-tier-name")) return;
+                const { keys, tiers } = pickerReadList(tbody);
+                pickerSaveOrder(currentYear, keys, tiers);
+            });
+            tbody.addEventListener("keydown", e => {
+                if (e.key === "Enter" && e.target.matches(".tp-tier-name")) e.target.blur();
+            });
             tbody.addEventListener("click", e => {
+                // Tier ✕: its teams join the tier above (the first tier's join the next one).
+                const head = e.target.closest(".tp-tier-remove")?.closest("tr.tp-tier");
+                const before = e.target.closest(".tp-tier-add")?.closest("tr.tp-row");
+                if (head || before) {
+                    e.stopImmediatePropagation();
+                    const { keys, tiers } = pickerReadList(tbody, head);
+                    if (before) {
+                        const at = keys.indexOf(before.dataset.team);
+                        tiers.splice(tiers.filter(t => t[0] < at).length, 0, [at, ""]);
+                    }
+                    pickerSaveOrder(currentYear, keys, tiers);
+                    render(...last);
+                    return;
+                }
                 const tr = e.target.closest(".tp-remove")?.closest("tr.tp-row");
                 if (!tr) return;
                 e.stopImmediatePropagation();
                 setPickerImportNote(table, null);
                 _recordsExpanded.delete(`${currentYear}:${tr.dataset.espn}`);
-                pickerSaveOrder(currentYear, listed().filter(k => k !== tr.dataset.team));
+                const { keys, tiers } = pickerReadList(tbody, tr);
+                pickerSaveOrder(currentYear, keys, tiers);
                 render(...last);
             });
             // Suggested rows: + adds the team at the bottom of the list; a click elsewhere opens its games.
@@ -10306,9 +10535,12 @@ function pickerSavedOrder(season) {
         return Array.isArray(v) ? v.filter(x => typeof x === "string") : [];
     } catch { return []; }
 }
-function pickerSaveOrder(season, keys) {
+// `tiers` (pickerSavedTiers() shape) is saved too when given; Clear (keys = null) removes the tiers.
+function pickerSaveOrder(season, keys, tiers) {
     try {
         const k = pickerStorageKey(season);
+        if (!keys || (tiers && !tiers.length)) localStorage.removeItem(`pickerTiers:${season}`);
+        else if (tiers) localStorage.setItem(`pickerTiers:${season}`, JSON.stringify(tiers));
         // Drop lists saved for earlier polls (a save replaces a carried-over list;
         // Clear, keys = null, removes every saved list so nothing carries back in).
         Object.keys(localStorage).filter(x => (x.startsWith("pickerTeams:") || x.startsWith("pickerOrder:")) && x !== k)
@@ -10316,6 +10548,46 @@ function pickerSaveOrder(season, keys) {
         if (keys) localStorage.setItem(k, JSON.stringify(keys));
         else localStorage.removeItem(k);
     } catch { /* storage unavailable: the list just isn't remembered */ }
+}
+
+// ── Tiers of the Ranking Tool list ──
+// [[at, name], …] in order: `at` = list index (0-based) of the tier's first team, name "" = "Tier N" by
+// position. The first tier always starts at 0; a tier can be empty (same `at` as the next, or n).
+// Saved per season (pickerTiers:YEAR), so they carry from week to week with the list.
+const PICKER_TIERS_MAX = 6;
+const PICKER_TIER_NAME_MAX = 24;
+function pickerCleanTiers(v, n) {
+    if (!Array.isArray(v)) return [];
+    const out = v.filter(t => Array.isArray(t) && Number.isInteger(t[0]) && t[0] >= 0 && typeof t[1] === "string")
+        .map(([at, name]) => [Math.min(at, n), name.slice(0, PICKER_TIER_NAME_MAX)])
+        .sort((a, b) => a[0] - b[0]).slice(0, PICKER_TIERS_MAX);
+    if (out.length) out[0][0] = 0;
+    return out;
+}
+function pickerSavedTiers(season, n) {
+    try { return pickerCleanTiers(JSON.parse(localStorage.getItem(`pickerTiers:${season}`) || "null"), n); } catch { return []; }
+}
+const pickerTierRange = (at, end) => end <= at ? "" : end - at === 1 ? `${at + 1}` : `${at + 1}–${end}`;
+// The list as shown: {keys, tiers}, read from the table's rows (skip = a row being removed).
+function pickerReadList(tbody, skip) {
+    const keys = [], tiers = [];
+    tbody.querySelectorAll("tr.tp-row, tr.tp-tier").forEach(tr => {
+        if (tr === skip) return;
+        if (tr.classList.contains("tp-tier")) tiers.push([keys.length, tr.querySelector("input").value.trim()]);
+        else keys.push(tr.dataset.team);
+    });
+    if (tiers.length) tiers[0][0] = 0;
+    return { keys, tiers };
+}
+// Rank range ("6–13") and default name ("Tier 2") of each tier header, for rows in this order.
+function pickerLabelTiers(trs) {
+    const heads = [];
+    let n = 0;
+    trs.forEach(tr => { if (tr.classList.contains("tp-tier")) heads.push([tr, n]); else n++; });
+    heads.forEach(([tr, at], i) => {
+        tr.querySelector("input").placeholder = `Tier ${i + 1}`;
+        tr.querySelector(".tp-tier-range").textContent = pickerTierRange(at, heads[i + 1]?.[1] ?? n);
+    });
 }
 
 // Every D1 team with SOR + BPI and ESPN standings, best eligibility first:
@@ -10398,7 +10670,7 @@ function buildPickerTableHtml(season, data, error) {
     const cands = pickerCandidates(season, data);
     if (!cands.length) return msg("No SOR / BPI data yet.");
     const byKey = new Map(cands.map(c => [c.key, c]));
-    const order = pickerOrder(season, cands);
+    const order = pickerOrder(season, cands), tiers = pickerSavedTiers(season, order.length);
     // Team search above the table (initPickerSearch()): a text box + a short list of matches.
     // The box sits in its own <form class="input-form"> (see INPUT_FORM below): Safari AutoFill.
     const caption = `<caption class="records-conf-caption tp-search-caption"><form class="input-form"><span class="tp-search">`
@@ -10442,7 +10714,8 @@ function buildPickerTableHtml(season, data, error) {
         // A thin rule after every 5th team (tp-five), the #25 line after the list's 25th (positional; initPickerDrag() moves both).
         const line = !suggested && i === 24 ? " records-t25-end" : i % 5 === 4 ? " tp-five" : "";
         return `<tr class="${suggested ? "tp-suggest-row" : "tp-row"} records-team-row${line}" data-team="${esc(c.key)}" data-espn="${c.id}">
-            <td class="tp-num${h}">${suggested ? "" : i + 1}</td>
+            <td class="tp-num${h}">${suggested ? "" : i + 1}${!suggested && tiers.length && tiers.length < PICKER_TIERS_MAX
+                ? `<button type="button" class="tp-tier-add" aria-label="New tier starting at ${esc(fullName)}">+</button>` : ""}</td>
             <td class="${h.trim()}"><img class="logo-sm records-logo" data-team="${esc(c.key)}" data-espn="${c.id}" alt=""></td>
             <td class="team-col${h}">${esc(name)}</td>
             <td class="records-wl">${c.r.wins}-${c.r.losses}</td>
@@ -10455,7 +10728,13 @@ function buildPickerTableHtml(season, data, error) {
                 : `<button type="button" class="tp-remove" aria-label="Remove ${esc(fullName)}">✕</button>`}</td>
         </tr>`;
     };
-    const body = order.length ? order.map((k, i) => row(byKey.get(k), i, false)).join("")
+    // Tier headers sit between the team rows; dragging a team past one changes its tier.
+    const tierRow = ([at, name], t) => `<tr class="tp-tier"><td colspan="${COLS}" class="tp-handle"><form class="input-form"><input type="text" class="tp-tier-name" value="${esc(name)}"`
+        + ` placeholder="Tier ${t + 1}" maxlength="${PICKER_TIER_NAME_MAX}" aria-label="Tier name" autocomplete="off" spellcheck="false"></form>`
+        + `<span class="tp-tier-range">${pickerTierRange(at, tiers[t + 1]?.[0] ?? order.length)}</span>`
+        + `<button type="button" class="tp-remove tp-tier-remove" aria-label="Remove tier">✕</button></td></tr>`;
+    const tierRows = i => tiers.map((t, k) => t[0] === i ? tierRow(t, k) : "").join("");
+    const body = order.length ? order.map((k, i) => tierRows(i) + row(byKey.get(k), i, false)).join("") + tierRows(order.length)
         : `<tr><td colspan="${COLS}" class="records-msg">No teams yet. Search above to add one.</td></tr>`;
     // Suggested: the PICKER_SUGGEST most eligible teams not already on the list (so none of its top 25),
     // under a "Suggested" label with a Hide button; closed, a "Show suggested teams" button (.tp-suggest-btn).
@@ -10538,8 +10817,9 @@ function parsePickedTeams(text, pool) {
     const keys = [], misses = [];
     let count = 0;
     lines.forEach(raw => {
-        if (/^\s*(?:dropped|made with|others receiving)\b/i.test(raw.replace(/[*_]/g, ""))) return;
+        if (/^\s*(?:dropped|made with|others receiving|looking in)\b/i.test(raw.replace(/[*_]/g, ""))) return;
         if (/^\s*\*\*[^*]+:[^*]*\*\*\s*$/.test(raw)) return;   // "**Name: Week 4 · 2026-27**"
+        if (/^\s*\*\*\s*[^*]+ \(#\d+(?:–\d+)?\)\s*\*\*\s*$/.test(raw)) return;   // tier heading "**Contenders (#1–5)**"
         const line = clean(raw);
         const q = pickerNorm(line);
         if (!q || !/[a-z]/.test(q)) return;
@@ -10697,6 +10977,8 @@ function initPickerSearch(table, season, data, onAdd, onImport) {
 // row again, so rows don't flicker at the boundary. Positional bits (the # cells, the rule after
 // every 5th team via .tp-five, the line after #25 via .records-t25-end; both box-shadows, since the
 // table's collapsed borders don't follow transformed rows) follow the slots with paint-only changes.
+// Tier headers (tr.tp-tier) are units too: they drag like a team (moving the tier line), and a team
+// dragged past one changes tier. The first header stays on top. # counts team rows only.
 // The line under the dragged row's own slot goes on the top of the row after it (.tp-five-above /
 // .tp-t25-above), so it stays at the slot instead of following the pointer.
 // Drop = one DOM reorder, then the dragged row settles into its slot. Near the window's
@@ -10708,19 +10990,34 @@ function initPickerDrag(tbody, season, onDrop) {
     const box = tbody.closest("#season-stats-box") || document.scrollingElement;
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     let drag = null;
-    const rows = () => [...tbody.querySelectorAll("tr.tp-row")];
+    const rows = () => [...tbody.querySelectorAll("tr.tp-row, tr.tp-tier")];
     const gamesOf = tr => tr.nextElementSibling?.classList.contains("records-games-row") ? tr.nextElementSibling : null;
     const boxTop = () => box === document.scrollingElement ? 0 : box.getBoundingClientRect().top;
     // Pointer y in scroll-content coordinates, so autoscroll needs no re-measuring.
     const contentY = clientY => clientY - drag.boxTop + box.scrollTop;
     // Positional lines for a visual order; `floating` (the dragged unit, or null) hands its line to the next unit.
-    const markLines = (order, floating) => order.forEach((u, i) => {
-        const prev = order[i - 1] === floating && floating ? i - 1 : -1;
-        u.tr.classList.toggle("tp-five", u !== floating && i % 5 === 4 && i !== 24);
-        u.tr.classList.toggle("records-t25-end", u !== floating && i === 24);
-        u.tr.classList.toggle("tp-five-above", prev >= 0 && prev % 5 === 4 && prev !== 24);
-        u.tr.classList.toggle("tp-t25-above", prev === 24);
-    });
+    const markLines = (order, floating) => {
+        let n = 0;   // teams so far
+        order.forEach((u, i) => {
+            const prev = floating && !floating.tier && order[i - 1] === floating ? n - 1 : -1;
+            const at = u.tier || u === floating ? -1 : n;
+            u.tr.classList.toggle("tp-five", at >= 0 && at % 5 === 4 && at !== 24);
+            u.tr.classList.toggle("records-t25-end", at === 24);
+            u.tr.classList.toggle("tp-five-above", prev >= 0 && prev % 5 === 4 && prev !== 24);
+            u.tr.classList.toggle("tp-t25-above", prev === 24);
+            if (!u.tier) n++;
+        });
+    };
+    // The # cell's text node only (the cell also holds the new-tier button).
+    const setNums = order => {
+        let n = 0;
+        order.forEach(u => {
+            if (u.tier) return;
+            if (u.slot !== n) { u.slot = n; u.tr.firstElementChild.firstChild.nodeValue = n + 1; }
+            n++;
+        });
+        if (order.some(u => u.tier)) pickerLabelTiers(order.map(u => u.tr));
+    };
     const setTransform = (u, dy) => {
         if (u.dy === dy) return;
         u.dy = dy;
@@ -10732,11 +11029,14 @@ function initPickerDrag(tbody, season, onDrop) {
         drag.boxTop = boxTop();
         const scroll = box.scrollTop;
         // One unit per team: its row plus an open game list. Tops/heights in content coordinates.
-        drag.units = rows().map((tr, i) => {
+        let n = 0;
+        drag.units = rows().map(tr => {
+            const tier = tr.classList.contains("tp-tier");
             const els = [tr, gamesOf(tr)].filter(Boolean);
             const r0 = els[0].getBoundingClientRect(), r1 = els.at(-1).getBoundingClientRect();
-            return { tr, els, top: r0.top - drag.boxTop + scroll, h: r1.bottom - r0.top, dy: 0, slot: i };
+            return { tr, els, top: r0.top - drag.boxTop + scroll, h: r1.bottom - r0.top, dy: 0, tier, slot: tier ? null : n++ };
         });
+        drag.first = drag.units[0].tier ? 1 : 0;    // the first tier header stays put
         drag.unit = drag.units.find(u => u.tr === drag.tr);
         drag.order = drag.units.slice();            // current visual order, dragged unit included
         drag.base = drag.units[0].top;
@@ -10759,7 +11059,7 @@ function initPickerDrag(tbody, season, onDrop) {
         let acc = drag.base;
         for (const u of order) { tops.push(acc); acc += u.h; }
         let to = from;
-        for (let i = from - 1; i >= 0; i--) {         // up: a quarter of the way up into each row above
+        for (let i = from - 1; i >= drag.first; i--) {         // up: a quarter of the way up into each row above
             if (y < tops[i] + order[i].h * (1 - PICKER_SWAP_AT)) to = i; else break;
         }
         if (to === from) {                             // down: a quarter of the way down into each row below
@@ -10771,18 +11071,15 @@ function initPickerDrag(tbody, season, onDrop) {
             order.splice(from, 1);
             order.splice(to, 0, unit);
             let top = drag.base;
-            order.forEach((u, i) => {
+            order.forEach(u => {
                 if (u !== unit) setTransform(u, top - u.top);
-                if (u.slot !== i) {
-                    u.slot = i;
-                    u.tr.firstElementChild.textContent = i + 1;
-                }
                 top += u.h;
             });
+            setNums(order);
             markLines(order, unit);
         }
         // The dragged unit sits under the pointer where it was grabbed, kept inside the table.
-        const want = Math.max(drag.base, Math.min(acc - unit.h, y - drag.grabOff));
+        const want = Math.max(drag.base + (drag.first ? drag.units[0].h : 0), Math.min(acc - unit.h, y - drag.grabOff));
         setTransform(unit, want - unit.top);
     };
     const schedule = () => { if (!drag.raf) drag.raf = requestAnimationFrame(update); };
@@ -10803,8 +11100,9 @@ function initPickerDrag(tbody, season, onDrop) {
 
     tbody.addEventListener("pointerdown", e => {
         if (e.button !== 0) return;
-        const tr = e.target.closest("tr.tp-row");
-        if (!tr || e.target.closest(".tp-remove")) return;
+        const tr = e.target.closest("tr.tp-row, tr.tp-tier");
+        if (!tr || e.target.closest(".tp-remove, .tp-tier-add, input")) return;
+        if (tr.classList.contains("tp-tier") && tr === tbody.firstElementChild) return;
         if (e.pointerType !== "mouse" && !e.target.closest(".tp-handle")) return;
         drag = { tr, id: e.pointerId, x: e.clientX, y: e.clientY, lastY: e.clientY, started: false, raf: 0 };
     });
@@ -10836,7 +11134,7 @@ function initPickerDrag(tbody, season, onDrop) {
         tbody.append(frag);
         tbody.classList.add("tp-no-slide");
         for (const u of d.units) for (const el of u.els) el.style.transform = "";
-        d.order.forEach((u, i) => { u.tr.firstElementChild.textContent = i + 1; });
+        setNums(d.order);
         markLines(d.order, null);
         d.tr.classList.remove("tp-dragging");
         tbody.classList.remove("tp-drag-active");
@@ -10852,7 +11150,8 @@ function initPickerDrag(tbody, season, onDrop) {
             anims[0]?.finished.then(() => d.tr.classList.remove("tp-settling"), () => d.tr.classList.remove("tp-settling"));
         }
         _pickerSuppressClickUntil = Date.now() + 300;   // the click that ends a drag isn't a logo click
-        pickerSaveOrder(season, rows().map(r => r.dataset.team));
+        const list = pickerReadList(tbody);
+        pickerSaveOrder(season, list.keys, list.tiers);
         onDrop?.();
     };
     tbody.addEventListener("pointerup", end);

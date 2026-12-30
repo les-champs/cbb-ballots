@@ -1339,6 +1339,35 @@ kbd {
     border: none; border-radius: 50%; background: none; color: var(--color-heading); opacity: 0.35; cursor: pointer;
 }
 .tp-remove:hover, .tp-remove:focus-visible { opacity: 1; background: var(--color-bg-tab-hover); outline: none; }
+/* Tool: tier headers in the list (name box, rank range, ✕), dragged like a row; the first one stays on top */
+#season-stats-table.season-teampicker > tbody.tp-body > tr.tp-tier > td {
+    padding: 12px 4px 3px 2px; text-align: left; background: none; cursor: grab; touch-action: none; white-space: nowrap;
+}
+#season-stats-table.season-teampicker > tbody.tp-body > tr.tp-tier:first-child > td { cursor: default; padding-top: 6px; }
+#season-stats-table.season-teampicker > tbody.tp-body.tp-drag-active > tr.tp-tier > td { cursor: grabbing; }
+#season-stats-table.season-teampicker > tbody.tp-body > tr.tp-tier.tp-dragging.tp-dragging > td { background: var(--color-bg-drag); box-shadow: none; }
+.tp-tier-name {
+    font: inherit; font-size: 13px; font-weight: 700; width: 190px; height: 22px; box-sizing: border-box; padding: 0 5px;
+    border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--color-ink);
+    user-select: text; -webkit-user-select: text;   /* the list turns selection off; Safari then blocks typing */
+}
+.tp-tier-name::placeholder { color: var(--color-ink); opacity: 1; }
+.tp-tier-name:hover { background: var(--color-hover); }
+.tp-tier-name:focus { outline: none; border-color: var(--color-edge); background: var(--color-bg-modal); }
+.tp-tier-name:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 0; }
+.tp-tier-range { margin-left: 4px; font-size: var(--text-xs); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.tp-tier-remove { float: right; margin-top: 1px; }
+/* + on the line above a team (row hover): starts a tier there. Shown once the list has a tier */
+#season-stats-table.season-teampicker > tbody.tp-body > tr.tp-row > td.tp-num { position: relative; }
+.tp-tier-add {
+    position: absolute; z-index: 1; top: -8px; left: 5px; width: 16px; height: 16px; padding: 0; box-sizing: border-box;
+    font: inherit; font-size: 12px; line-height: 14px; text-align: center; cursor: pointer; opacity: 0;
+    border: 1px solid var(--color-edge); border-radius: 50%; background: var(--color-bg-modal); color: var(--color-muted);
+}
+tr.tp-row:hover .tp-tier-add, .tp-tier-add:focus-visible { opacity: 1; }
+.tp-tier-add:hover { background: var(--color-ink); color: var(--color-bg-modal); }
+tr.tp-tier + tr.tp-row .tp-tier-add, tbody.tp-drag-active .tp-tier-add { display: none; }
+@media (hover: none) { .tp-tier-add { display: none; } .tp-tier-name { font-size: 16px; } }
 /* Tool: "Show Suggested" section under the list (most eligible teams not on it; + adds one) */
 /* Like the Week Stats "Receiving votes" divider: a small uppercase label over a rule, Hide at the right */
 #season-stats-table.season-teampicker > tbody.tp-suggest-body > tr.tp-suggest-head > td {
@@ -2697,7 +2726,7 @@ body.dark {
 
 /* Share image window (voter menu › Share ballot, Records › Tool › Share, Shift+I).
    Options column styled like the Settings window; the preview is the canvas itself.
-   The window has a fixed size (--share-h) so it doesn't resize between 4:5 / 1:1 / 9:16 / 16:9:
+   The window has a fixed size (--share-h) so it doesn't resize between 4:5 / 1:1:
    the canvas box is fixed and object-fit letterboxes each ratio inside it. */
 #share-box {
     --share-h: min(90vh, 760px);
@@ -2731,8 +2760,7 @@ body.dark {
 .share-seg button:hover { background: var(--color-bg-tab-hover); }
 .share-seg button.active { background: var(--color-bg-tab-active); color: var(--color-tab-active); }
 .share-seg button:disabled { opacity: 0.4; cursor: default; background: var(--color-bg-tab); }
-.share-row > .share-seg { flex: 0 0 auto; margin-bottom: 0; }
-.share-row > .share-seg.share-grow { flex: 1 1 0; min-width: 0; }
+.share-row > .share-seg { flex: 1 1 0; min-width: 0; margin-bottom: 0; }
 .share-row > .share-seg button { padding: 5px 4px; }
 /* Team 1–8 themes as swatches: primary scale, then the secondary scale when the team has one */
 .share-swatch-row { display: flex; gap: 8px; margin-bottom: 4px; }
