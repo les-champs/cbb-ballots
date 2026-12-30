@@ -7091,7 +7091,7 @@ function loadHtml2canvas() {
 // Source: a published ballot (any voter / week of the season) or the Tool draft (pickerTop25(),
 // current season only). Drawn with Canvas 2D, not html2canvas (fixed layouts, same in every
 // browser, no CDN script): layouts Grid (default) / List, sizes 4:5 / 1:1,
-// themes Light (the site's light colours, white Grid tiles), Gray (light gray, white text, white Grid tiles), Dark, Team 1–4 (a scale
+// themes Light (pale gray, white Grid tiles), Gray / Slate / Deep (SHARE_GRAYS: white text, white Grid tiles), Dark (black), Team 1–4 (a scale
 // on the flair team's ESPN colour, white Grid tiles: Team 1 an 8% tint, Team 2 / Team 3 30% / 65% of the Team 4 colour,
 // Team 4 that colour darkened for white text; Team 3 takes white text from 3:1 contrast, else dark, see sharePalette),
 // Team 5–8 the same scale on the team's secondary colour (only when it has one that isn't white / black / gray). Look options are saved in localStorage shareImage;
@@ -7107,7 +7107,7 @@ function loadHtml2canvas() {
 const SHARE_FIRST_YEAR = 2025;
 const SHARE_SIZES = { portrait: [1080, 1350, "4:5"], square: [1080, 1080, "1:1"] };
 const SHARE_LAYOUTS = [["grid", "Grid"], ["list", "List"]];
-const SHARE_THEMES = [["light", "Light"], ["gray", "Gray"], ["dark", "Dark"], ["team1", "Team 1"], ["team2", "Team 2"], ["team3", "Team 3"], ["team4", "Team 4"],
+const SHARE_THEMES = [["light", "Light"], ["gray", "Gray"], ["slate", "Slate"], ["deep", "Deep"], ["dark", "Dark"], ["team1", "Team 1"], ["team2", "Team 2"], ["team3", "Team 3"], ["team4", "Team 4"],
     ["team5", "Team 5"], ["team6", "Team 6"], ["team7", "Team 7"], ["team8", "Team 8"]];
 const SHARE_ALT_THEMES = ["team5", "team6", "team7", "team8"];   // secondary-colour scale (Team 1–4 on color.alt)
 // → [palette theme, colour] for a theme: Team 5–8 use Team 1–4 on the secondary scale, or the primary's if the team has none.
@@ -7513,12 +7513,20 @@ function shareLogoRows(img) {
     _shareLogoRows.set(img, rows);
     return rows;
 }
+// Gray themes: white text and white Grid tiles on these grounds (the rest is in sharePalette).
+const SHARE_GRAYS = {
+    gray: { bg: "#7a7c83", mute: "rgba(255,255,255,0.9)", soft: "rgba(255,255,255,0.28)", tierBg: "#4f5157", tierLine: "#ffffff" },
+    slate: { bg: "#667383", mute: "rgba(255,255,255,0.88)", soft: "rgba(255,255,255,0.26)", tierBg: "#414c5a", tierLine: "#ffffff" },
+    deep: { bg: "#63656c", mute: "rgba(255,255,255,0.86)", soft: "rgba(255,255,255,0.24)", tierBg: "#3d3f45", tierLine: "#e4e5e8" },
+};
+// Every palette sets tierLine (the line after a tier heading) and tierBg (Side
+// label block). Team themes use see-through black / white, so they suit any team colour.
 function sharePalette(theme, color) {
     const mix = (rgb, p) => `rgb(${rgb.map(v => Math.round(255 + (v - 255) * p)).join(",")})`;
     // moveGray = grayed movement labels (Change Since colour): darker than mute on light grounds, lighter on dark.
     const light = { ink: "#111111", mute: "#6b6b6b", moveGray: "#454545", up: "#1f8f1f", dn: "#c40000", acc: "#111111" };
-    if (theme === "dark") return { bg: "#141518", ink: "#f3f3f3", mute: "#9b9ea4", moveGray: "#c8cbd0", soft: "#26282d", tile: "#26282d", up: "#59d659", dn: "#ff6060", acc: "#f3f3f3", tileInk: null, logoDark: true, flairDark: true };
-    if (theme === "gray") return { bg: "#8e9096", ink: "#ffffff", mute: "rgba(255,255,255,0.88)", soft: "rgba(255,255,255,0.28)", tile: "#ffffff", up: "#d2ffd4", dn: "#ffe2e2", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
+    if (theme === "dark") return { bg: "#000000", ink: "#f3f3f3", mute: "#a0a3a9", moveGray: "#c8cbd0", soft: "#2a2b2f", tile: "#1f2024", up: "#59d659", dn: "#ff6060", acc: "#f3f3f3", tierLine: "#85888f", tierBg: "#3a3c42", tileInk: null, logoDark: true, flairDark: true };
+    if (SHARE_GRAYS[theme]) return { ink: "#ffffff", tile: "#ffffff", up: "#d2ffd4", dn: "#ffe2e2", acc: "#ffffff", ...SHARE_GRAYS[theme], tileInk: light, logoBox: true, logoDark: false, flairDark: true };
     if (theme === "team2" || theme === "team3") {
         // Steps between Team 1 and Team 4 on the white → Team 4 colour line. Ink (and the Auto flair)
         // flips to white once white text reaches 3:1 WCAG contrast (large-text AA; luminance ≤ 0.3),
@@ -7528,13 +7536,15 @@ function sharePalette(theme, color) {
         const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
         const lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
         const bg = `rgb(${rgb.join(",")})`;
-        if (1.05 / (lum + 0.05) >= 3) return { bg, ink: "#ffffff", mute: "rgba(255,255,255,0.82)", moveGray: "rgba(255,255,255,0.92)", soft: "rgba(255,255,255,0.18)", tile: "#ffffff", up: "#c4ffc6", dn: "#ffe0e0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
+        if (1.05 / (lum + 0.05) >= 3) return { bg, tierLine: "#ffffff", tierBg: "rgba(0,0,0,0.36)", ink: "#ffffff", mute: "rgba(255,255,255,0.82)", moveGray: "rgba(255,255,255,0.92)", soft: "rgba(255,255,255,0.18)", tile: "#ffffff", up: "#c4ffc6", dn: "#ffe0e0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
         const soft = `rgb(${rgb.map(v => Math.round(v * 0.88)).join(",")})`;
-        return { ...light, bg, soft, mute: theme === "team2" ? "#4a4a4a" : "#2e2e2e", up: "#0f6b0f", dn: "#9a0000", tile: "#ffffff", tileInk: theme === "team2" ? null : light, logoDark: false, flairDark: false };
+        return { ...light, bg, soft, tierLine: "rgba(17,17,17,0.68)", tierBg: "rgba(0,0,0,0.2)", mute: theme === "team2" ? "#4a4a4a" : "#2e2e2e", up: "#0f6b0f", dn: "#9a0000", tile: "#ffffff", tileInk: theme === "team2" ? null : light, logoDark: false, flairDark: false };
     }
-    if (theme === "team4") return { bg: color?.deep || "#2b2f36", ink: "#ffffff", mute: "rgba(255,255,255,0.72)", moveGray: "rgba(255,255,255,0.9)", soft: "rgba(255,255,255,0.14)", tile: "#ffffff", up: "#9dffa0", dn: "#ffd0d0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
-    if (theme === "light") return { ...light, ink: "#1d1d1f", acc: "#1d1d1f", mute: "#636368", moveGray: "#3d3d42", up: "#2a9d2a", dn: "#cc0000", bg: "#f8f8f8", soft: "#e8e8e8", tile: "#ffffff", tileInk: null, logoDark: false, flairDark: false };
-    return { ...light, bg: color ? mix(color.rgb, 0.08) : "#ffffff", soft: color ? mix(color.rgb, 0.16) : "#ececec", tile: "#ffffff", tileInk: null, logoDark: false, flairDark: false };
+    // Team 4's label block is darker than the ground, or lighter on grounds too dark for that to show.
+    const deepLum = color ? 0.2126 * color.deepRgb[0] + 0.7152 * color.deepRgb[1] + 0.0722 * color.deepRgb[2] : 0;
+    if (theme === "team4") return { bg: color?.deep || "#2b2f36", tierLine: "#ffffff", tierBg: deepLum > 45 ? "rgba(0,0,0,0.36)" : "rgba(255,255,255,0.2)", ink: "#ffffff", mute: "rgba(255,255,255,0.72)", moveGray: "rgba(255,255,255,0.9)", soft: "rgba(255,255,255,0.14)", tile: "#ffffff", up: "#9dffa0", dn: "#ffd0d0", acc: "#ffffff", tileInk: light, logoBox: true, logoDark: false, flairDark: true };
+    if (theme === "light") return { ...light, ink: "#1d1d1f", acc: "#1d1d1f", mute: "#636368", moveGray: "#3d3d42", up: "#2a9d2a", dn: "#cc0000", bg: "#f0f0f2", soft: "#dcdce0", tile: "#ffffff", tierLine: "#85858b", tierBg: "#d3d3d8", tileInk: null, logoDark: false, flairDark: false };
+    return { ...light, tierLine: "rgba(17,17,17,0.55)", tierBg: "rgba(17,17,17,0.17)", bg: color ? mix(color.rgb, 0.08) : "#ffffff", soft: color ? mix(color.rgb, 0.16) : "#ececec", tile: "#ffffff", tileInk: null, logoDark: false, flairDark: false };
 }
 // Movement / vs-consensus label: {text, color, boxed, arrow (1 up / −1 down)}.
 // _share.moveColor grays small moves (1–SHARE_SMALL_MOVE) or all of them; NEW keeps its colour.
@@ -7732,7 +7742,7 @@ function shareDraw(ctx, m, imgs) {
             const X = padX + col * (colW + colGap), yc = y + e.u * rowH / 2;
             y += e.u * rowH;
             if (e.g) {
-                shareDrawHeading(ctx, e.g.name, e.g.range, X, yc + 2, colW, compact ? 28 : 34, P, shareTierColor(e.g));
+                shareDrawHeading(ctx, e.g.name, X, yc + 2, colW, compact ? 28 : 34, P, shareTierColor(e.g));
                 ctx.fillStyle = P.ink; ctx.fillRect(X, y - 3, colW, 3);
                 return;
             }
@@ -7803,28 +7813,22 @@ function shareDrawTile(ctx, m, x, img, X, Y, tw, th, P, z) {
 // ── Tiers ──
 const shareTierColor = g => _share.tierLabels === "color" ? SHARE_TIER_COLORS[g.i] : null;
 const shareSideW = compact => compact ? 142 : 168;   // label blocks (Side)
-// Tier heading (name, then its rank range), vertically centred on yc; returns where it ends.
-function shareDrawHeading(ctx, name, range, X, yc, w, size, P, color) {
+// Tier heading (its name), vertically centred on yc; returns where it ends.
+function shareDrawHeading(ctx, name, X, yc, w, size, P, color) {
     let x = X;
     if (color) { ctx.fillStyle = color; shareRoundRect(ctx, x, yc - size * 0.38, size * 0.27, size * 0.72, 4); ctx.fill(); x += size * 0.5; }
     ctx.textAlign = "left"; ctx.fillStyle = P.ink;
     ctx.font = `800 ${size}px ${SHARE_COND}`;
-    const t = shareFit(ctx, name, w - (x - X) - size * 2.6);
+    const t = shareFit(ctx, name, w - (x - X) - size);
     ctx.fillText(t, x, yc);
-    x += ctx.measureText(t).width;
-    if (range) {
-        ctx.font = `600 ${Math.round(size * 0.6)}px ${SHARE_TEXT}`; ctx.fillStyle = P.mute;
-        ctx.fillText(range, x + size * 0.36, yc + size * 0.05);
-        x += size * 0.36 + ctx.measureText(range).width;
-    }
-    return x;
+    return x + ctx.measureText(t).width;
 }
-// Label block at the left of a tier (Side): the name wrapped and shrunk to fit, its rank range under it.
-function shareDrawLabel(ctx, name, range, X, Y, w, h, compact, P, color) {
-    ctx.fillStyle = color || P.soft;
+// Label block at the left of a tier (Side): the name wrapped and shrunk to fit.
+function shareDrawLabel(ctx, name, X, Y, w, h, compact, P, color) {
+    ctx.fillStyle = color || P.tierBg;
     shareRoundRect(ctx, X, Y, w, h, 10); ctx.fill();
     ctx.textAlign = "center"; ctx.fillStyle = color ? "#111111" : P.ink;
-    const rs = range ? (compact ? 20 : 24) : 0, words = name.split(/\s+/);
+    const words = name.split(/\s+/);
     let size = compact ? 32 : 38, lines;
     for (; ; size--) {
         ctx.font = `800 ${size}px ${SHARE_COND}`;
@@ -7833,15 +7837,10 @@ function shareDrawLabel(ctx, name, range, X, Y, w, h, compact, P, color) {
             const l = lines.at(-1);
             if (l && ctx.measureText(`${l} ${v}`).width <= w - 20) lines[lines.length - 1] = `${l} ${v}`; else lines.push(v);
         });
-        if (size <= 14 || (lines.every(l => ctx.measureText(l).width <= w - 20) && lines.length * size * 1.05 + rs * 1.2 <= h - 12)) break;
+        if (size <= 14 || (lines.every(l => ctx.measureText(l).width <= w - 20) && lines.length * size * 1.05 <= h - 12)) break;
     }
-    let y = Y + (h - lines.length * size * 1.05 - rs * 1.2) / 2 + size * 0.55;
+    let y = Y + (h - lines.length * size * 1.05) / 2 + size * 0.55;
     lines.forEach(l => { ctx.fillText(shareFit(ctx, l, w - 12), X + w / 2, y); y += size * 1.05; });
-    if (!range) return;
-    ctx.globalAlpha = 0.75;
-    ctx.font = `600 ${rs}px ${SHARE_TEXT}`;
-    ctx.fillText(range, X + w / 2, y - size * 0.55 + rs * 0.7);
-    ctx.globalAlpha = 1;
 }
 // Side / Above: every tier's tiles are the same size, with the tiles-per-row that makes them largest
 // (avoiding rows with a single leftover team); spare height goes between the tiers.
@@ -7869,10 +7868,10 @@ function shareDrawTiers(ctx, m, imgs, P, { x, y, w, h, side, compact }) {
     if (lowLogo > Math.min(th - z.padT - 18 - text, tw * 0.66)) Object.assign(z, low, { logoMax: lowLogo });
     gs.forEach(g => {
         const r = Math.ceil(g.items.length / n), blockH = r * th + (r - 1) * gap;
-        if (side) shareDrawLabel(ctx, g.name, g.range, x, y, shareSideW(compact), blockH, compact, P, shareTierColor(g));
+        if (side) shareDrawLabel(ctx, g.name, x, y, shareSideW(compact), blockH, compact, P, shareTierColor(g));
         else {
-            const yc = y + headH / 2 - 3, end = shareDrawHeading(ctx, g.name, g.range, x, yc, w, compact ? 32 : 38, P, shareTierColor(g)) + 18;
-            ctx.fillStyle = P.soft; ctx.fillRect(end, yc, Math.max(0, x + w - end), 2);
+            const yc = y + headH / 2 - 3, end = shareDrawHeading(ctx, g.name, x, yc, w, compact ? 32 : 38, P, shareTierColor(g)) + 18;
+            ctx.fillStyle = P.tierLine; ctx.fillRect(end, yc - 0.5, Math.max(0, x + w - end), 3);
         }
         g.items.forEach((t, i) => shareDrawTile(ctx, m, t, imgs.teams[t.r - 1],
             x + sideW + (i % n) * (tw + gap), y + headH + Math.floor(i / n) * (th + gap), tw, th, P, z));
@@ -7901,10 +7900,10 @@ function shareDrawPast(ctx, m, P, { x, w, bottom, side, list, compact }) {
     }
     const headH = side ? 0 : compact ? 38 : 48, textH = lines.length * lineH;
     const blockH = side ? Math.max(textH + 16, compact ? 48 : 60) : headH + textH, top = bottom - blockH;
-    if (side) shareDrawLabel(ctx, "Looking In", "", x, top, shareSideW(compact), blockH, compact, P, null);
+    if (side) shareDrawLabel(ctx, "Looking In", x, top, shareSideW(compact), blockH, compact, P, null);
     else {
-        const yc = top + headH / 2 - 3, end = shareDrawHeading(ctx, "Looking In", "", x, yc, w, compact ? (list ? 28 : 32) : list ? 34 : 38, P, null) + 18;
-        ctx.fillStyle = P.soft; ctx.fillRect(end, yc, Math.max(0, x + w - end), 2);
+        const yc = top + headH / 2 - 3, end = shareDrawHeading(ctx, "Looking In", x, yc, w, compact ? (list ? 28 : 32) : list ? 34 : 38, P, null) + 18;
+        ctx.fillStyle = P.tierLine; ctx.fillRect(end, yc - 0.5, Math.max(0, x + w - end), 3);
     }
     ctx.textAlign = "left"; ctx.fillStyle = P.ink;
     ctx.font = `600 ${size}px ${SHARE_TEXT}`;
