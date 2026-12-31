@@ -7099,7 +7099,7 @@ function loadHtml2canvas() {
 // Name, Flair, Show and Layout / size stay hidden (.share-adv) until the Customize button (off on every open; not saved).
 // A Tool draft with tiers (Ranking Tool › Add tier) gets a Tiers switch: Side (label blocks at the left of
 // each tier's tiles), Above (labels over them), List (the List layout with a heading per tier) or Off
-// (Layout as usual). Teams past #25 can be named, without logos, in a "Looking In" strip at the bottom.
+// (Layout as usual). Teams past #25 can be named, without logos, in an "Outside" strip at the bottom.
 // Movement has no Show checkbox: Change Since › Nothing turns it off (old links without "move" in s= open as Nothing).
 // Movement follows the site's rule: a team missing from the compared ballot counts from #26 (NEW).
 // Copy link puts the ballot (or the Tool draft's 25 teams) and options in the URL hash
@@ -7119,7 +7119,7 @@ function shareThemeColor(theme, teamColor) {
 const shareThemeKey = v => v === "team" ? "team4" : v;   // links / saved looks from before Team 1
 // "out" (Dropped teams) is drawn under Change Since, not in Show; it only applies to a ballot comparison.
 // "pts" (Total points) only applies to the official poll (SHARE_POLL): its checkbox shows only for it.
-const SHARE_SHOW = [["name", "Team name"], ["rec", "Record"], ["conf", "Conference"], ["pts", "Total points"], ["past", "Looking In"], ["out", "Dropped teams"], ["tally", "Conference count"], ["brand", "Site name"]];
+const SHARE_SHOW = [["name", "Team name"], ["rec", "Record"], ["conf", "Conference"], ["pts", "Total points"], ["past", "Outside"], ["out", "Dropped teams"], ["tally", "Conference count"], ["brand", "Site name"]];
 const SHARE_EXPORT_SCALE = 2;
 const SHARE_SMALL_SCALE = 0.5;    // Copy small: half native (540 wide), under Discord's display cap so it shows smaller
 const SHARE_RADIUS = 56;
@@ -7733,7 +7733,7 @@ function shareDraw(ctx, m, imgs) {
         const colGap = 36, colW = (bodyW - colGap) / 2, rowH = bodyH / Math.max(13, ...cols.map(units));
         const rankW = compact ? 48 : 62, gap = compact ? 14 : 18;
         const logoS = Math.min(compact ? 38 : 58, rowH - 8);
-        // Rows squeezed by tier headings or Looking In shrink their text to fit.
+        // Rows squeezed by tier headings or Outside shrink their text to fit.
         const twoLines = s.show.name && m.items.some(x => shareMeta(x));
         const need = twoLines ? (compact ? 30 : 38) + (compact ? 19 : 24) * 1.15 + (heads.length || m.past.length ? 14 : 6) : 38;
         const fit = Math.min(1, rowH / need);
@@ -7878,7 +7878,7 @@ function shareDrawTiers(ctx, m, imgs, P, { x, y, w, h, side, compact }) {
         y += headH + blockH + tierGap;
     });
 }
-// "Looking In": the Tool list's teams past #25, names only, on up to two lines ("+N more" past that),
+// "Outside": the Tool list's teams past #25, names only, on up to two lines ("+N more" past that),
 // drawn up from `bottom` in the tiers' label style; returns the height it takes, gap included.
 function shareDrawPast(ctx, m, P, { x, w, bottom, side, list, compact }) {
     const size = compact ? 21 : 26, lineH = size * 1.35, sep = "  ·  ", labelW = side ? shareSideW(compact) + 12 : 0;
@@ -7900,9 +7900,9 @@ function shareDrawPast(ctx, m, P, { x, w, bottom, side, list, compact }) {
     }
     const headH = side ? 0 : compact ? 38 : 48, textH = lines.length * lineH;
     const blockH = side ? Math.max(textH + 16, compact ? 48 : 60) : headH + textH, top = bottom - blockH;
-    if (side) shareDrawLabel(ctx, "Looking In", x, top, shareSideW(compact), blockH, compact, P, null);
+    if (side) shareDrawLabel(ctx, "Outside", x, top, shareSideW(compact), blockH, compact, P, null);
     else {
-        const yc = top + headH / 2 - 3, end = shareDrawHeading(ctx, "Looking In", x, yc, w, compact ? (list ? 28 : 32) : list ? 34 : 38, P, null) + 18;
+        const yc = top + headH / 2 - 3, end = shareDrawHeading(ctx, "Outside", x, yc, w, compact ? (list ? 28 : 32) : list ? 34 : 38, P, null) + 18;
         ctx.fillStyle = P.tierLine; ctx.fillRect(end, yc - 0.5, Math.max(0, x + w - end), 3);
     }
     ctx.textAlign = "left"; ctx.fillStyle = P.ink;
@@ -7936,7 +7936,7 @@ function shareTextBallot(m) {
         }
         lines.push(`${x.r}. ${conferenceDisplayName(x.t)}${_share.show.rec && x.rec ? ` ${x.rec}` : ""}${_share.show.pts && x.pts != null ? ` (${sharePts(x.pts)})` : ""}${mv}`);
     });
-    if (m.past.length) lines.push("", `Looking In: ${m.past.map(conferenceDisplayName).join(", ")}`);
+    if (m.past.length) lines.push("", `Outside: ${m.past.map(conferenceDisplayName).join(", ")}`);
     if (m.cmp && !m.cmp.cons && _share.show.out && m.dropped.length) lines.push("", `Dropped: ${m.dropped.map(conferenceDisplayName).join(", ")}`);
     if (_share.show.brand) lines.push("", `Made with ${SHARE_SITE}`);
     return lines.join("\n");
@@ -7960,7 +7960,7 @@ function shareOptionsHtml() {
       ${seg("src", [["ballot", "Ballot"], ["tool", "Ranking Tool"]])}
       <div class="share-row"><select id="share-voter" class="settings-select" aria-label="Voter"></select><select id="share-week" class="settings-select" aria-label="Week"></select></div>
       <div class="share-hint" id="share-tool-hint">Your Ranking Tool order</div>
-      <label class="share-ck" id="share-past"><input type="checkbox" data-s="past"> Looking In (past #25)</label>
+      <label class="share-ck" id="share-past"><input type="checkbox" data-s="past"> Outside (past #25)</label>
     </div>
     <div class="share-group" id="share-tiers"><h3 class="settings-group">Tiers</h3>
       ${seg("tiers", SHARE_TIER_LOOKS)}
@@ -10816,7 +10816,7 @@ function parsePickedTeams(text, pool) {
     const keys = [], misses = [];
     let count = 0;
     lines.forEach(raw => {
-        if (/^\s*(?:dropped|made with|others receiving|looking in)\b/i.test(raw.replace(/[*_]/g, ""))) return;
+        if (/^\s*(?:dropped|made with|others receiving|looking in|outside)\b/i.test(raw.replace(/[*_]/g, ""))) return;
         if (/^\s*\*\*[^*]+:[^*]*\*\*\s*$/.test(raw)) return;   // "**Name: Week 4 · 2026-27**"
         if (/^\s*\*\*\s*[^*]+ \(#\d+(?:–\d+)?\)\s*\*\*\s*$/.test(raw)) return;   // tier heading "**Contenders (#1–5)**"
         const line = clean(raw);
